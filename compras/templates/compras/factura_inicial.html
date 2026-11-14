@@ -255,6 +255,7 @@ window.FI_CONFIG = {
     csrfToken:          "{{ csrf_token }}",
     listasDescuento:    JSON.parse(document.getElementById('fiListasDescuento').textContent),
     mediosPago:         JSON.parse(document.getElementById('fiMediosPago').textContent),
+    recuperaIva:        {{ recupera_iva|yesno:"true,false" }},
 };
 window.FI_VENDOR = {
     jspdf:       "{% static 'ventas/js/vendor/jspdf.umd.min.js' %}",
@@ -263,6 +264,7 @@ window.FI_VENDOR = {
 </script>
 <script src="{% static 'compras/js/factura_inicial_a4.js' %}?v=20260909"></script>
 <script src="{% static 'compras/js/factura_inicial_pdf.js' %}?v=20260909"></script>
-<script src="{% static 'compras/js/factura_inicial.js' %}?v=20260929a"></script>
+<script src="{% static 'compras/js/costo_iva.js' %}?v=20261114a"></script>
+<script src="{% static 'compras/js/factura_inicial.js' %}?v=20261114a"></script>
 {% endif %}
 {% endblock %}

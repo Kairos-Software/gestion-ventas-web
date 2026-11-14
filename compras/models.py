@@ -88,6 +88,19 @@ def _netear_iva(monto, alicuota_iva):
     return (monto / (Decimal('1') + alicuota / Decimal('100'))).quantize(Decimal('0.0001'))
 
 
+def empresa_recupera_iva():
+    """
+    True si la empresa es Responsable Inscripto: recupera el IVA de sus
+    compras como crédito fiscal, así que su costo real es el NETO. Si no
+    (Monotributo/Exento/Consumidor Final), el costo real es el BRUTO.
+
+    La pantalla de compra lo necesita para precargar el costo en la misma
+    base en que se va a interpretar (ver compras/js/costo_iva.js).
+    """
+    from core.models import DatosEmpresa, CondicionIVA
+    return DatosEmpresa.get_solo().condicion_iva == CondicionIVA.RESPONSABLE_INSCRIPTO
+
+
 def _costo_para_lote(item):
     """
     Costo real del ítem para trazabilidad de margen/valorización
@@ -110,8 +123,7 @@ def _costo_para_lote(item):
     if compra.tipo_documento != TipoDocumentoCompra.FACTURA or not compra.alicuota_iva:
         return item.costo_unitario
 
-    from core.models import DatosEmpresa, CondicionIVA
-    recupera_iva = DatosEmpresa.get_solo().condicion_iva == CondicionIVA.RESPONSABLE_INSCRIPTO
+    recupera_iva = empresa_recupera_iva()
 
     if compra.iva_incluido:
         bruto = item.costo_unitario
@@ -1057,7 +1069,28 @@ class ItemCompra(models.Model):
 #  DOCUMENTOS / ADJUNTOS DE COMPRA
 # ══════════════════════════════════════════════════════════════════
 
+import logging as _logging
 import os as _os
+
+from django.db.models.signals import post_delete as _post_delete
+from django.dispatch import receiver as _receiver
+
+_log = _logging.getLogger(__name__)
+
+DOC_EXTENSIONES_IMAGEN = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
+DOC_EXTENSIONES = DOC_EXTENSIONES_IMAGEN + ('.pdf',)
+DOC_TAMANO_MAX = 10 * 1024 * 1024
+# Las fotos de comprobantes se achican al subirlas (mismo mecanismo que
+# las de producto) pero con más resolución: un ticket térmico es largo y
+# de letra chica, y tiene que seguir leyéndose. 2400 px de lado queda en
+# ~300-700 KB en vez de los 3-8 MB de una foto de celular.
+DOC_IMAGEN_LADO_MAX = 2400
+DOC_IMAGEN_CALIDAD = 85
+
+# Tipo de adjunto que corresponde, por defecto, al comprobante de la
+# compra (Compra.tipo_documento). Un presupuesto no es factura ni remito.
+TIPO_DOC_POR_COMPROBANTE = {'factura': 'factura', 'remito': 'remito', 'presupuesto': 'otro'}
+
 
 def _compra_doc_path(instance, filename):
     """
@@ -1112,6 +1145,85 @@ class CompraDocumento(models.Model):
     def es_pdf(self):
         ext = _os.path.splitext(self.archivo.name)[1].lower() if self.archivo else ''
         return ext == '.pdf'
+
+    @classmethod
+    def crear_desde_subida(cls, *, compra, archivo, tipo='otro', descripcion='', usuario=None):
+        """
+        Único punto de entrada para adjuntar un archivo a una compra (Nueva
+        compra, Historial y Detalle usan el mismo endpoint). Lanza
+        ValueError con un mensaje para el usuario si el archivo no sirve.
+
+        - Fotos: se validan abriéndolas de verdad y se achican/recomprimen
+          (una extensión .jpg no alcanza para saber que es una imagen).
+        - PDF: se exige la firma %PDF- al principio del archivo.
+        """
+        if tipo not in dict(cls.TIPOS):
+            raise ValueError('Tipo de documento inválido.')
+        nombre = _os.path.basename(archivo.name or '')
+        ext = _os.path.splitext(nombre)[1].lower()
+        if ext not in DOC_EXTENSIONES:
+            raise ValueError(f'«{nombre}» no se puede adjuntar: tiene que ser una foto (JPG, PNG, WEBP o GIF) o un PDF.')
+        if archivo.size > DOC_TAMANO_MAX:
+            raise ValueError(f'«{nombre}» pesa más de 10 MB.')
+
+        if ext == '.pdf':
+            archivo.seek(0)
+            cabecera = archivo.read(1024)
+            archivo.seek(0)
+            if b'%PDF-' not in cabecera:
+                raise ValueError(f'«{nombre}» no es un PDF válido.')
+        else:
+            from PIL import Image
+            from productos.utils_imagenes import comprimir_imagen_subida
+            try:
+                archivo = comprimir_imagen_subida(
+                    archivo, lado_maximo=DOC_IMAGEN_LADO_MAX, calidad=DOC_IMAGEN_CALIDAD)
+            except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+                raise ValueError(f'«{nombre}» no se pudo abrir como imagen. Probá sacar la foto de nuevo.')
+
+        return cls.objects.create(
+            compra=compra,
+            archivo=archivo,
+            tipo=tipo,
+            descripcion=(descripcion or '').strip()[:200],
+            subido_por=usuario,
+        )
+
+    def a_dict(self):
+        return {
+            'pk':          self.pk,
+            'nombre':      self.nombre_archivo,
+            'url':         self.archivo.url if self.archivo else '',
+            'tipo':        self.tipo,
+            'tipo_label':  self.get_tipo_display(),
+            'descripcion': self.descripcion,
+            'es_imagen':   self.es_imagen,
+            'es_pdf':      self.es_pdf,
+            'subido_el':   timezone.localtime(self.subido_el).strftime('%d/%m/%Y %H:%M'),
+        }
+
+
+@_receiver(_post_delete, sender=CompraDocumento)
+def _borrar_archivo_de_documento(sender, instance, **kwargs):
+    """
+    Borra el archivo del disco cuando se borra el CompraDocumento, también
+    cuando cae en cascada al eliminar la compra entera (antes quedaba
+    huérfano en media/compras/ para siempre). Recién al confirmar la
+    transacción: si algo la revierte, el registro vuelve y el archivo
+    tiene que seguir estando.
+    """
+    nombre = instance.archivo.name if instance.archivo else ''
+    if not nombre:
+        return
+    storage = instance.archivo.storage
+
+    def _borrar():
+        try:
+            storage.delete(nombre)
+        except OSError:
+            _log.warning('No se pudo borrar el adjunto de compra %s del disco', nombre, exc_info=True)
+
+    transaction.on_commit(_borrar)
 
 
 # ══════════════════════════════════════════════════════════════════

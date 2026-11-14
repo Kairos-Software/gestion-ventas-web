@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'compras/css/historial_compras.css' %}?v=20260919">
+<link rel="stylesheet" href="{% static 'compras/css/historial_compras.css' %}?v=20261114b">
 {% endblock %}
 
 {% block content %}
@@ -135,6 +135,8 @@
         proveedores: "{% url 'productos:gestion_proveedores' %}",
         buscarProducto:  "{% url 'compras:buscar_producto' %}",
         buscarProveedor: "{% url 'compras:buscar_proveedor' %}",
+        documentoSubir:    "{% url 'compras:documento_subir' %}",
+        documentoEliminar: "{% url 'compras:documento_eliminar' %}",
     };
     const HISTORIAL_PERMISOS = {
         puede_editar:   {{ puede_editar|yesno:"true,false" }},
@@ -142,8 +144,8 @@
     };
     const CSRF_TOKEN = "{{ csrf_token }}";
 </script>
-<script src="{% static 'compras/js/historial_utils.js' %}"></script>
-<script src="{% static 'compras/js/historial_docs.js' %}"></script>
-<script src="{% static 'compras/js/historial_compras.js' %}?v=20260919"></script>
+<script src="{% static 'compras/js/historial_utils.js' %}?v=20261114a"></script>
+<script src="{% static 'compras/js/historial_docs.js' %}?v=20261114a"></script>
+<script src="{% static 'compras/js/historial_compras.js' %}?v=20261114a"></script>
 {% endif %}
 {% endblock %}

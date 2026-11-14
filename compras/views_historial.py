@@ -7,7 +7,8 @@ from django.http import JsonResponse
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from .models import Compra, EstadoCompra, MedioPagoCompra
+from .models import Compra, EstadoCompra, MedioPagoCompra, TIPO_DOC_POR_COMPROBANTE
+from .views import puede_adjuntar_compras
 from core.permisos import chequear_permiso
 
 
@@ -22,6 +23,7 @@ class HistorialComprasView(LoginRequiredMixin, TemplateView):
         ctx['puede_ver']      = True
         ctx['puede_editar']   = chequear_permiso(self.request.user, 'editar_compras')
         ctx['puede_eliminar'] = chequear_permiso(self.request.user, 'eliminar_compras')
+        ctx['puede_adjuntar'] = puede_adjuntar_compras(self.request.user)
         ctx['estados']        = EstadoCompra.choices
         ctx['medios_pago']    = MedioPagoCompra.choices
         return ctx
@@ -101,6 +103,7 @@ class ListarComprasAjax(LoginRequiredMixin, View):
 
         puede_editar   = chequear_permiso(request.user, 'editar_compras')
         puede_eliminar = chequear_permiso(request.user, 'eliminar_compras')
+        puede_adjuntar = puede_adjuntar_compras(request.user)
 
         data = []
         for c in compras:
@@ -134,19 +137,7 @@ class ListarComprasAjax(LoginRequiredMixin, View):
                     'fecha_vencimiento': item.fecha_vencimiento.strftime('%Y-%m-%d') if item.fecha_vencimiento else '',
                 })
 
-            documentos = []
-            for doc in c.documentos.all():
-                documentos.append({
-                    'pk':          doc.pk,
-                    'tipo':        doc.tipo,
-                    'tipo_label':  doc.get_tipo_display(),
-                    'descripcion': doc.descripcion,
-                    'nombre':      doc.nombre_archivo,
-                    'url':         doc.archivo.url if doc.archivo else '',
-                    'es_imagen':   doc.es_imagen,
-                    'es_pdf':      doc.es_pdf,
-                    'subido_el':   timezone.localtime(doc.subido_el).strftime('%d/%m/%Y %H:%M'),
-                })
+            documentos = [doc.a_dict() for doc in c.documentos.all()]
 
             # — Pagos — con el vínculo real a la Deuda/Cheque que generó
             # cada línea de crédito/cheque, si corresponde (antes solo se
@@ -201,6 +192,10 @@ class ListarComprasAjax(LoginRequiredMixin, View):
                 'items':                  items,
                 'items_count':            len(items),
                 'documentos':             documentos,
+                # Adjuntar/quitar la foto o PDF del comprobante no toca stock
+                # ni caja: se puede directo desde el historial, sin anular.
+                'puede_adjuntar':         puede_adjuntar,
+                'tipo_doc_sugerido':      TIPO_DOC_POR_COMPROBANTE.get(c.tipo_documento, 'otro'),
                 'puede_anular':           puede_editar   and c.estado == EstadoCompra.CONFIRMADA,
                 'puede_editar':           puede_editar   and c.estado == EstadoCompra.ANULADA,
                 'puede_eliminar':         puede_eliminar,

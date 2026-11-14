@@ -767,6 +767,189 @@
 }
 .cmp-confirmada-actions .vta-btn { width: 100%; margin: 0; }
 
+/* ────────────────────────────────────────────────────────────────
+   ADJUNTOS DEL COMPROBANTE (Nueva Compra) — foto o PDF del proveedor.
+   Antes de confirmar vive bajo "N° de comprobante"; al confirmar,
+   nueva_compra.js lo mueve dentro de .cmp-confirmada-adj.
+──────────────────────────────────────────────────────────────── */
+.cmp-adj {
+    margin: .7rem 0 .2rem;
+    border-radius: .6rem;
+    transition: box-shadow .15s, background .15s;
+}
+.cmp-adj--over {
+    background: var(--brand-orange-light);
+    box-shadow: 0 0 0 2px var(--brand-orange);
+}
+.cmp-adj-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+}
+.cmp-adj-head .vta-label { margin-bottom: .35rem; }
+.cmp-adj-opcional { font-size: .7rem; color: var(--text-muted); }
+
+.cmp-adj-btn {
+    width: 100%;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    padding: .5rem .75rem;
+    border: 1.5px dashed var(--border-strong, #CBD5E1);
+    border-radius: .55rem;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: .8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+}
+.cmp-adj-btn:hover,
+.cmp-adj--over .cmp-adj-btn {
+    border-color: var(--brand-orange);
+    color: var(--brand-orange-dark, #C2410C);
+    background: var(--brand-orange-light);
+}
+.cmp-adj-btn:focus-visible,
+.cmp-adj-quitar:focus-visible,
+.cmp-adj-reintentar:focus-visible,
+.cmp-adj-nombre a:focus-visible {
+    outline: 3px solid var(--brand-orange);
+    outline-offset: 2px;
+}
+.cmp-adj-hint {
+    margin: .35rem 0 0;
+    font-size: .7rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+
+.cmp-adj-lista {
+    list-style: none;
+    margin: 0 0 .5rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+}
+.cmp-adj-item {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .4rem .45rem .4rem .4rem;
+    border: 1px solid var(--border-color);
+    border-radius: .55rem;
+    background: var(--bg-white);
+    min-width: 0;
+}
+.cmp-adj-item--error { border-color: rgba(220, 38, 38, .35); background: rgba(220, 38, 38, .04); }
+.cmp-adj-item--subiendo { opacity: .8; }
+
+.cmp-adj-thumb {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: .4rem;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-secondary);
+    color: var(--brand-blue);
+}
+.cmp-adj-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.cmp-adj-info {
+    flex: 1;
+    min-width: 0;
+    /* El nombre (nowrap) no tiene que imponer su ancho al panel: sin esto
+       un nombre de archivo largo + "Reintentar" ensanchaba toda la grilla
+       en celular y aparecía scroll horizontal. */
+    contain: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+}
+.cmp-adj-nombre {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cmp-adj-nombre a { color: inherit; text-decoration: none; }
+.cmp-adj-nombre a:hover { color: var(--brand-orange); text-decoration: underline; }
+.cmp-adj-meta { font-size: .7rem; color: var(--text-muted); }
+.cmp-adj-item--ok .cmp-adj-meta { color: var(--success, #047857); }
+.cmp-adj-error { color: var(--danger, #DC2626); }
+
+.cmp-adj-acciones { flex-shrink: 0; display: flex; align-items: center; gap: .3rem; }
+.cmp-adj-quitar {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: .4rem;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background .14s, color .14s;
+}
+.cmp-adj-quitar:hover { background: rgba(220, 38, 38, .1); color: var(--danger, #DC2626); }
+.cmp-adj-reintentar {
+    padding: .3rem .6rem;
+    border: 1px solid var(--brand-orange);
+    border-radius: .4rem;
+    background: var(--bg-white);
+    color: var(--brand-orange-dark, #C2410C);
+    font-family: var(--font-body);
+    font-size: .72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.cmp-adj-reintentar:hover { background: var(--brand-orange-light); }
+.cmp-adj-spin {
+    width: 18px;
+    height: 18px;
+    margin: 0 6px;
+    border: 2px solid var(--border-color);
+    border-top-color: var(--brand-orange);
+    border-radius: 50%;
+    animation: cmp-adj-giro .7s linear infinite;
+}
+@keyframes cmp-adj-giro { to { transform: rotate(360deg); } }
+
+/* En el panel "Compra confirmada" (centrado) el bloque va alineado a la izquierda */
+.cmp-confirmada-adj { text-align: left; margin-top: 1rem; }
+.cmp-confirmada-adj .cmp-adj { margin: 0; }
+
+@media (pointer: coarse) {
+    .cmp-adj-btn { min-height: 44px; }
+    .cmp-adj-quitar { width: 44px; height: 44px; }
+    .cmp-adj-reintentar { min-height: 44px; padding: 0 .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cmp-adj-spin { animation-duration: 2s; }
+}
+/* Televisor: letra y miniaturas más grandes, foco bien visible a distancia */
+@media (min-width: 1800px) {
+    .cmp-adj-btn { font-size: .95rem; min-height: 48px; }
+    .cmp-adj-hint, .cmp-adj-meta { font-size: .8rem; }
+    .cmp-adj-nombre { font-size: .9rem; }
+    .cmp-adj-thumb { width: 52px; height: 52px; }
+    .cmp-adj-btn:focus-visible,
+    .cmp-adj-quitar:focus-visible,
+    .cmp-adj-reintentar:focus-visible { outline-width: 4px; }
+}
+
 /* Estado vacío */
 .cmp-empty {
     text-align: center;

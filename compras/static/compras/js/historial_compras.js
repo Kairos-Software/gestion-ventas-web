@@ -259,6 +259,7 @@ function buildCompraHTML(c) {
             <span class="compra-comprobante">${c.numero_comprobante ? 'Comprobante: ' + _esc(c.numero_comprobante) : ''}</span>
             <div class="compra-cab-meta">
                 ${c.notas ? `<span class="compra-notas">${_esc(c.notas)}</span>` : ''}
+                ${buildAdjIndicadorHTML(c)}
                 <span class="compra-total">${formatMoney(c.total)}</span>
                 <span class="badge-estado ${c.estado}">${_esc(c.estado_label)}</span>
                 <svg class="compra-toggle" width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -284,7 +285,7 @@ function buildCompraHTML(c) {
                     <strong>${formatMoney(c.total)}</strong>
                 </div>
             </div>
-            ${buildDocumentosReadOnly(c)}
+            ${buildDocumentosHTML(c)}
             ${buildAccionesHTML(c)}
         </div>
     </div>`;

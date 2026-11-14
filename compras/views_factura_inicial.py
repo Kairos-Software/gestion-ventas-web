@@ -43,7 +43,7 @@ from core.permisos import chequear_permiso
 
 from .models import (
     Compra, ItemCompra, EstadoCompra, TipoDocumentoCompra, MedioPagoCompra,
-    _costo_para_lote,
+    _costo_para_lote, empresa_recupera_iva,
 )
 from .views import BuscarProductoAjax
 
@@ -273,6 +273,8 @@ class FacturaInicialView(LoginRequiredMixin, TemplateView):
             for k, v in TIPOS_COMPROBANTE.items()
         ]
         ctx['medios_pago'] = [{'valor': k, 'label': v} for k, v in MEDIOS_PAGO_INFO.items()]
+        # Para precargar el costo en la base de IVA correcta (costo_iva.js).
+        ctx['recupera_iva'] = empresa_recupera_iva()
         return ctx
 
 

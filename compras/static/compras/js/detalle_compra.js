@@ -830,7 +830,7 @@ async function cdtSubirArchivos(files) {
             continue;
         }
 
-        const tempId = `uploading-${Date.now()}`;
+        const tempId = `uploading-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         cdtDocLista.insertAdjacentHTML('beforeend', `
             <div class="cmp-doc-item cmp-doc-item--uploading" id="${tempId}">
                 <div class="cmp-doc-item-icon">
@@ -859,10 +859,12 @@ async function cdtSubirArchivos(files) {
             const data = await res.json();
             const tempEl = document.getElementById(tempId);
 
-            if (data.ok) {
-                if (tempEl) tempEl.outerHTML = cdtRenderDocItem(data);
+            if (data.ok && data.documento) {
+                // El endpoint responde { ok, documento: {...} } — antes se
+                // pasaba la respuesta entera y la fila quedaba "undefined".
+                if (tempEl) tempEl.outerHTML = cdtRenderDocItem(data.documento);
                 cdtActualizarBadge();
-                cdtToast('Documento guardado', `"${data.nombre}" subido correctamente.`);
+                cdtToast('Documento guardado', `"${data.documento.nombre}" subido correctamente.`);
             } else {
                 tempEl?.remove();
                 cdtToast('Error al subir', data.error || 'No se pudo guardar el archivo.');
@@ -918,8 +920,8 @@ function cdtRenderDocItem(doc) {
     <div class="cmp-doc-item" id="cdtdoc-${doc.pk}">
         <div class="cmp-doc-item-icon">${icono}</div>
         <div class="cmp-doc-item-info">
-            <a href="${doc.url}" target="_blank" class="cmp-doc-item-nombre">${cdtEsc(doc.nombre)}</a>
-            <span class="cmp-doc-item-tipo">${cdtEsc(doc.tipo_display)}</span>
+            <a href="${cdtEsc(doc.url)}" target="_blank" rel="noopener" class="cmp-doc-item-nombre">${cdtEsc(doc.nombre)}</a>
+            <span class="cmp-doc-item-tipo">${cdtEsc(doc.tipo_label)} · ${cdtEsc(doc.subido_el)}</span>
         </div>
         <button class="cmp-doc-item-del" onclick="cdtEliminarDoc(${doc.pk})" title="Eliminar">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">

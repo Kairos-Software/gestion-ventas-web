@@ -310,8 +310,12 @@ function _agregarItem(fila) {
         cantidad:         1,
         // Prellenado con el último costo vigente del producto (última
         // compra real, costo de referencia activado, o ajuste manual de
-        // stock) — el usuario lo puede editar igual antes de confirmar.
-        costo:            parseFloat(fila.costo_actual) || 0,
+        // stock), llevado a la base de IVA del comprobante — ver
+        // costo_iva.js. Mientras no se edite a mano (costo_auto), sigue
+        // a los cambios de comprobante / alícuota / "incluyen IVA".
+        costo_real:       fila.costo_actual,
+        costo_auto:       true,
+        costo:            _costoPrecargado(fila.costo_actual),
         moneda:           'ARS',
         descuento:        0,
         lista_descuento_nombre: '',
@@ -542,6 +546,7 @@ function _updateField(id, campo, valor) {
         }
     } else if (['cantidad', 'costo', 'descuento'].includes(campo)) {
         item[campo] = parseFloat(valor) || 0;
+        if (campo === 'costo') item.costo_auto = false;   // lo tipeó el usuario: no se toca más
         if (campo === 'descuento' && item.lista_descuento_nombre) {
             item.lista_descuento_nombre = '';
             const selLista = cartBody.querySelector(`select[data-item-id="${id}"][data-campo="lista_descuento"]`);
@@ -585,6 +590,30 @@ function _actualizarTotales() {
 }
 
 function _round2(n) { return Math.round((parseFloat(n) || 0) * 100) / 100; }
+
+/* Costo a precargar según cómo está el comprobante ahora (ver costo_iva.js). */
+function _costoPrecargado(costoReal) {
+    return window.KaiCostoIva.precarga(costoReal, {
+        discrimina:  inTipoDoc.value === 'factura',
+        alicuota:    inAlicuota.value,
+        ivaIncluido: inIvaIncluido.checked,
+        recuperaIva: !!CFG.recuperaIva,
+    });
+}
+
+/* Cambió el comprobante, la alícuota o "incluyen IVA": los costos que
+   vinieron precargados (y nadie tocó) se reacomodan a la nueva base, así
+   el costo del producto no cambia solo al confirmar. */
+function _alCambiarIva() {
+    let cambio = false;
+    carrito.forEach(item => {
+        if (!item.costo_auto) return;
+        const nuevo = _costoPrecargado(item.costo_real);
+        if (nuevo !== item.costo) { item.costo = nuevo; cambio = true; }
+    });
+    if (cambio) _renderCarrito();
+    _actualizarTotales();
+}
 
 /* El panel se recalcula en vivo cada vez que cambia el carrito o un
    campo del comprobante/IVA — sin re-renderizar las líneas de pago
@@ -1020,6 +1049,216 @@ function _actualizarEstadoConfirmar() {
 }
 
 /* ════════════════════════════════════════════════════════════════
+   ADJUNTOS — foto o PDF del comprobante del proveedor
+   Antes de confirmar quedan en memoria (la compra todavía no existe);
+   al confirmar se suben uno por uno contra esa compra. Si alguno falla
+   queda en la lista con "Reintentar": la compra ya está confirmada y no
+   se toca. Después de confirmar, lo que se agregue se sube en el acto.
+════════════════════════════════════════════════════════════════ */
+const ADJ_EXT          = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'];
+const ADJ_MAX_BYTES    = 10 * 1024 * 1024;
+const ADJ_MAX_ARCHIVOS = 10;
+// Mismo criterio que compras.models.TIPO_DOC_POR_COMPROBANTE.
+const ADJ_TIPO_POR_COMPROBANTE = { factura: 'factura', remito: 'remito', presupuesto: 'otro' };
+
+const adjEl     = document.getElementById('cmpAdj');
+const adjLista  = document.getElementById('cmpAdjLista');
+const adjBtn    = document.getElementById('cmpAdjBtn');
+const adjBtnTxt = document.getElementById('cmpAdjBtnTxt');
+const adjInput  = document.getElementById('cmpAdjInput');
+const adjHint   = document.getElementById('cmpAdjHint');
+
+// [{ id, file, preview, estado: 'pendiente'|'subiendo'|'ok'|'error', error, doc }]
+let adjuntos   = [];
+let _adjNextId = 0;
+let _adjCola   = Promise.resolve();
+let _compraConfirmadaPk = null;
+
+const _ADJ_ICONO_PDF = `<svg width="20" height="20" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <path d="M4 2H11L15 6V16H4V2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M11 2V6H15" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M6 9.5H12M6 12H9.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>`;
+const _ADJ_ICONO_X = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+
+function _adjEsImagen(nombre) { return /\.(jpe?g|png|webp|gif)$/i.test(nombre || ''); }
+
+function _adjPeso(bytes) {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`;
+}
+
+function _adjItemHTML(a) {
+    const nombre = a.doc ? a.doc.nombre : a.file.name;
+    const esImg  = a.doc ? a.doc.es_imagen : _adjEsImagen(a.file.name);
+    const src    = a.preview || (a.doc && a.doc.es_imagen ? a.doc.url : '');
+    const thumb  = esImg && src ? `<img src="${_esc(src)}" alt="">` : _ADJ_ICONO_PDF;
+    const quitar = `<button type="button" class="cmp-adj-quitar" data-adj-quitar="${a.id}"
+                        aria-label="Quitar ${_esc(nombre)}" title="Quitar">${_ADJ_ICONO_X}</button>`;
+    let meta = '';
+    let acciones = '';
+    if (a.estado === 'pendiente') {
+        meta = `${_adjPeso(a.file.size)} · ${_confirmada ? 'en espera…' : 'se guarda al confirmar'}`;
+        acciones = quitar;
+    } else if (a.estado === 'subiendo') {
+        meta = 'Guardando…';
+        acciones = '<span class="cmp-adj-spin" aria-hidden="true"></span>';
+    } else if (a.estado === 'ok') {
+        meta = `${_esc(a.doc.tipo_label)} · guardado`;
+        acciones = quitar;
+    } else {
+        meta = `<span class="cmp-adj-error">${_esc(a.error)}</span>`;
+        acciones = `<button type="button" class="cmp-adj-reintentar" data-adj-reintentar="${a.id}">Reintentar</button>${quitar}`;
+    }
+    const nombreHTML = a.estado === 'ok'
+        ? `<a href="${_esc(a.doc.url)}" target="_blank" rel="noopener">${_esc(nombre)}</a>`
+        : _esc(nombre);
+    return `
+        <li class="cmp-adj-item cmp-adj-item--${a.estado}">
+            <span class="cmp-adj-thumb">${thumb}</span>
+            <span class="cmp-adj-info">
+                <span class="cmp-adj-nombre">${nombreHTML}</span>
+                <span class="cmp-adj-meta">${meta}</span>
+            </span>
+            <span class="cmp-adj-acciones">${acciones}</span>
+        </li>`;
+}
+
+function _adjRender() {
+    if (!adjEl) return;
+    adjLista.innerHTML = adjuntos.map(_adjItemHTML).join('');
+    adjLista.hidden = adjuntos.length === 0;
+    adjBtnTxt.textContent = adjuntos.length ? 'Adjuntar otro archivo' : 'Adjuntar factura o ticket';
+    adjHint.textContent = _confirmada
+        ? 'Lo que adjuntes ahora se guarda en el momento, en esta compra.'
+        : 'Sacale una foto o elegí el archivo (foto o PDF, hasta 10 MB). Se guarda al confirmar la compra.';
+}
+
+function _adjAgregar(files) {
+    const rechazos = [];
+    for (const file of files) {
+        if (adjuntos.length >= ADJ_MAX_ARCHIVOS) {
+            rechazos.push(`hasta ${ADJ_MAX_ARCHIVOS} archivos por compra`);
+            break;
+        }
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!ADJ_EXT.includes(ext)) { rechazos.push(`«${file.name}»: tiene que ser una foto (JPG, PNG, WEBP) o un PDF`); continue; }
+        if (file.size > ADJ_MAX_BYTES) { rechazos.push(`«${file.name}» pesa más de 10 MB`); continue; }
+        adjuntos.push({
+            id: _adjNextId++, file, doc: null, error: '', estado: 'pendiente',
+            preview: _adjEsImagen(file.name) ? URL.createObjectURL(file) : '',
+        });
+    }
+    if (rechazos.length) _toast('No se pudo adjuntar', rechazos.join(' · '));
+    _adjRender();
+    if (_confirmada && _compraConfirmadaPk) _adjSubirPendientes(_compraConfirmadaPk);
+}
+
+async function _adjSubir(a, compraPk) {
+    a.estado = 'subiendo';
+    a.error = '';
+    _adjRender();
+    const fd = new FormData();
+    fd.append('compra_pk', compraPk);
+    fd.append('archivo', a.file);
+    fd.append('tipo', ADJ_TIPO_POR_COMPROBANTE[inTipoDoc.value] || 'otro');
+    try {
+        const res = await fetch(CFG.urlDocSubir, {
+            method: 'POST', headers: { 'X-CSRFToken': CFG.csrfToken }, body: fd,
+        });
+        let data = null;
+        try { data = await res.json(); } catch { /* respuesta no-JSON (ej. 413 del servidor web) */ }
+        if (res.ok && data && data.ok) {
+            a.estado = 'ok';
+            a.doc = data.documento;
+        } else {
+            a.estado = 'error';
+            a.error = (data && data.error)
+                || (res.status === 413 ? 'El servidor no acepta un archivo tan pesado.' : 'No se pudo guardar.');
+        }
+    } catch {
+        a.estado = 'error';
+        a.error = 'Sin conexión: no se guardó.';
+    }
+    _adjRender();
+    return a.estado === 'ok';
+}
+
+/** Sube en orden lo que esté pendiente. Las llamadas se encolan para que
+ *  dos tandas seguidas no suban el mismo archivo dos veces. Devuelve true
+ *  si al terminar no quedó nada pendiente ni con error. */
+function _adjSubirPendientes(compraPk) {
+    _adjCola = _adjCola.then(async () => {
+        for (const a of adjuntos.slice()) {
+            if (a.estado === 'pendiente' && adjuntos.includes(a)) await _adjSubir(a, compraPk);
+        }
+        return !adjuntos.some(a => a.estado !== 'ok');
+    });
+    return _adjCola;
+}
+
+function _adjSacarDeLista(a) {
+    if (a.preview) URL.revokeObjectURL(a.preview);
+    adjuntos = adjuntos.filter(x => x !== a);
+    _adjRender();
+}
+
+async function _adjQuitar(a) {
+    if (a.estado !== 'ok') { _adjSacarDeLista(a); return; }
+    // Ya está guardado en la compra: se borra de verdad.
+    if (window.KaiConfirm && !await KaiConfirm(
+        `¿Quitar «${a.doc.nombre}» de la compra? Se borra el archivo guardado.`,
+        { danger: true, confirmText: 'Quitar' })) return;
+    let data;
+    try { data = await _post(CFG.urlDocEliminar, { pk: a.doc.pk }); }
+    catch { _toast('Error de conexión', 'No se quitó el archivo. Intentá de nuevo.'); return; }
+    if (!data.ok) { _toast('No se pudo quitar', data.error || ''); return; }
+    _adjSacarDeLista(a);
+}
+
+if (adjEl) {
+    adjBtn.addEventListener('click', () => adjInput.click());
+    adjInput.addEventListener('change', () => {
+        _adjAgregar(Array.from(adjInput.files || []));
+        adjInput.value = '';
+    });
+    adjLista.addEventListener('click', e => {
+        const btn = e.target.closest('[data-adj-quitar], [data-adj-reintentar]');
+        if (!btn) return;
+        const id = parseInt(btn.dataset.adjQuitar ?? btn.dataset.adjReintentar, 10);
+        const a = adjuntos.find(x => x.id === id);
+        if (!a) return;
+        if (btn.dataset.adjQuitar !== undefined) _adjQuitar(a);
+        else if (_compraConfirmadaPk) {
+            a.estado = 'pendiente';
+            _adjSubirPendientes(_compraConfirmadaPk);
+        }
+    });
+    const conArchivos = e => Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
+    adjEl.addEventListener('dragover', e => {
+        if (!conArchivos(e)) return;
+        e.preventDefault();
+        adjEl.classList.add('cmp-adj--over');
+    });
+    adjEl.addEventListener('dragleave', e => {
+        if (!adjEl.contains(e.relatedTarget)) adjEl.classList.remove('cmp-adj--over');
+    });
+    adjEl.addEventListener('drop', e => {
+        if (!conArchivos(e)) return;
+        e.preventDefault();
+        adjEl.classList.remove('cmp-adj--over');
+        _adjAgregar(Array.from(e.dataTransfer.files || []));
+    });
+    // Si se cierra la pestaña con una subida en curso, el archivo no llega.
+    window.addEventListener('beforeunload', e => {
+        if (adjuntos.some(a => a.estado === 'subiendo' || (_confirmada && a.estado === 'pendiente'))) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+}
+
+/* ════════════════════════════════════════════════════════════════
    CONFIRMAR — guarda el borrador y lo confirma (2 requests), muestra
    el estado "confirmada" en el mismo panel (como Nueva Venta).
 ════════════════════════════════════════════════════════════════ */
@@ -1105,20 +1344,34 @@ if (btnConfirmar) {
         } catch { _toast('Error de conexión', 'La compra quedó como borrador — reintentá.'); _confirmarBtnLoading(false); return; }
         if (!data.ok) { _toast('No se pudo confirmar', data.error || 'Revisá el pago.'); _confirmarBtnLoading(false); return; }
 
-        if (data.deuda_cheque_pk) {
-            window.location.href = `${CFG.urlDeudas}?ver=${data.deuda_cheque_pk}`;
+        const urlCheque = data.deuda_cheque_pk ? `${CFG.urlDeudas}?ver=${data.deuda_cheque_pk}` : '';
+        const hayAdjuntos = adjuntos.some(a => a.estado === 'pendiente');
+        if (urlCheque && !hayAdjuntos) {
+            window.location.href = urlCheque;
             return;
         }
-        _mostrarConfirmada(data);
+        _mostrarConfirmada(data, urlCheque);
+        if (!hayAdjuntos) return;
+
+        // Recién ahora existe la compra: subir la foto/PDF del comprobante.
+        const todoOk = await _adjSubirPendientes(data.pk);
+        if (todoOk && urlCheque) { window.location.href = urlCheque; return; }
+        if (!todoOk) _toast('Compra confirmada', 'Algún archivo no se pudo guardar: reintentalo desde la lista.');
     });
 }
 
-function _mostrarConfirmada(data) {
+function _mostrarConfirmada(data, urlCheque) {
     _confirmada = true;
+    _compraConfirmadaPk = data.pk;
     if (searchInput) searchInput.disabled = true;
     if (cobroForm) cobroForm.hidden = true;
     if (!cobroConfirmada) return;
     cobroConfirmada.hidden = false;
+    const acciones = urlCheque
+        ? `<a class="vta-btn vta-btn-primary" href="${_esc(urlCheque)}">Completar el cheque en Deudas</a>
+           <a class="vta-btn vta-btn-ghost" href="${CFG.urlNuevaCompra}">Nueva compra</a>`
+        : `<a class="vta-btn vta-btn-primary" href="${CFG.urlNuevaCompra}">Nueva compra</a>
+           <a class="vta-btn vta-btn-ghost" href="${CFG.urlDetalle}${data.pk}/">Ver detalle de la compra</a>`;
     cobroConfirmada.innerHTML = `
         <div class="cmp-confirmada">
             <div class="cmp-confirmada-ic">
@@ -1130,11 +1383,16 @@ function _mostrarConfirmada(data) {
             <div class="cmp-confirmada-tit">Compra confirmada</div>
             <div class="cmp-confirmada-num">${_esc(data.numero || '')}</div>
             <div class="cmp-confirmada-total">Total <strong>${_fmtPeso(data.total)}</strong></div>
-            <div class="cmp-confirmada-actions">
-                <a class="vta-btn vta-btn-primary" href="${CFG.urlNuevaCompra}">Nueva compra</a>
-                <a class="vta-btn vta-btn-ghost" href="${CFG.urlDetalle}${data.pk}/">Ver detalle · adjuntar factura</a>
-            </div>
+            <div class="cmp-confirmada-adj"></div>
+            <div class="cmp-confirmada-actions">${acciones}</div>
         </div>`;
+    // El mismo bloque de adjuntos (con su estado y sus eventos) pasa al
+    // panel confirmado: ahí se ve cómo se guarda cada archivo y se pueden
+    // sumar más sin ir al historial.
+    if (adjEl) {
+        cobroConfirmada.querySelector('.cmp-confirmada-adj').appendChild(adjEl);
+        _adjRender();
+    }
     _actualizarEstadoConfirmar();
 }
 
@@ -1195,7 +1453,12 @@ if (_pref) {
     if (inIvaIncluido) inIvaIncluido.checked = _pref.iva_incluido !== false;
     if (_pref.numero_comprobante && inNumComp) inNumComp.value = _pref.numero_comprobante;
     if (_pref.notas && inNotas) inNotas.value = _pref.notas;
+    // Adjuntos que la compra ya tenía (se conservan al editarla).
+    (_pref.documentos || []).forEach(doc => {
+        adjuntos.push({ id: _adjNextId++, file: null, preview: '', estado: 'ok', error: '', doc });
+    });
 }
+_adjRender();
 _sincronizarProveedorEnCarrito();
 
 // Línea de pago inicial: total completo, efectivo (o cuenta principal).
@@ -1207,8 +1470,7 @@ _sincronizarProveedorEnCarrito();
     cobroState.lineas.push(l);
 })();
 
-[inTipoDoc, inAlicuota].forEach(el => { if (el) el.addEventListener('change', _recalcularPanel); });
-if (inIvaIncluido) inIvaIncluido.addEventListener('change', _recalcularPanel);
+[inTipoDoc, inAlicuota, inIvaIncluido].forEach(el => { if (el) el.addEventListener('change', _alCambiarIva); });
 if (inFecha) inFecha.addEventListener('input', _actualizarEstadoConfirmar);
 const pagoAdd = document.getElementById('cmpPagoAdd');
 if (pagoAdd) pagoAdd.addEventListener('click', _pagoAgregar);

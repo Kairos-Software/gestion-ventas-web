@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'ventas/css/ventas.css' %}?v=20260916">
-<link rel="stylesheet" href="{% static 'compras/css/compras.css' %}?v=20260921a">
+<link rel="stylesheet" href="{% static 'compras/css/compras.css' %}?v=20261114b">
 {% endblock %}
 
 {% block content %}
@@ -149,6 +149,28 @@
                     <input type="text" id="cmpNumComp" class="vta-control" placeholder="0001-00000123 (opcional)">
                 </div>
 
+                {% comment %}
+                Foto/PDF del comprobante: se elige acá y se sube al confirmar.
+                Tras confirmar, nueva_compra.js mueve este bloque al panel
+                "Compra confirmada" para poder sumar más sin salir.
+                {% endcomment %}
+                <div class="cmp-adj" id="cmpAdj">
+                    <div class="cmp-adj-head">
+                        <span class="vta-label" id="cmpAdjTitulo">Foto o PDF del comprobante</span>
+                        <span class="cmp-adj-opcional">opcional</span>
+                    </div>
+                    <ul class="cmp-adj-lista" id="cmpAdjLista" aria-labelledby="cmpAdjTitulo" hidden></ul>
+                    <button type="button" class="cmp-adj-btn" id="cmpAdjBtn">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M10.5 4.5L5.4 9.6a1.4 1.4 0 0 0 2 2l5.3-5.3a2.8 2.8 0 0 0-4-4L3.3 7.7a4.2 4.2 0 0 0 6 6L13.5 9.5"
+                                  stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span id="cmpAdjBtnTxt">Adjuntar factura o ticket</span>
+                    </button>
+                    <input type="file" id="cmpAdjInput" accept="image/*,.pdf,application/pdf" multiple hidden>
+                    <p class="cmp-adj-hint" id="cmpAdjHint">Sacale una foto o elegí el archivo (foto o PDF, hasta 10 MB). Se guarda al confirmar la compra.</p>
+                </div>
+
                 {# IVA — solo para Factura #}
                 <div class="vdt-cobro-sec" id="cmpIvaSection">
                     <div class="vdt-cobro-sec-head">IVA</div>
@@ -219,7 +241,6 @@
                         </svg>
                         Cancelar
                     </button>
-                    <p class="cmp-hint-center">La factura del proveedor se adjunta después, en el detalle de la compra.</p>
                 </div>
 
                 </div>{# /cmpCobroForm #}
@@ -262,6 +283,8 @@ window.CMP_CONFIG = {
     urlHistorial:          "{{ url_historial }}",
     urlDeudas:             "{{ url_deudas }}",
     urlNuevaCompra:        "{% url 'compras:nueva_compra' %}",
+    urlDocSubir:           "{% url 'compras:documento_subir' %}",
+    urlDocEliminar:        "{% url 'compras:documento_eliminar' %}",
     editingPk:             {{ editing_pk|default:"null" }},
     hoy:                   "{{ today }}",
     csrfToken:             "{{ csrf_token }}",
@@ -269,8 +292,10 @@ window.CMP_CONFIG = {
     cuentas:               JSON.parse(document.getElementById('cmpCuentasData').textContent),
     tarjetas:              JSON.parse(document.getElementById('cmpTarjetasData').textContent),
     cuentaPrincipalPk:     {{ cuenta_principal_pk|default:"null" }},
+    recuperaIva:           {{ recupera_iva|yesno:"true,false" }},
     editPrefill:           {% if edit_prefill %}JSON.parse(document.getElementById('cmpEditPrefill').textContent){% else %}null{% endif %},
 };
 </script>
-<script src="{% static 'compras/js/nueva_compra.js' %}?v=20260921a"></script>
+<script src="{% static 'compras/js/costo_iva.js' %}?v=20261114a"></script>
+<script src="{% static 'compras/js/nueva_compra.js' %}?v=20261114b"></script>
 {% endblock %}

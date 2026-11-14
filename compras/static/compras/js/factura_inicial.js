@@ -217,7 +217,12 @@ function _agregarItem(fila) {
         unidad: fila.unidad_medida || '',
         es_perecedero: !!fila.es_perecedero,
         cantidad: 1,
-        costo: _num(fila.costo_actual),
+        // Último costo del producto llevado a la base de IVA del
+        // comprobante (ver costo_iva.js); sigue a los cambios de
+        // comprobante/alícuota/"incluyen IVA" mientras no se edite a mano.
+        costo_real: fila.costo_actual,
+        costo_auto: true,
+        costo: _costoPrecargado(fila.costo_actual),
         descuento: 0,
         lista_descuento_nombre: '',
         referencia: '',
@@ -391,6 +396,7 @@ function _updateField(id, campo, valor) {
         let n = _num(valor);
         n = campo === 'descuento' ? Math.min(100, Math.max(0, n)) : Math.max(0, n);
         item[campo] = n;
+        if (campo === 'costo') item.costo_auto = false;   // lo tipeó el usuario: no se toca más
         if (campo === 'descuento' && item.lista_descuento_nombre) {
             item.lista_descuento_nombre = '';
             const sel = cartBody.querySelector(`select[data-id="${id}"][data-campo="lista_descuento"]`);
@@ -660,7 +666,33 @@ function _recalc() {
     _recalcPago();
 }
 
-['fiTipoComprobante', 'fiAlicuota', 'fiIvaIncluido'].forEach(id => $(id).addEventListener('change', _recalc));
+/* Costo a precargar según cómo está el comprobante ahora. Mismo mapeo
+   que views_factura_inicial._compra_fields_comprobante: "sin" IVA = Remito,
+   "incluido" = Factura con IVA contenido, "discriminado" = según el check. */
+function _costoPrecargado(costoReal) {
+    const modo = _modoIva();
+    return window.KaiCostoIva.precarga(costoReal, {
+        discrimina:  modo !== 'sin',
+        alicuota:    $('fiAlicuota').value,
+        ivaIncluido: modo === 'incluido' || $('fiIvaIncluido').checked,
+        recuperaIva: !!CFG.recuperaIva,
+    });
+}
+
+/* Cambió el comprobante, la alícuota o "incluyen IVA": los costos
+   precargados que nadie tocó se reacomodan a la nueva base. */
+function _alCambiarIva() {
+    let cambio = false;
+    carrito.forEach(item => {
+        if (!item.costo_auto) return;
+        const nuevo = _costoPrecargado(item.costo_real);
+        if (nuevo !== item.costo) { item.costo = nuevo; cambio = true; }
+    });
+    if (cambio) _render();
+    _recalc();
+}
+
+['fiTipoComprobante', 'fiAlicuota', 'fiIvaIncluido'].forEach(id => $(id).addEventListener('change', _alCambiarIva));
 
 /* ════════════════════════════════════════════════════════════════
    CONFIRMAR

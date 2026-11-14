@@ -1,231 +1,274 @@
 /**
  * historial_docs.js
- * Gestión de documentos adjuntos en el historial de compras.
+ * Comprobantes adjuntos (foto o PDF de la factura, remito, recibo…) en el
+ * historial de compras.
  *
- * Los documentos solo se pueden adjuntar / eliminar mientras
- * la fila está en modo edición (panel abierto).
+ * Se adjuntan y se quitan directo, con la compra en cualquier estado: no
+ * tocan stock ni caja, así que no hace falta anular ni editar la compra.
+ * Solo se muestran los controles si el usuario puede adjuntar
+ * (compra.puede_adjuntar, calculado en el server — el endpoint vuelve a
+ * chequearlo).
  *
- * Depende de: historial_utils.js (iconDoc, _esc, mostrarToastExito/Error)
- * Usa:        HISTORIAL_URLS.documentoSubir / documentoEliminar
- *             CSRF_TOKEN
+ * Depende de: historial_utils.js (_esc, iconDoc, abrirModal,
+ *             mostrarToastExito/Error)
+ * Usa:        HISTORIAL_URLS.documentoSubir / documentoEliminar, CSRF_TOKEN
  */
 'use strict';
 
-/* ════════════════════════════════════════════════════════════════
-   HTML — vista de solo lectura (sin controles de edición)
-════════════════════════════════════════════════════════════════ */
-function buildDocumentosReadOnly(compra) {
-    const docs = compra.documentos || [];
+const DOC_EXT       = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'];
+const DOC_MAX_BYTES = 10 * 1024 * 1024;
+const DOC_TIPOS     = [['factura', 'Factura'], ['remito', 'Remito'], ['recibo', 'Recibo'], ['otro', 'Otro']];
 
-    const listaHTML = docs.length
-        ? docs.map(doc => `
-            <div class="doc-item">
-                <a href="${_esc(doc.url)}" target="_blank" rel="noopener" class="doc-link">
-                    <span class="doc-icono">${_iconDoc(doc)}</span>
-                    <span class="doc-nombre">${_esc(doc.nombre)}</span>
-                    <span class="doc-tipo-badge">${_esc(doc.tipo_label)}</span>
-                    ${doc.descripcion ? `<span class="doc-descripcion">${_esc(doc.descripcion)}</span>` : ''}
-                </a>
-                <span class="doc-fecha">${_esc(doc.subido_el)}</span>
-            </div>`).join('')
-        : `<p class="doc-vacio">Sin documentos adjuntos.</p>`;
+function iconClip(size) {
+    const s = size || 14;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M10.5 4.5L5.4 9.6a1.4 1.4 0 0 0 2 2l5.3-5.3a2.8 2.8 0 0 0-4-4L3.3 7.7a4.2 4.2 0 0 0 6 6L13.5 9.5"
+              stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+}
 
-    return `
-    <div class="docs-seccion docs-seccion--readonly">
-        <div class="docs-header">
-            ${iconDoc()}
-            <span>Documentos adjuntos</span>
-            <span class="docs-count-badge">${docs.length}</span>
-        </div>
-        <div class="docs-lista">${listaHTML}</div>
-    </div>`;
+function _iconPdf() {
+    return `<svg width="20" height="20" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M4 2H11L15 6V16H4V2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M11 2V6H15" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M6 9.5H12M6 12H9.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>`;
 }
 
 /* ════════════════════════════════════════════════════════════════
-   HTML — modo edición (con botones eliminar + subir)
+   HTML
 ════════════════════════════════════════════════════════════════ */
-function buildDocumentosEditor(compra) {
-    const docs = compra.documentos || [];
-    const pk   = compra.pk;
-
-    const listaHTML = docs.length
-        ? docs.map(doc => _buildDocItem(doc, pk)).join('')
-        : `<p class="doc-vacio">Sin documentos adjuntos.</p>`;
-
-    return `
-    <div class="docs-seccion docs-seccion--edit" data-compra-pk="${pk}">
-        <div class="docs-header">
-            ${iconDoc()}
-            <span>Documentos adjuntos</span>
-            <span class="docs-count-badge" id="docsCount_${pk}">${docs.length}</span>
-        </div>
-        <div class="docs-lista" id="docsLista_${pk}">${listaHTML}</div>
-        <div class="doc-subir-wrap">
-            <label class="doc-subir-label">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                    <path d="M8 2V11M4 5.5L8 2L12 5.5" stroke="currentColor" stroke-width="1.5"
-                          stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M2 14H14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                </svg>
-                Adjuntar archivo
-                <input type="file" class="doc-file-input" id="docFile_${pk}"
-                       accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" style="display:none;">
-            </label>
-            <select class="doc-tipo-select" id="docTipo_${pk}">
-                <option value="factura">Factura</option>
-                <option value="remito">Remito</option>
-                <option value="recibo">Recibo</option>
-                <option value="otro">Otro</option>
-            </select>
-            <input type="text" class="doc-desc-input" id="docDesc_${pk}"
-                   placeholder="Descripción (opcional)" maxlength="200">
-            <span class="doc-upload-status" id="docStatus_${pk}" style="display:none;">Subiendo…</span>
-        </div>
-    </div>`;
+/** Indicador de la cabecera (fila cerrada): cuántos comprobantes tiene. */
+function buildAdjIndicadorHTML(c) {
+    const n = (c.documentos || []).length;
+    return `<span class="compra-adj-ind" data-adj-ind="${c.pk}" ${n ? '' : 'hidden'}
+                  title="${n === 1 ? '1 comprobante adjunto' : n + ' comprobantes adjuntos'}">
+                ${iconClip(13)}<span data-adj-ind-n>${n}</span>
+            </span>`;
 }
 
-function _buildDocItem(doc, compraPk) {
+function _docItemHTML(doc, puede) {
+    const thumb = doc.es_imagen && doc.url
+        ? `<img src="${_esc(doc.url)}" alt="" loading="lazy">`
+        : _iconPdf();
+    const quitar = puede
+        ? `<button type="button" class="doc-btn-eliminar" data-doc-eliminar="${doc.pk}"
+                   data-doc-nombre="${_esc(doc.nombre)}" aria-label="Quitar ${_esc(doc.nombre)}" title="Quitar">
+               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                   <path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+               </svg>
+           </button>`
+        : '';
     return `
-    <div class="doc-item" id="docItem_${doc.pk}">
+    <div class="doc-item" data-doc-pk="${doc.pk}">
         <a href="${_esc(doc.url)}" target="_blank" rel="noopener" class="doc-link">
-            <span class="doc-icono">${_iconDoc(doc)}</span>
-            <span class="doc-nombre">${_esc(doc.nombre)}</span>
-            <span class="doc-tipo-badge">${_esc(doc.tipo_label)}</span>
-            ${doc.descripcion ? `<span class="doc-descripcion">${_esc(doc.descripcion)}</span>` : ''}
+            <span class="doc-thumb">${thumb}</span>
+            <span class="doc-texto">
+                <span class="doc-nombre">${_esc(doc.nombre)}</span>
+                <span class="doc-meta">
+                    <span class="doc-tipo-badge">${_esc(doc.tipo_label)}</span>
+                    <span class="doc-fecha">${_esc(doc.subido_el)}</span>
+                </span>
+                ${doc.descripcion ? `<span class="doc-descripcion">${_esc(doc.descripcion)}</span>` : ''}
+            </span>
         </a>
-        <span class="doc-fecha">${_esc(doc.subido_el)}</span>
-        <button class="doc-btn-eliminar"
-                data-doc-pk="${doc.pk}"
-                data-compra-pk="${compraPk}"
-                title="Eliminar documento">
-            <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
-                <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-        </button>
+        ${quitar}
     </div>`;
 }
 
-function _iconDoc(doc) {
-    if (doc.es_imagen) return `<svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-        <rect x="1.5" y="3" width="13" height="10" rx="2" stroke="currentColor" stroke-width="1.4"/>
-        <circle cx="5.5" cy="6.5" r="1.5" stroke="currentColor" stroke-width="1.2"/>
-        <path d="M1.5 11L5 7.5L8 10.5L10.5 8L14.5 13" stroke="currentColor" stroke-width="1.3"
-              stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    if (doc.es_pdf)  return `<svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-        <path d="M3 2H9.5L13 5.5V14H3V2Z" stroke="currentColor" stroke-width="1.4"
-              stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M9.5 2V5.5H13" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-        <path d="M5.5 8.5H8C8.83 8.5 9.5 9.17 9.5 10C9.5 10.83 8.83 11.5 8 11.5H5.5V8.5Z"
-              stroke="currentColor" stroke-width="1.2"/></svg>`;
-    return iconDoc();
+function _docVacioHTML(puede) {
+    return puede
+        ? '<p class="doc-vacio">Todavía no tiene la foto ni el PDF del comprobante.</p>'
+        : '<p class="doc-vacio">Sin comprobantes adjuntos.</p>';
+}
+
+function buildDocumentosHTML(c) {
+    const docs  = c.documentos || [];
+    const puede = !!c.puede_adjuntar;
+    const sugerido = c.tipo_doc_sugerido || 'otro';
+    const opciones = DOC_TIPOS.map(([v, l]) =>
+        `<option value="${v}"${v === sugerido ? ' selected' : ''}>${l}</option>`).join('');
+
+    const subir = puede ? `
+        <div class="doc-subir-wrap">
+            <button type="button" class="doc-subir-btn" data-doc-elegir="${c.pk}">
+                ${iconClip(15)} Adjuntar foto o PDF
+            </button>
+            <label class="doc-tipo-wrap">
+                <span>Tipo</span>
+                <select class="doc-tipo-select" data-doc-tipo>${opciones}</select>
+            </label>
+            <input type="file" data-doc-input accept="image/*,.pdf,application/pdf" multiple hidden>
+            <span class="doc-subir-hint">Hasta 10 MB · también podés arrastrar el archivo acá</span>
+        </div>` : '';
+
+    return `
+    <section class="docs-seccion${puede ? ' docs-seccion--editable' : ''}" data-docs-compra="${c.pk}"
+             aria-label="Comprobantes adjuntos de ${_esc(c.numero)}">
+        <div class="docs-header">
+            ${iconClip(13)}
+            <span>Comprobantes adjuntos</span>
+            <span class="docs-count-badge" data-docs-count>${docs.length}</span>
+        </div>
+        <div class="docs-lista" data-docs-lista>
+            ${docs.length ? docs.map(d => _docItemHTML(d, puede)).join('') : _docVacioHTML(puede)}
+        </div>
+        ${subir}
+    </section>`;
 }
 
 /* ════════════════════════════════════════════════════════════════
-   BIND eventos en la sección de documentos del editor
+   CONTADORES (sección + indicador de la cabecera)
 ════════════════════════════════════════════════════════════════ */
-function bindDocumentosEditorEvents(editorEl, compraPk) {
-    // — Eliminar —
-    editorEl.querySelectorAll('.doc-btn-eliminar').forEach(btn => {
-        btn.addEventListener('click', e => {
-            e.stopPropagation();
-            _doEliminarDoc(btn.dataset.docPk, compraPk);
-        });
-    });
-
-    // — Subir —
-    const fileInput = document.getElementById(`docFile_${compraPk}`);
-    if (fileInput) {
-        fileInput.addEventListener('change', () => {
-            if (fileInput.files && fileInput.files[0]) {
-                _doSubirDoc(fileInput.files[0], compraPk);
-                fileInput.value = '';
-            }
-        });
+function _docsActualizarContadores(seccion) {
+    const pk    = seccion.dataset.docsCompra;
+    const lista = seccion.querySelector('[data-docs-lista]');
+    const n     = lista.querySelectorAll('.doc-item:not(.doc-item--subiendo)').length;
+    seccion.querySelector('[data-docs-count]').textContent = n;
+    if (!lista.querySelector('.doc-item')) {
+        lista.innerHTML = _docVacioHTML(seccion.classList.contains('docs-seccion--editable'));
+    }
+    const ind = document.querySelector(`[data-adj-ind="${pk}"]`);
+    if (ind) {
+        ind.hidden = n === 0;
+        ind.querySelector('[data-adj-ind-n]').textContent = n;
+        ind.title = n === 1 ? '1 comprobante adjunto' : `${n} comprobantes adjuntos`;
     }
 }
 
 /* ════════════════════════════════════════════════════════════════
-   ACCIONES
+   SUBIR
 ════════════════════════════════════════════════════════════════ */
-function _doEliminarDoc(docPk, compraPk) {
-    fetch(HISTORIAL_URLS.documentoEliminar, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
-        body:    JSON.stringify({ pk: docPk }),
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.ok) {
-            document.getElementById(`docItem_${docPk}`)?.remove();
-            _actualizarContadorDocs(compraPk, -1);
-            const lista = document.getElementById(`docsLista_${compraPk}`);
-            if (lista && !lista.querySelector('.doc-item')) {
-                lista.innerHTML = '<p class="doc-vacio">Sin documentos adjuntos.</p>';
-            }
-            mostrarToastExito('Documento eliminado.');
-        } else {
-            mostrarToastError(data.error || 'No se pudo eliminar el documento.');
+async function _docsSubir(seccion, files) {
+    const compraPk = seccion.dataset.docsCompra;
+    const tipo     = seccion.querySelector('[data-doc-tipo]')?.value || 'otro';
+    const lista    = seccion.querySelector('[data-docs-lista]');
+
+    for (const file of files) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!DOC_EXT.includes(ext)) {
+            mostrarToastError(`«${file.name}»: tiene que ser una foto (JPG, PNG, WEBP) o un PDF.`);
+            continue;
         }
-    })
-    .catch(() => mostrarToastError('Error de red. Intentá de nuevo.'));
+        if (file.size > DOC_MAX_BYTES) {
+            mostrarToastError(`«${file.name}» pesa más de 10 MB.`);
+            continue;
+        }
+
+        lista.querySelector('.doc-vacio')?.remove();
+        const temp = document.createElement('div');
+        temp.className = 'doc-item doc-item--subiendo';
+        temp.innerHTML = `
+            <span class="doc-link">
+                <span class="doc-thumb"><span class="doc-spin" aria-hidden="true"></span></span>
+                <span class="doc-texto">
+                    <span class="doc-nombre">${_esc(file.name)}</span>
+                    <span class="doc-meta">Guardando…</span>
+                </span>
+            </span>`;
+        lista.appendChild(temp);
+
+        const fd = new FormData();
+        fd.append('compra_pk', compraPk);
+        fd.append('archivo', file);
+        fd.append('tipo', tipo);
+
+        let data = null;
+        let status = 0;
+        try {
+            const res = await fetch(HISTORIAL_URLS.documentoSubir, {
+                method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN }, body: fd,
+            });
+            status = res.status;
+            try { data = await res.json(); } catch { /* respuesta no-JSON (ej. 413) */ }
+        } catch { /* sin conexión */ }
+
+        if (data && data.ok && data.documento) {
+            temp.outerHTML = _docItemHTML(data.documento, true);
+            mostrarToastExito(`«${data.documento.nombre}» adjuntado.`);
+        } else {
+            temp.remove();
+            mostrarToastError((data && data.error)
+                || (status === 413 ? `«${file.name}»: el servidor no acepta un archivo tan pesado.`
+                    : `No se pudo adjuntar «${file.name}». Revisá la conexión e intentá de nuevo.`));
+        }
+        _docsActualizarContadores(seccion);
+    }
 }
 
-function _doSubirDoc(file, compraPk) {
-    const tipoEl   = document.getElementById(`docTipo_${compraPk}`);
-    const descEl   = document.getElementById(`docDesc_${compraPk}`);
-    const statusEl = document.getElementById(`docStatus_${compraPk}`);
-    const labelEl  = document.querySelector(`#docFile_${compraPk}`)?.closest('.doc-subir-label');
-
-    if (statusEl) statusEl.style.display = 'inline';
-    if (labelEl)  labelEl.style.pointerEvents = 'none';
-
-    const formData = new FormData();
-    formData.append('compra_pk',   compraPk);
-    formData.append('archivo',     file);
-    formData.append('tipo',        tipoEl ? tipoEl.value : 'otro');
-    formData.append('descripcion', descEl ? descEl.value.trim() : '');
-
-    fetch(HISTORIAL_URLS.documentoSubir, {
-        method:  'POST',
-        headers: { 'X-CSRFToken': CSRF_TOKEN },
-        body:    formData,
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (statusEl) statusEl.style.display = 'none';
-        if (labelEl)  labelEl.style.pointerEvents = '';
-        if (descEl)   descEl.value = '';
-
-        if (data.ok && data.documento) {
-            const doc  = data.documento;
-            const lista = document.getElementById(`docsLista_${compraPk}`);
-            if (lista) {
-                // Quitar mensaje "Sin documentos" si existe
-                lista.querySelector('.doc-vacio')?.remove();
-                lista.insertAdjacentHTML('beforeend', _buildDocItem(doc, compraPk));
-                // Re-bind el botón nuevo
-                const newBtn = document.getElementById(`docItem_${doc.pk}`)?.querySelector('.doc-btn-eliminar');
-                if (newBtn) {
-                    newBtn.addEventListener('click', e => {
-                        e.stopPropagation();
-                        _doEliminarDoc(newBtn.dataset.docPk, compraPk);
-                    });
-                }
-            }
-            _actualizarContadorDocs(compraPk, +1);
-            mostrarToastExito('Documento adjuntado correctamente.');
-        } else {
-            mostrarToastError(data.error || 'No se pudo subir el archivo.');
-        }
-    })
-    .catch(() => {
-        if (statusEl) statusEl.style.display = 'none';
-        if (labelEl)  labelEl.style.pointerEvents = '';
-        mostrarToastError('Error de red. Intentá de nuevo.');
+/* ════════════════════════════════════════════════════════════════
+   QUITAR
+════════════════════════════════════════════════════════════════ */
+function _docsQuitar(seccion, docPk, nombre) {
+    abrirModal({
+        icon: `<svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                   <circle cx="14" cy="14" r="12" stroke="var(--danger)" stroke-width="1.6"/>
+                   <path d="M9 9L19 19M19 9L9 19" stroke="var(--danger)" stroke-width="1.8" stroke-linecap="round"/>
+               </svg>`,
+        title:        'Quitar comprobante',
+        body:         `Se borra «${nombre}» de esta compra. La compra en sí no cambia.`,
+        confirmLabel: 'Sí, quitar',
+        confirmClass: 'modal-btn-danger',
+        onConfirm: () => {
+            postAccion(
+                HISTORIAL_URLS.documentoEliminar,
+                { pk: docPk },
+                () => {
+                    seccion.querySelector(`.doc-item[data-doc-pk="${docPk}"]`)?.remove();
+                    _docsActualizarContadores(seccion);
+                    mostrarToastExito('Comprobante quitado.');
+                },
+                msg => mostrarToastError(msg)
+            );
+        },
     });
 }
 
-function _actualizarContadorDocs(compraPk, delta) {
-    const badge = document.getElementById(`docsCount_${compraPk}`);
-    if (badge) badge.textContent = Math.max(0, parseInt(badge.textContent || '0') + delta);
-}
+/* ════════════════════════════════════════════════════════════════
+   EVENTOS — delegados en el contenedor de la lista (las filas se
+   vuelven a dibujar en cada búsqueda / cambio de página).
+════════════════════════════════════════════════════════════════ */
+(function bindDocumentos() {
+    const cont = document.getElementById('listaContainer');
+    if (!cont) return;
+
+    cont.addEventListener('click', e => {
+        const elegir = e.target.closest('[data-doc-elegir]');
+        if (elegir) {
+            elegir.closest('.docs-seccion').querySelector('[data-doc-input]').click();
+            return;
+        }
+        const quitar = e.target.closest('[data-doc-eliminar]');
+        if (quitar) {
+            e.preventDefault();
+            _docsQuitar(quitar.closest('.docs-seccion'), parseInt(quitar.dataset.docEliminar, 10),
+                        quitar.dataset.docNombre || 'el archivo');
+        }
+    });
+
+    cont.addEventListener('change', e => {
+        const input = e.target.closest('[data-doc-input]');
+        if (!input) return;
+        const files = Array.from(input.files || []);
+        input.value = '';
+        if (files.length) _docsSubir(input.closest('.docs-seccion'), files);
+    });
+
+    const conArchivos = e => Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
+    cont.addEventListener('dragover', e => {
+        const sec = e.target.closest('.docs-seccion--editable');
+        if (!sec || !conArchivos(e)) return;
+        e.preventDefault();
+        sec.classList.add('docs-seccion--over');
+    });
+    cont.addEventListener('dragleave', e => {
+        const sec = e.target.closest('.docs-seccion--editable');
+        if (sec && !sec.contains(e.relatedTarget)) sec.classList.remove('docs-seccion--over');
+    });
+    cont.addEventListener('drop', e => {
+        const sec = e.target.closest('.docs-seccion--editable');
+        if (!sec || !conArchivos(e)) return;
+        e.preventDefault();
+        sec.classList.remove('docs-seccion--over');
+        _docsSubir(sec, Array.from(e.dataTransfer.files || []));
+    });
+})();

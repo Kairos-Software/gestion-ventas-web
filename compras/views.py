@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from productos.models import Producto, Proveedor, CombinacionVariante, ListaDescuento, cantidad_valida_para_unidad, AlicuotaIVA
-from .models import Compra, ItemCompra, EstadoCompra, MedioPagoCompra, TipoDocumentoCompra, descartar_borradores_vencidos
+from .models import Compra, ItemCompra, EstadoCompra, MedioPagoCompra, TipoDocumentoCompra, descartar_borradores_vencidos, empresa_recupera_iva
 from core.permisos import chequear_permiso
 from caja.models import CuentaCaja, TipoCaja
 
@@ -69,6 +69,8 @@ class NuevaCompraView(LoginRequiredMixin, TemplateView):
             for t in tarjetas
         ]
         ctx['cuenta_principal_pk'] = CuentaCaja.principal_pk()
+        # Para precargar el costo en la base de IVA correcta (costo_iva.js).
+        ctx['recupera_iva'] = empresa_recupera_iva()
         ctx['url_confirmar']        = reverse('compras:confirmar_compra')
         ctx['url_eliminar_borrador'] = reverse('compras:eliminar_borrador')
         ctx['url_historial']       = reverse('compras:historial_compras')
@@ -127,6 +129,9 @@ class NuevaCompraView(LoginRequiredMixin, TemplateView):
                     'iva_incluido':      bool(compra.iva_incluido),
                     'numero_comprobante': compra.numero_comprobante or '',
                     'notas':             compra.notas or '',
+                    # Los adjuntos que ya tenía siguen ahí: se muestran en el
+                    # panel para no volver a subir la misma foto.
+                    'documentos':        [doc.a_dict() for doc in compra.documentos.all()],
                 }
         return ctx
 
@@ -873,91 +878,83 @@ class EliminarBorradorAjax(LoginRequiredMixin, View):
 #  AJAX — Documentos de compra
 # ══════════════════════════════════════════════════════════════════
 
-import os
 from .models import CompraDocumento
 from django.shortcuts import render as _render
 
 
+def puede_adjuntar_compras(user):
+    """
+    Adjuntar o quitar la foto/PDF del comprobante no toca stock ni caja:
+    alcanza con poder cargar compras (para la que se acaba de hacer) o con
+    poder editarlas (para cualquiera del historial).
+    """
+    return chequear_permiso(user, 'crear_compras') or chequear_permiso(user, 'editar_compras')
+
+
+def _int_o_none(valor):
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return None
+
+
 class CompraDocumentoSubirAjax(LoginRequiredMixin, View):
     """
-    POST multipart → sube un documento a una compra existente.
-    Funciona tanto para borradores como para compras confirmadas.
-    Campos: compra_pk, archivo, tipo (opcional), descripcion (opcional)
+    POST multipart → adjunta un archivo a una compra, en cualquier estado
+    (borrador, confirmada o anulada): no cambia nada de la compra en sí.
+    Campos: compra_pk, archivo, tipo (opcional), descripcion (opcional).
+    Validación y compresión en CompraDocumento.crear_desde_subida.
     """
 
     def post(self, request):
-        if not chequear_permiso(request.user, 'crear_compras'):
-            return JsonResponse({'error': 'Sin permiso.'}, status=403)
+        if not puede_adjuntar_compras(request.user):
+            return JsonResponse({'error': 'No tenés permiso para adjuntar comprobantes a las compras.'}, status=403)
 
-        compra_pk = request.POST.get('compra_pk')
-        if not compra_pk:
-            return JsonResponse({'error': 'compra_pk requerido.'}, status=400)
+        compra_pk = _int_o_none(request.POST.get('compra_pk'))
+        if compra_pk is None:
+            return JsonResponse({'error': 'Falta indicar la compra.'}, status=400)
 
         archivo = request.FILES.get('archivo')
         if not archivo:
             return JsonResponse({'error': 'No se recibió ningún archivo.'}, status=400)
 
-        if archivo.size > 10 * 1024 * 1024:
-            return JsonResponse({'error': 'El archivo supera el límite de 10 MB.'}, status=400)
-
-        ext = os.path.splitext(archivo.name)[1].lower()
-        PERMITIDOS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.pdf'}
-        if ext not in PERMITIDOS:
-            return JsonResponse(
-                {'error': 'Tipo de archivo no permitido. Usá JPG, PNG, WEBP, GIF o PDF.'},
-                status=400
-            )
-
         compra = get_object_or_404(Compra, pk=compra_pk)
 
-        doc = CompraDocumento(
-            compra      = compra,
-            archivo     = archivo,
-            tipo        = request.POST.get('tipo', 'otro'),
-            descripcion = request.POST.get('descripcion', ''),
-            subido_por  = request.user,
-        )
-        doc.save()
+        try:
+            doc = CompraDocumento.crear_desde_subida(
+                compra=compra,
+                archivo=archivo,
+                tipo=request.POST.get('tipo') or 'otro',
+                descripcion=request.POST.get('descripcion', ''),
+                usuario=request.user,
+            )
+        except ValueError as e:
+            return JsonResponse({'error': str(e)}, status=400)
 
-        return JsonResponse({
-            'ok': True,
-            'documento': {
-                'pk':          doc.pk,
-                'nombre':      doc.nombre_archivo,
-                'url':         doc.archivo.url,
-                'tipo':        doc.tipo,
-                'tipo_label':  doc.get_tipo_display(),
-                'descripcion': doc.descripcion,
-                'es_imagen':   doc.es_imagen,
-                'es_pdf':      doc.es_pdf,
-                'subido_el':   timezone.localtime(doc.subido_el).strftime('%d/%m/%Y %H:%M'),
-            },
-        })
+        return JsonResponse({'ok': True, 'documento': doc.a_dict()})
 
 
 class CompraDocumentoEliminarAjax(LoginRequiredMixin, View):
-    """POST JSON { pk } → elimina el documento y el archivo del disco."""
+    """POST JSON { pk } → quita el adjunto (el archivo del disco lo borra
+    la señal post_delete de CompraDocumento, al confirmar la transacción)."""
 
     def post(self, request):
-        if not chequear_permiso(request.user, 'crear_compras'):
-            return JsonResponse({'error': 'Sin permiso.'}, status=403)
+        if not puede_adjuntar_compras(request.user):
+            return JsonResponse({'error': 'No tenés permiso para quitar comprobantes de las compras.'}, status=403)
 
         try:
             body = json.loads(request.body)
         except json.JSONDecodeError:
             return JsonResponse({'error': 'JSON inválido.'}, status=400)
 
-        pk = body.get('pk')
-        if not pk:
-            return JsonResponse({'error': 'pk requerido.'}, status=400)
+        pk = _int_o_none(body.get('pk') if isinstance(body, dict) else None)
+        if pk is None:
+            return JsonResponse({'error': 'Falta indicar el documento.'}, status=400)
 
         doc = get_object_or_404(CompraDocumento, pk=pk)
-
-        if doc.archivo and os.path.isfile(doc.archivo.path):
-            os.remove(doc.archivo.path)
-
+        compra_pk = doc.compra_id
         doc.delete()
-        return JsonResponse({'ok': True})
+        return JsonResponse({'ok': True, 'compra_pk': compra_pk})
 
 
 # ══════════════════════════════════════════════════════════════════
