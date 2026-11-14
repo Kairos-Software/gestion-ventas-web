@@ -25,7 +25,7 @@ SECCIONES_PERMISOS = (
     ('Compras y proveedores', {'Proveedores', 'Compras', 'Inicial'}),
     ('Clientes y ventas', {'Clientes', 'Ventas', 'Devoluciones', 'Presupuestos', 'Pedidos', 'Balanza'}),
     ('Caja y movimientos', {'Cuentas', 'Recargos', 'Caja', 'Turno', 'Transacciones', 'Gastos', 'Bienes', 'Celulares'}),
-    ('Créditos y valores', {'Deudas', 'Deuda', 'Cobrar', 'Cobro', 'Cheques'}),
+    ('Créditos y valores', {'Deudas', 'Deuda', 'Cobrar', 'Cobro', 'Cheques', 'Inversiones'}),
     ('Organización', {'Notas', 'Privadas'}),
 )
 

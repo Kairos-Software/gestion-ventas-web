@@ -83,7 +83,7 @@
                     <span class="est-summary-highlight-label">Posición neta <small>· hoy</small></span>
                     <button type="button" class="kai-help-btn" data-help-target="ayuda_resumen_posicion" aria-label="Qué significa la posición neta" aria-controls="ayuda_resumen_posicion">?</button>
                 </div>
-                <div class="kai-help-popover" id="ayuda_resumen_posicion">Es lo que te quedaría, por moneda, si hoy cobraras todo lo que te deben y pagaras tus deudas y cheques pendientes, sumado al saldo que ya tenés en cuenta. Es una proyección: no es plata disponible ahora, es un cálculo de cómo quedarías si saldaras todo hoy mismo.</div>
+                <div class="kai-help-popover" id="ayuda_resumen_posicion">Es lo que te quedaría, por moneda, si hoy cobraras todo lo que te deben (incluidos tus plazos fijos al vencer) y pagaras tus deudas y cheques pendientes, sumado al saldo que ya tenés en cuenta. Es una proyección: no es plata disponible ahora, es un cálculo de cómo quedarías si saldaras todo hoy mismo.</div>
                 <div class="est-summary-position-list">
                     {% for p in situacion_financiera.posicion_neta %}
                     <strong class="est-summary-highlight-value {% if p.total < 0 %}is-negative{% endif %}">${{ p.total|pesos }} <small>{{ p.moneda }}</small></strong>

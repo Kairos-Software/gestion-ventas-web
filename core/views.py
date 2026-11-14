@@ -14,7 +14,7 @@ from .services_estadisticas.ventas import resumen_ganancia
 
 from caja.models import (
     CuentaCaja, TipoCaja, TipoCuenta, CUENTA_EFECTIVO_DEFAULT_NOMBRE, TurnoCaja,
-    CuentaPredeterminadaMedio, Celular,
+    CuentaPredeterminadaMedio, Celular, acreditar_plazos_fijos_vencidos,
 )
 from compras.models import LoteCompra
 from productos.models import CategoriaProducto, EstadoProducto, Moneda, Producto
@@ -46,6 +46,10 @@ def home(request):
     # tandas, los puntajes vencidos — igual que descartar_borradores_vencidos.
     # No hace falta una tarea programada aparte.
     recalcular_scoring_pendientes()
+    # Mismo criterio para los plazos fijos: si alguno venció, se acredita
+    # (capital + intereses) en su cuenta al pasar por el inicio — no hay
+    # tareas programadas. Ver caja.models.acreditar_plazos_fijos_vencidos.
+    acreditar_plazos_fijos_vencidos()
 
     permisos = {
         'ventas':       chequear_permiso(user, 'ver_ventas'),

@@ -1,0 +1,173 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Inversiones{% endblock %}
+{% block breadcrumb %}<strong>Finanzas</strong> / Inversiones{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'caja/css/inversiones.css' %}?v=20261114c">
+{% endblock %}
+
+{% block content %}
+<div class="inv-page">
+    {% if not puede_ver %}
+    <div class="inv-sin-permiso">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M12 8V13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="12" cy="16.2" r="0.9" fill="currentColor"/>
+        </svg>
+        <p>No tenés permiso para ver las inversiones del negocio.</p>
+    </div>
+    {% else %}
+
+    <header class="inv-header">
+        <div>
+            <h1 class="inv-title">Inversiones</h1>
+            <p class="inv-subtitle">Plazos fijos: la plata sale de la cuenta el día que lo hacés y vuelve sola al vencer, con los intereses.</p>
+        </div>
+        {% if puede_crear %}
+        <button type="button" class="btn btn-primary inv-btn-nuevo" id="btnNuevoPlazoFijo">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            Nuevo plazo fijo
+        </button>
+        {% endif %}
+    </header>
+
+    <section class="inv-resumen" id="invResumen" aria-label="Resumen de tus plazos fijos" hidden></section>
+
+    <div class="inv-filtros" role="group" aria-label="Qué plazos fijos mostrar">
+        <button type="button" class="inv-filtro" data-estado="vigentes" aria-pressed="true">Vigentes</button>
+        <button type="button" class="inv-filtro" data-estado="cobrados" aria-pressed="false">Cobrados</button>
+        <button type="button" class="inv-filtro" data-estado="todos" aria-pressed="false">Todos</button>
+    </div>
+
+    <div class="inv-lista" id="invLista" aria-live="polite">
+        <p class="inv-vacio">Cargando…</p>
+    </div>
+
+    {% endif %}
+</div>
+
+{% if puede_crear %}
+{# ── Modal: nuevo plazo fijo ── #}
+<div class="modal fade" id="pfModal" tabindex="-1" aria-labelledby="pfModalTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable inv-modal-dialog">
+        <div class="modal-content inv-modal">
+            <div class="modal-header">
+                <h5 class="modal-title" id="pfModalTitulo">Nuevo plazo fijo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="pfSinCuentas" class="inv-aviso inv-aviso--alerta" hidden>
+                    No tenés cuentas de banco ni billeteras activas. Cargalas en Configuración → Cuentas de caja: un plazo fijo no se puede hacer desde el efectivo ni con tarjeta de crédito.
+                </div>
+
+                <div class="inv-campo">
+                    <label for="pfCuenta">Sale de la cuenta</label>
+                    <select id="pfCuenta" class="inv-input"></select>
+                    <small class="inv-ayuda" id="pfSaldo"></small>
+                </div>
+
+                <div class="inv-campo-grid">
+                    <div class="inv-campo">
+                        <label for="pfMonto">Monto a invertir</label>
+                        <div class="inv-prefijo"><span aria-hidden="true">$</span>
+                            <input type="number" id="pfMonto" class="inv-input" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+                        </div>
+                    </div>
+                    <div class="inv-campo">
+                        <label for="pfTna">Tasa nominal anual (TNA)</label>
+                        <div class="inv-prefijo inv-prefijo--sufijo">
+                            <input type="number" id="pfTna" class="inv-input" min="0" max="{{ tna_max }}" step="0.01" inputmode="decimal" placeholder="Ej: 30">
+                            <span aria-hidden="true">%</span>
+                        </div>
+                        <small class="inv-ayuda">La que figura en el banco, siempre anual.</small>
+                    </div>
+                </div>
+
+                <fieldset class="inv-campo inv-plazo">
+                    <legend>Plazo</legend>
+                    <div class="inv-chips" id="pfChips">
+                        <button type="button" class="inv-chip" data-dias="30" aria-pressed="false">30 días</button>
+                        <button type="button" class="inv-chip" data-dias="60" aria-pressed="false">60 días</button>
+                        <button type="button" class="inv-chip" data-dias="90" aria-pressed="false">90 días</button>
+                        <button type="button" class="inv-chip" data-dias="180" aria-pressed="false">180 días</button>
+                        <button type="button" class="inv-chip" data-dias="365" aria-pressed="false">1 año</button>
+                        <button type="button" class="inv-chip" data-dias="730" aria-pressed="false">2 años</button>
+                    </div>
+                    <div class="inv-dias-otro">
+                        <label for="pfDias">Días</label>
+                        <input type="number" id="pfDias" class="inv-input" min="1" max="{{ dias_max }}" step="1" inputmode="numeric">
+                    </div>
+                </fieldset>
+
+                <div class="inv-campo-grid">
+                    <div class="inv-campo">
+                        <label for="pfFecha">Fecha en que lo hiciste</label>
+                        <input type="date" id="pfFecha" class="inv-input" max="{{ hoy }}" value="{{ hoy }}">
+                    </div>
+                    <div class="inv-campo">
+                        <label for="pfAcreditacion">Al vencer, vuelve a</label>
+                        <select id="pfAcreditacion" class="inv-input"></select>
+                    </div>
+                </div>
+
+                <div class="inv-campo">
+                    <label for="pfNotas">Notas <span class="inv-opcional">(opcional)</span></label>
+                    <input type="text" id="pfNotas" class="inv-input" maxlength="300" placeholder="N° de certificado, sucursal…">
+                </div>
+
+                {# Cálculo en vivo — la misma barra de tiempo que en la lista #}
+                <div class="inv-preview" id="pfPreview" hidden>
+                    <div class="inv-pf-track-row">
+                        <div class="inv-pf-extremo">
+                            <span class="inv-pf-extremo-label">Invertís</span>
+                            <strong id="pfPrevMonto"></strong>
+                            <small id="pfPrevDesde"></small>
+                        </div>
+                        <div class="inv-pf-track" aria-hidden="true"><span class="inv-pf-fill" style="--avance: 0%"></span></div>
+                        <div class="inv-pf-extremo inv-pf-extremo--fin">
+                            <span class="inv-pf-extremo-label">Cobrás</span>
+                            <strong id="pfPrevCobro"></strong>
+                            <small id="pfPrevHasta"></small>
+                        </div>
+                    </div>
+                    <p class="inv-preview-ganancia" id="pfPrevGanancia"></p>
+                    <p class="inv-preview-regla" id="pfPrevRegla"></p>
+                </div>
+
+                <div id="pfSaldoAviso" class="inv-aviso inv-aviso--alerta" hidden></div>
+                <div id="pfError" class="inv-aviso inv-aviso--error" role="alert" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnConfirmarPlazoFijo">Confirmar plazo fijo</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if puede_ver %}
+{{ cuentas|json_script:"invCuentasData" }}
+<script>
+    window.INV_CONFIG = {
+        urls: {
+            listar:   "{% url 'caja:plazos_fijos_listar' %}",
+            crear:    "{% url 'caja:plazo_fijo_crear' %}",
+            eliminar: "{% url 'caja:plazo_fijo_eliminar' %}",
+        },
+        puedeCrear:    {{ puede_crear|yesno:"true,false" }},
+        puedeEliminar: {{ puede_eliminar|yesno:"true,false" }},
+        hoy: "{{ hoy }}",
+        cuentas: JSON.parse(document.getElementById('invCuentasData').textContent),
+    };
+</script>
+<script src="{% static 'caja/js/inversiones.js' %}?v=20261114c"></script>
+{% endif %}
+{% endblock %}

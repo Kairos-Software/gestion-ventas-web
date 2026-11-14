@@ -1,5 +1,5 @@
 from datetime import timedelta, date, datetime as dt
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import models
 from django.conf import settings
@@ -119,6 +119,7 @@ class OrigenMovimiento(models.TextChoices):
     CUOTA_DEUDA_TARJETA = 'cuota_deuda_tarjeta', 'Pago de cuota (capital acreditado a tarjeta)'
     CUOTA_COBRO = 'cuota_cobro', 'Cobro de cuota (venta en cuotas)'
     DEVOLUCION_VENTA = 'devolucion_venta', 'Devolución de venta'
+    PLAZO_FIJO = 'plazo_fijo', 'Plazo fijo'
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -7136,3 +7137,304 @@ class RecargaCelular(models.Model):
         super().delete(*args, **kwargs)
         if gasto:
             gasto.delete()
+
+
+# ══════════════════════════════════════════════════════════════════
+#  INVERSIONES — Plazo fijo
+# ══════════════════════════════════════════════════════════════════
+#
+# Un plazo fijo inmoviliza plata propia en el banco durante N días: al
+# constituirlo sale de la cuenta (egreso) y el día del vencimiento vuelve
+# a una cuenta (normalmente la misma) junto con los intereses. No se
+# puede cancelar antes de tiempo — solo ELIMINAR, para corregir una carga
+# equivocada: borra el plazo fijo y TODOS sus movimientos, como si nunca
+# hubiera existido.
+#
+# Interés: el que informa el banco — TNA (tasa nominal anual) prorrateada
+# por días sobre un año de 365, sin capitalizar:
+#     interés = monto × TNA / 100 × días / 365    (redondeado al centavo)
+# Ej.: $1.000 al 10% TNA por 30 días → $8,22 de interés → cobrás $1.008,22.
+#
+# Acreditación automática: no hay scheduler en este proyecto (mismo caso
+# que generar_instancias_pendientes / procesar_lotes_vencidos), así que
+# acreditar_plazos_fijos_vencidos() se llama perezosamente desde las
+# pantallas donde se mira plata (inicio, Caja grande, Inversiones,
+# Transacciones, Estadísticas) y desde el pase diario de correr_asistencia.
+# Los movimientos se fechan en fecha_vencimiento — no el día en que
+# alguien abrió el sistema — así el saldo histórico queda exacto igual.
+#
+# Movimientos (todos con origen=PLAZO_FIJO, origen_app='caja',
+# origen_id=pk: un solo filtro los encuentra a todos para borrarlos):
+#   - al constituir:  EGRESO  del monto            en cuenta_origen
+#   - al vencer:      INGRESO del capital          en cuenta_acreditacion
+#                     INGRESO de los intereses     en cuenta_acreditacion
+# Capital e interés van separados a propósito: el capital es tu propia
+# plata que vuelve (no es ganancia); el interés sí lo es.
+
+CONCEPTO_PLAZO_FIJO_INVERSION = 'Plazo fijo (inversión)'
+CONCEPTO_PLAZO_FIJO_CAPITAL   = 'Plazo fijo (devolución de capital)'
+CONCEPTO_PLAZO_FIJO_INTERES   = 'Intereses de plazo fijo'
+
+# Topes de cordura contra errores de tipeo (un "3650" por "365", un
+# "300" por "30" en la tasa) — no son reglas del banco.
+PLAZO_FIJO_DIAS_MAX = 3650   # 10 años
+PLAZO_FIJO_TNA_MAX  = Decimal('1000')
+
+
+class EstadoPlazoFijo(models.TextChoices):
+    VIGENTE = 'vigente', 'Vigente'
+    COBRADO = 'cobrado', 'Cobrado'
+
+
+def calcular_interes_plazo_fijo(monto, tna, dias):
+    """Interés simple de un plazo fijo tradicional (ver comentario arriba)."""
+    interes = Decimal(monto) * Decimal(tna) / Decimal('100') * Decimal(dias) / Decimal('365')
+    return interes.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def cuentas_validas_plazo_fijo():
+    """
+    Cuentas desde/hacia las que puede operar un plazo fijo: bancos y
+    billeteras de caja grande, activas. Quedan afuera las tarjetas de
+    crédito propias (no se invierte con crédito) y el Efectivo (un plazo
+    fijo vive en un banco: el efectivo primero se deposita con una
+    Transacción efectivo → banco).
+    """
+    return (
+        CuentaCaja.objects
+        .filter(caja=TipoCaja.GRANDE, activa=True, es_credito=False)
+        .exclude(tipo=TipoCuenta.EFECTIVO)
+        .order_by('orden', 'nombre')
+    )
+
+
+class PlazoFijo(models.Model):
+    """
+    Plazo fijo tradicional (Finanzas → Inversiones). Ver el bloque de
+    comentarios de arriba para el cálculo y los movimientos de caja.
+    Se crea solo con PlazoFijo.constituir() — nunca con objects.create()
+    directo, que no generaría el egreso.
+    """
+    cuenta_origen = models.ForeignKey(
+        CuentaCaja, on_delete=models.PROTECT, related_name='plazos_fijos_constituidos',
+        help_text='De qué cuenta sale la plata.',
+    )
+    cuenta_acreditacion = models.ForeignKey(
+        CuentaCaja, on_delete=models.PROTECT, related_name='plazos_fijos_acreditados',
+        help_text='A qué cuenta vuelven capital + intereses al vencer (normalmente la misma).',
+    )
+    moneda = models.CharField(max_length=5, choices=Moneda.choices, default=Moneda.ARS)
+    monto = models.DecimalField(max_digits=14, decimal_places=2)
+    tna = models.DecimalField('TNA (%)', max_digits=7, decimal_places=3)
+    dias = models.PositiveIntegerField('Plazo (días)')
+    fecha_constitucion = models.DateField()
+    fecha_vencimiento = models.DateField()
+    # Snapshot calculado al constituir (calcular_interes_plazo_fijo) — es
+    # lo pactado con el banco, no se recalcula después.
+    interes = models.DecimalField(max_digits=14, decimal_places=2)
+    estado = models.CharField(
+        max_length=10, choices=EstadoPlazoFijo.choices, default=EstadoPlazoFijo.VIGENTE,
+    )
+    acreditado_el = models.DateTimeField(
+        null=True, blank=True,
+        help_text='Cuándo registró el sistema el cobro (la fecha contable es fecha_vencimiento).',
+    )
+    notas = models.TextField(blank=True, help_text='N° de certificado, banco, lo que haga falta.')
+
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='plazos_fijos_creados',
+    )
+    fecha_alta = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Plazo fijo'
+        verbose_name_plural = 'Plazos fijos'
+        ordering = ['fecha_vencimiento', 'pk']
+        indexes = [models.Index(fields=['estado', 'fecha_vencimiento'])]
+
+    def __str__(self):
+        return f'{self.numero} — ${self.monto} {self.moneda} a {self.dias} días'
+
+    @property
+    def numero(self):
+        return f'PF-{self.pk:05d}' if self.pk else 'PF-nuevo'
+
+    @property
+    def monto_a_cobrar(self):
+        return self.monto + self.interes
+
+    @property
+    def tna_display(self):
+        return _fmt_cantidad(self.tna).replace('.', ',')
+
+    # ── Alta ─────────────────────────────────────────────────────────
+
+    @classmethod
+    @transaction.atomic
+    def constituir(cls, *, cuenta_origen_pk, monto, tna, dias, fecha_constitucion,
+                   cuenta_acreditacion_pk=None, notas='', usuario=None, hoy=None):
+        """
+        Valida, crea el plazo fijo y descuenta el monto de la cuenta de
+        origen. Lanza ValueError con un mensaje listo para mostrar si algo
+        no cierra. Si se está cargando uno viejo que ya venció
+        (fecha_constitucion + dias <= hoy), se acredita en el mismo paso.
+        """
+        hoy = hoy or timezone.localdate()
+
+        cuentas = cuentas_validas_plazo_fijo()
+        cuenta_origen = cuentas.filter(pk=cuenta_origen_pk).first() if cuenta_origen_pk else None
+        if cuenta_origen is None:
+            raise ValueError(
+                'Elegí la cuenta de donde sale la plata: un banco o una billetera '
+                '(no se puede con tarjeta de crédito ni con efectivo).'
+            )
+        if cuenta_acreditacion_pk and str(cuenta_acreditacion_pk) != str(cuenta_origen.pk):
+            cuenta_acreditacion = cuentas.filter(pk=cuenta_acreditacion_pk).first()
+            if cuenta_acreditacion is None:
+                raise ValueError('La cuenta donde se acredita al vencer no es válida.')
+        else:
+            cuenta_acreditacion = cuenta_origen
+        if cuenta_acreditacion.moneda != cuenta_origen.moneda:
+            raise ValueError(
+                'La cuenta donde se acredita tiene que ser de la misma moneda que la de origen.'
+            )
+
+        if monto is None or monto <= 0:
+            raise ValueError('El monto a invertir tiene que ser mayor a cero.')
+        if monto >= Decimal('1000000000000'):
+            raise ValueError('El monto es demasiado grande.')
+        if tna is None or tna <= 0:
+            raise ValueError('La tasa (TNA) tiene que ser mayor a cero.')
+        if tna > PLAZO_FIJO_TNA_MAX:
+            raise ValueError(
+                f'La tasa no puede superar el {PLAZO_FIJO_TNA_MAX}% anual. Revisá que esté bien escrita.'
+            )
+        if dias is None or dias < 1:
+            raise ValueError('El plazo tiene que ser de al menos 1 día.')
+        if dias > PLAZO_FIJO_DIAS_MAX:
+            raise ValueError(f'El plazo no puede superar los {PLAZO_FIJO_DIAS_MAX} días (10 años).')
+        if fecha_constitucion is None:
+            raise ValueError('Indicá la fecha en que se hizo el plazo fijo.')
+        if fecha_constitucion > hoy:
+            raise ValueError('La fecha del plazo fijo no puede ser futura.')
+
+        pf = cls.objects.create(
+            cuenta_origen=cuenta_origen,
+            cuenta_acreditacion=cuenta_acreditacion,
+            moneda=cuenta_origen.moneda,
+            monto=monto,
+            tna=tna,
+            dias=dias,
+            fecha_constitucion=fecha_constitucion,
+            fecha_vencimiento=fecha_constitucion + timedelta(days=dias),
+            interes=calcular_interes_plazo_fijo(monto, tna, dias),
+            notas=(notas or '').strip(),
+            creado_por=usuario,
+        )
+
+        MovimientoCaja.objects.create(
+            caja=TipoCaja.GRANDE,
+            cuenta=cuenta_origen,
+            concepto=_concepto_default(CONCEPTO_PLAZO_FIJO_INVERSION, TipoMovimientoCaja.EGRESO),
+            tipo=TipoMovimientoCaja.EGRESO,
+            monto=pf.monto,
+            moneda=pf.moneda,
+            fecha=pf.fecha_constitucion,
+            descripcion=(
+                f'Plazo fijo {pf.numero} — {pf.dias} días al {pf.tna_display}% TNA '
+                f'(vence {pf.fecha_vencimiento:%d/%m/%Y})'
+            ),
+            referencia=pf.numero,
+            origen=OrigenMovimiento.PLAZO_FIJO,
+            origen_app='caja',
+            origen_id=pf.pk,
+            creado_por=usuario,
+        )
+
+        if pf.fecha_vencimiento <= hoy:
+            pf._acreditar()
+        return pf
+
+    # ── Cobro al vencimiento ─────────────────────────────────────────
+
+    def _acreditar(self):
+        """Crea los dos ingresos del vencimiento y marca COBRADO. Quien la
+        llama tiene que tener la fila bloqueada (select_for_update) o
+        recién creada en la misma transacción — ver
+        acreditar_plazos_fijos_vencidos()."""
+        comun = dict(
+            caja=TipoCaja.GRANDE,
+            cuenta=self.cuenta_acreditacion,
+            tipo=TipoMovimientoCaja.INGRESO,
+            moneda=self.moneda,
+            fecha=self.fecha_vencimiento,
+            referencia=self.numero,
+            origen=OrigenMovimiento.PLAZO_FIJO,
+            origen_app='caja',
+            origen_id=self.pk,
+            creado_por=self.creado_por,
+        )
+        MovimientoCaja.objects.create(
+            concepto=_concepto_default(CONCEPTO_PLAZO_FIJO_CAPITAL, TipoMovimientoCaja.INGRESO),
+            monto=self.monto,
+            descripcion=f'Plazo fijo {self.numero} — devolución de capital',
+            **comun,
+        )
+        if self.interes > 0:
+            MovimientoCaja.objects.create(
+                concepto=_concepto_default(CONCEPTO_PLAZO_FIJO_INTERES, TipoMovimientoCaja.INGRESO),
+                monto=self.interes,
+                descripcion=(
+                    f'Plazo fijo {self.numero} — intereses ({self.tna_display}% TNA, {self.dias} días)'
+                ),
+                **comun,
+            )
+        self.estado = EstadoPlazoFijo.COBRADO
+        self.acreditado_el = timezone.now()
+        self.save(update_fields=['estado', 'acreditado_el'])
+
+    # ── Baja (solo para corregir una carga equivocada) ──────────────
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        # Bloquea la fila primero: si en este mismo instante otro request
+        # la está acreditando, esperamos a que termine y después borramos
+        # también los ingresos recién creados (y si el que espera es el
+        # acreditador, al destrabarse ya no encuentra la fila). Los
+        # movimientos se vinculan por origen_app/origen_id, no por FK: un
+        # borrado en cascada no los alcanzaría — por eso nunca se borra un
+        # PlazoFijo con QuerySet.delete() masivo, siempre de a uno.
+        if not PlazoFijo.objects.select_for_update().filter(pk=self.pk).exists():
+            return
+        _borrar_movimiento_origen('caja', OrigenMovimiento.PLAZO_FIJO, self.pk)
+        super().delete(*args, **kwargs)
+
+
+def acreditar_plazos_fijos_vencidos(hoy=None):
+    """
+    Cobra (acredita capital + intereses) todos los plazos fijos VIGENTES
+    cuyo vencimiento ya llegó. Idempotente y segura ante llamadas
+    simultáneas: cada uno se re-lee con lock y se re-chequea el estado.
+    Barata cuando no hay nada para acreditar (una sola query indexada).
+    Devuelve la lista de PlazoFijo acreditados en esta llamada.
+    """
+    hoy = hoy or timezone.localdate()
+    pks = list(
+        PlazoFijo.objects
+        .filter(estado=EstadoPlazoFijo.VIGENTE, fecha_vencimiento__lte=hoy)
+        .values_list('pk', flat=True)
+    )
+    acreditados = []
+    for pk in pks:
+        with transaction.atomic():
+            pf = (
+                PlazoFijo.objects.select_for_update()
+                .filter(pk=pk, estado=EstadoPlazoFijo.VIGENTE)
+                .first()
+            )
+            if pf is None:
+                continue
+            pf._acreditar()
+            acreditados.append(pf)
+    return acreditados

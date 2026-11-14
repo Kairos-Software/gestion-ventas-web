@@ -37,7 +37,7 @@
                     </div>
                     <div class="est-finance-projected {% if m.neto < 0 %}is-negative{% endif %}">
                         <div class="est-summary-label-row"><span>Posición neta</span><button type="button" class="kai-help-btn" data-help-target="ayuda_fin_neto_{{ forloop.counter }}" aria-label="Qué significa la posición neta" aria-controls="ayuda_fin_neto_{{ forloop.counter }}">?</button></div>
-                        <div class="kai-help-popover" id="ayuda_fin_neto_{{ forloop.counter }}">Es lo que quedaría en esta moneda si hoy cobraras todo lo que te deben y pagaras todas tus deudas y cheques pendientes, sumado al saldo actual de tus cuentas. Es una proyección, no dinero disponible ahora.</div>
+                        <div class="kai-help-popover" id="ayuda_fin_neto_{{ forloop.counter }}">Es lo que quedaría en esta moneda si hoy cobraras todo lo que te deben (incluidos tus plazos fijos al vencer) y pagaras todas tus deudas y cheques pendientes, sumado al saldo actual de tus cuentas. Es una proyección, no dinero disponible ahora.</div>
                         <strong>${{ m.neto|pesos }} <small>{{ m.moneda }}</small></strong>
                     </div>
                 </div>
@@ -45,6 +45,9 @@
                     <div><span>Te deben</span><strong>${{ m.cxc|pesos }}</strong></div>
                     <div><span>Debés</span><strong>${{ m.deudas|pesos }}</strong></div>
                 </div>
+                {% if m.plazos_fijos %}
+                <div class="est-sales-simple-row est-finance-plazos-fijos"><span>En plazos fijos <small>· vuelve al vencer, con intereses</small></span><strong>${{ m.plazos_fijos|pesos }}</strong></div>
+                {% endif %}
                 {% if m.cheques_cobrar or m.cheques_pagar %}
                 <details class="est-sales-expand est-finance-cheques"><summary>Ver cheques pendientes</summary>
                     <div class="est-sales-simple-row"><span>Cheques a cobrar, fuera de cuotas</span><strong>${{ m.cheques_cobrar|pesos }}</strong></div>

@@ -13,7 +13,7 @@ from core.permisos import chequear_permiso
 from .models import (
     CuentaCaja, ConceptoMovimiento, MovimientoCaja,
     TipoCaja, TipoMovimientoCaja,
-    _cuenta_default,
+    _cuenta_default, acreditar_plazos_fijos_vencidos,
 )
 
 
@@ -66,6 +66,9 @@ class BalanceGrandeAjax(LoginRequiredMixin, View):
     def get(self, request):
         if not chequear_permiso(request.user, PERMISO_VER):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
+
+        # Si algún plazo fijo venció, que su cobro ya figure en los saldos.
+        acreditar_plazos_fijos_vencidos()
 
         balance_por_moneda = {}
 

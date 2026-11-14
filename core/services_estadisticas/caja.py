@@ -18,6 +18,7 @@ from caja.models import (
     Cheque, TipoCheque, EstadoCheque,
     ResumenTarjeta, InstanciaProgramada, EstadoInstanciaProgramada,
     TurnoCaja, EstadoTurno,
+    PlazoFijo, EstadoPlazoFijo,
 )
 
 
@@ -235,6 +236,21 @@ def situacion_financiera():
         for f in cheques if f['tipo'] == TipoCheque.A_PAGAR
     ])
 
+    # — Plazos fijos vigentes: esa plata ya salió de las cuentas (no está
+    # en saldo_cuentas) pero sigue siendo del negocio y vuelve sola al
+    # vencer, con intereses. Se suma lo que se va a cobrar (capital +
+    # interés pactado), mismo criterio de proyección que CxC — sin esto,
+    # invertir aparecería como si la plata se hubiera perdido.
+    plazos_fijos = _por_moneda([
+        {'moneda': f['moneda'], 'total': (f['capital'] or Decimal('0')) + (f['interes'] or Decimal('0'))}
+        for f in (
+            PlazoFijo.objects
+            .filter(estado=EstadoPlazoFijo.VIGENTE)
+            .values('moneda')
+            .annotate(capital=Sum('monto'), interes=Sum('interes'))
+        )
+    ])
+
     # — Posición neta proyectada: "si cobrara todo lo que me deben y
     # pagara todo lo que debo, ¿cuánto me queda?" — arrancando de la
     # plata disponible hoy, suma lo que entra (CxC + cheques a cobrar) y
@@ -245,7 +261,8 @@ def situacion_financiera():
 
     monedas = sorted({
         f['moneda']
-        for lista in (saldo_cuentas, deudas_pendientes, cxc_pendientes, cheques_a_cobrar, cheques_a_pagar)
+        for lista in (saldo_cuentas, deudas_pendientes, cxc_pendientes, cheques_a_cobrar,
+                      cheques_a_pagar, plazos_fijos)
         for f in lista
     })
     labels = dict(Moneda.choices)
@@ -255,6 +272,7 @@ def situacion_financiera():
             'label': labels.get(moneda, moneda),
             'total': (
                 _monto(saldo_cuentas, moneda) + _monto(cxc_pendientes, moneda) + _monto(cheques_a_cobrar, moneda)
+                + _monto(plazos_fijos, moneda)
                 - _monto(deudas_pendientes, moneda) - _monto(cheques_a_pagar, moneda)
             ),
         }
@@ -274,6 +292,7 @@ def situacion_financiera():
             'cheques_cobrar': _monto(cheques_a_cobrar, moneda),
             'deudas': _monto(deudas_pendientes, moneda),
             'cheques_pagar': _monto(cheques_a_pagar, moneda),
+            'plazos_fijos': _monto(plazos_fijos, moneda),
             'neto': next(p['total'] for p in posicion_neta if p['moneda'] == moneda),
         }
         for moneda in monedas
@@ -285,6 +304,7 @@ def situacion_financiera():
         'cxc_pendientes': cxc_pendientes,
         'cheques_a_cobrar': cheques_a_cobrar,
         'cheques_a_pagar': cheques_a_pagar,
+        'plazos_fijos': plazos_fijos,
         'posicion_neta': posicion_neta,
         'por_moneda': por_moneda,
     }

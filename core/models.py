@@ -148,6 +148,14 @@ PERMISOS_CHOICES = [
     ('editar_bienes',    'Editar bienes cargados'),
     ('eliminar_bienes',  'Eliminar bienes cargados'),
 
+    # ── Módulo: Inversiones (plazos fijos) ─────────────────────────
+    # No hay "editar": un plazo fijo no se modifica ni se cancela antes
+    # de tiempo. Si se cargó mal, se elimina (borra también sus
+    # movimientos de caja) y se vuelve a cargar.
+    ('ver_inversiones',      'Ver inversiones (plazos fijos)'),
+    ('crear_inversiones',    'Constituir plazos fijos (descuenta la plata de la cuenta)'),
+    ('eliminar_inversiones', 'Eliminar plazos fijos cargados por error (revierte sus movimientos de caja)'),
+
     # ── Módulo: Notas (Anotador) ────────────────────────────────────
     ('ver_notas',            'Ver el anotador'),
     ('crear_notas',          'Crear notas'),

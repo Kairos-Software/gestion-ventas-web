@@ -55,6 +55,16 @@ class Command(BaseCommand):
             except Exception as e:
                 self.stdout.write(self.style.ERROR(f'Scoring de clientes: fallo ({e}).'))
 
+            # Plazos fijos vencidos: se acreditan acá aunque nadie abra el
+            # sistema ese día (las pantallas también lo hacen al cargar).
+            # Con la fecha real de hoy, nunca la simulada de --fecha.
+            try:
+                from caja.models import acreditar_plazos_fijos_vencidos
+                acreditados = acreditar_plazos_fijos_vencidos()
+                self.stdout.write(f'Plazos fijos: {len(acreditados)} acreditado(s).')
+            except Exception as e:
+                self.stdout.write(self.style.ERROR(f'Plazos fijos: fallo ({e}).'))
+
         pref = PreferenciaAsistencia.get_solo()
         destino = pref.email_efectivo
         empresa_nombre = DatosEmpresa.get_solo().nombre_comercial

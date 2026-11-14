@@ -33,8 +33,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function formatDate(fecha) {
-        const d = new Date(fecha);
-        return d.toLocaleDateString('es-AR');
+        // "2026-11-14" llega sin hora: new Date() lo toma como medianoche
+        // UTC, que en Argentina (UTC−3) todavía es el día anterior — y se
+        // mostraba un día antes. Se arma como fecha local.
+        const [a, m, d] = String(fecha).slice(0, 10).split('-').map(Number);
+        return new Date(a, m - 1, d).toLocaleDateString('es-AR');
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -191,6 +194,7 @@ document.addEventListener('DOMContentLoaded', function () {
         deuda: '<rect x="2" y="4" width="12" height="8.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M2 7H14" stroke="currentColor" stroke-width="1.3"/>',
         cuota_deuda: '<rect x="2" y="4" width="12" height="8.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M2 7H14" stroke="currentColor" stroke-width="1.3"/>',
         cheque: '<rect x="1.5" y="3.5" width="13" height="9" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M4 9.5L6.5 7L8.5 8.5L12 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
+        plazo_fijo: '<path d="M2 13.5H14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M3.5 11L7 7.5L9 9.5L13 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 5H13V8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
     };
 
     function renderizarUltimosMovimientos(movimientos, lista, seccion) {

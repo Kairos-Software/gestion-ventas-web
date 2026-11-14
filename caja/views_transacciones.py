@@ -129,6 +129,10 @@ class TransaccionesPageView(LoginRequiredMixin, TemplateView):
         ctx['puede_crear']  = chequear_permiso(self.request.user, 'crear_transacciones')
         ctx['puede_anular'] = chequear_permiso(self.request.user, 'anular_transacciones')
 
+        # Saldos al día: si un plazo fijo venció, su cobro ya tiene que contar.
+        from .models import acreditar_plazos_fijos_vencidos
+        acreditar_plazos_fijos_vencidos()
+
         ctx['cuentas_json'] = json.dumps([
             {
                 'pk': c.pk,

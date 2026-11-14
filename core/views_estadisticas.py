@@ -93,6 +93,10 @@ def resumen(request):
     # compras.procesar_lotes_vencidos: quedan fechadas cuando vencieron).
     from compras.models import procesar_lotes_vencidos
     procesar_lotes_vencidos()
+    # Plazos fijos que ya vencieron: acreditarlos antes de mirar saldos
+    # (ver caja.models.acreditar_plazos_fijos_vencidos).
+    from caja.models import acreditar_plazos_fijos_vencidos
+    acreditar_plazos_fijos_vencidos()
 
     hoy = timezone.localtime().date()
     preset, desde, hasta = _resolver_rango(request, hoy)
@@ -416,6 +420,10 @@ def cliente_perfil(request, pk):
 def caja(request):
     if not chequear_permiso(request.user, 'ver_caja'):
         return render(request, 'core/estadisticas/caja.html', {'sin_permiso': True})
+
+    # Plazos fijos vencidos: acreditarlos antes de mirar saldos.
+    from caja.models import acreditar_plazos_fijos_vencidos
+    acreditar_plazos_fijos_vencidos()
 
     hoy = timezone.localtime().date()
     preset, desde, hasta = _resolver_rango(request, hoy)

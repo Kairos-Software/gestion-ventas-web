@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_gastos, views_caja_diaria, views_transacciones, views_deudas, views_resumenes_tarjeta, views_cheques, views_cuentas_cobrar, views_cuenta_corriente, views_recargos, views_bienes, views_celulares
+from . import views, views_gastos, views_caja_diaria, views_transacciones, views_deudas, views_resumenes_tarjeta, views_cheques, views_cuentas_cobrar, views_cuenta_corriente, views_recargos, views_bienes, views_celulares, views_inversiones
 
 app_name = 'caja'
 
@@ -20,6 +20,7 @@ urlpatterns = [
     path('cheques/',                 views_cheques.ChequesView.as_view(),             name='cheques'),
     path('recargos/',                views_recargos.RecargosView.as_view(),           name='recargos'),
     path('bienes/',                  views_bienes.BienesView.as_view(),               name='bienes'),
+    path('inversiones/',             views_inversiones.InversionesView.as_view(),     name='inversiones'),
     path('celulares/',               views_celulares.CelularesView.as_view(),         name='celulares'),
 
     # ══════════════════════════════════════════════════════════════════
@@ -130,6 +131,13 @@ urlpatterns = [
     path('bienes/listar/',   views_bienes.BienesListarAjax.as_view(),   name='bienes_listar'),
     path('bienes/acciones/', views_bienes.BienAccionesAjax.as_view(),   name='bien_acciones'),
     path('bienes/eliminar/', views_bienes.BienEliminarAjax.as_view(),   name='bien_eliminar'),
+
+    # ══════════════════════════════════════════════════════════════════
+    #  AJAX — Inversiones (plazos fijos)
+    # ══════════════════════════════════════════════════════════════════
+    path('inversiones/plazos-fijos/listar/',   views_inversiones.PlazosFijosListarAjax.as_view(), name='plazos_fijos_listar'),
+    path('inversiones/plazos-fijos/crear/',    views_inversiones.PlazoFijoCrearAjax.as_view(),    name='plazo_fijo_crear'),
+    path('inversiones/plazos-fijos/eliminar/', views_inversiones.PlazoFijoEliminarAjax.as_view(), name='plazo_fijo_eliminar'),
 
     # ══════════════════════════════════════════════════════════════════
     #  AJAX — Celulares + recargas
