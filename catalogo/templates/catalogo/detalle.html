@@ -1,4 +1,5 @@
 {% extends 'catalogo/base_catalogo.html' %}
+{% load catalogo_formato %}
 
 {% block title %}{{ producto.nombre }} — {{ empresa.nombre_comercial }}{% endblock %}
 
@@ -66,10 +67,10 @@
             <div class="kc-detalle-precio-card">
                 <div class="kc-detalle-precio">
                     {% if oferta_info and oferta_info.precio_final != producto.precio_venta %}
-                        <span class="kc-precio-final kc-precio-final--grande">${{ oferta_info.precio_final }}</span>
-                        <span class="kc-precio-tachado">${{ producto.precio_venta }}</span>
+                        <span class="kc-precio-final kc-precio-final--grande">${{ oferta_info.precio_final|precio }}</span>
+                        <span class="kc-precio-tachado">${{ producto.precio_venta|precio }}</span>
                     {% elif producto.precio_venta %}
-                        <span class="kc-precio-final kc-precio-final--grande">${{ producto.precio_venta }}</span>
+                        <span class="kc-precio-final kc-precio-final--grande">${{ producto.precio_venta|precio }}</span>
                     {% else %}
                         <span class="kc-precio-consultar">Precio a consultar</span>
                     {% endif %}
@@ -108,8 +109,8 @@
                     {% if not producto.gestiona_variantes %}data-carrito-agregar="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}"{% endif %}
                     data-id-base="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}"
                     data-nombre="{{ producto.nombre }}"
-                    data-precio="{{ oferta_info.precio_final|default:producto.precio_venta }}"
-                    data-precio-lista="{{ producto.precio_venta }}"
+                    data-precio="{{ oferta_info.precio_final|default:producto.precio_venta|precio_dato }}"
+                    data-precio-lista="{{ producto.precio_venta|precio_dato }}"
                     data-categoria-id="{{ producto.categoria.pk|default:'' }}"
                     data-imagen="{% if imagenes %}{{ imagenes.0.imagen.url }}{% endif %}"
                     {% if producto.gestiona_variantes %}disabled{% endif %}>
@@ -233,10 +234,10 @@
                     <div class="kc-rel-card-footer">
                         <div class="kc-card-precio">
                             {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-                                <span class="kc-precio-final">${{ p.oferta_info.precio_final }}</span>
-                                <span class="kc-precio-tachado">${{ p.precio_venta }}</span>
+                                <span class="kc-precio-final">${{ p.oferta_info.precio_final|precio }}</span>
+                                <span class="kc-precio-tachado">${{ p.precio_venta|precio }}</span>
                             {% elif p.precio_venta %}
-                                <span class="kc-precio-final">${{ p.precio_venta }}</span>
+                                <span class="kc-precio-final">${{ p.precio_venta|precio }}</span>
                             {% else %}
                                 <span class="kc-precio-consultar">A consultar</span>
                             {% endif %}
@@ -249,8 +250,8 @@
                             {% else %}
                             <div data-carrito-slot>
                                 <button type="button" class="kc-rel-btn-agregar" data-carrito-agregar="prod-{{ p.pk }}"
-                                    data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-                                    data-precio-lista="{{ p.precio_venta }}"
+                                    data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+                                    data-precio-lista="{{ p.precio_venta|precio_dato }}"
                                     data-categoria-id="{{ p.categoria.pk|default:'' }}"
                                     data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}"
                                     aria-label="Agregar {{ p.nombre }} al pedido">

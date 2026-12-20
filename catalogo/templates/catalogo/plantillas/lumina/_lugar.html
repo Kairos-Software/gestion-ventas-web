@@ -1,0 +1,9 @@
+{% with p=lugar.p %}<article class="vd-lugar{% if lugar.doble %} vd-lugar--doble{% endif %}">
+    {% include 'catalogo/plantillas/lumina/_producto.html' with p=p foto='' ya=False %}
+    {% if p.oferta_info %}<span class="vd-saliente">{{ p.oferta_info.badge }}</span>{% elif lugar.nuevo %}<span class="vd-saliente vd-saliente--nuevo">Nuevo</span>{% endif %}
+    <div class="vd-riel"><div class="vd-etiqueta{% if p.oferta_info %} vd-etiqueta--oferta{% endif %}">
+        <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+        {% if lugar.doble and p.descripcion_publica %}<p class="vd-detalle">{{ p.descripcion_publica|truncatewords:18 }}</p>{% elif p.marca %}<p class="vd-detalle">{{ p.marca }}</p>{% endif %}
+        <div class="vd-cobro">{% include 'catalogo/plantillas/lumina/_precio.html' %}{% include 'catalogo/plantillas/lumina/_comprar.html' %}</div>
+    </div></div>
+</article>{% endwith %}

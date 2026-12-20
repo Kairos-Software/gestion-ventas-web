@@ -2,6 +2,8 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from . import tintas
+
 
 def _catalogo_hero_path(instance, filename):
     import os
@@ -69,6 +71,24 @@ def _catalogo_coleccion_editorial_path(instance, filename):
     return f'catalogo/colecciones-editorial/{instance.pk}{ext}'
 
 
+def _catalogo_editorial_portada_path(instance, filename):
+    import os
+    ext = os.path.splitext(filename)[1].lower()
+    return f'catalogo/editorial-portada{ext}'
+
+
+def _catalogo_imprenta_tapa_path(instance, filename):
+    import os
+    ext = os.path.splitext(filename)[1].lower()
+    return f'catalogo/imprenta-tapa{ext}'
+
+
+def _catalogo_coleccion_imprenta_path(instance, filename):
+    import os
+    ext = os.path.splitext(filename)[1].lower()
+    return f'catalogo/colecciones-imprenta/{instance.pk}{ext}'
+
+
 def _catalogo_tile_path(instance, filename):
     import os
     ext = os.path.splitext(filename)[1].lower()
@@ -83,12 +103,14 @@ class PlantillaCatalogo(models.TextChoices):
     BENTO     = 'bento',     'Bento'
     KINETIC   = 'kinetic',   'Kinetic'
     # El slug interno sigue siendo 'lumina' (campos de color, carpeta de
-    # templates, CSS/JS) — solo cambió el nombre visible tras el rediseño
-    # cobalto/coral, que ya no tiene nada que ver con la identidad pastel
-    # original. Renombrar el slug implicaría migrar campos de modelo sin
-    # ganar nada para el dueño, que solo ve la etiqueta.
-    LUMINA    = 'lumina',    'Directo'
-    EDITORIAL = 'editorial', 'Editorial'
+    # templates, CSS/JS): antes se llamó Lumina y después Directo, y los
+    # campos directo_hero_* son hoy los tres productos de la vidriera.
+    # Renombrarlos implicaría migrar datos sin ganar nada para el dueño,
+    # que solo ve la etiqueta.
+    LUMINA    = 'lumina',    'Vidriera'
+    # Mismo caso: 'editorial' es el nombre interno de Atrio.
+    EDITORIAL = 'editorial', 'Atrio'
+    IMPRENTA  = 'imprenta',  'Imprenta'
 
 
 class ConfiguracionCatalogo(models.Model):
@@ -272,13 +294,64 @@ class ConfiguracionCatalogo(models.Model):
         'Color de marca (Kinetic)', max_length=7, blank=True,
         help_text='Código hex. Vacío = color por defecto de Kinetic.',
     )
+    # ── Atrio (nombre interno: editorial): muros de color con la luz del sol.
+    #    Las paletas y los tonos que salen de estos dos colores, en tintas.py. ──
     color_marca_editorial = models.CharField(
-        'Color principal (Editorial)', max_length=7, blank=True,
-        help_text='Código hex. Vacío = rojo editorial por defecto.',
+        'Color principal (Atrio)', max_length=7, blank=True,
+        help_text='Código hex. Pinta los muros de la portada y el pie. Vacío = primera paleta.',
     )
     color_marca_secundario_editorial = models.CharField(
-        'Color de tinta (Editorial)', max_length=7, blank=True,
-        help_text='Código hex. Vacío = negro editorial por defecto.',
+        'Color secundario (Atrio)', max_length=7, blank=True,
+        help_text='Código hex. Pinta los botones y los muros de contraste. Vacío = primera paleta.',
+    )
+    editorial_portada_producto = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Producto de portada (Atrio)',
+        help_text='Vacío = se elige automáticamente (el destacado más reciente).',
+    )
+    editorial_portada_imagen = models.ImageField(
+        'Foto de portada (Atrio)', upload_to=_catalogo_editorial_portada_path, blank=True, null=True,
+        help_text='Opcional — reemplaza la foto del producto en la portada.',
+    )
+    editorial_recorrido_3d = models.BooleanField(
+        'Recorrido en 3D (Atrio)', default=True,
+        help_text='Apagado, la portada muestra los mismos espacios quietos.',
+    )
+    # ── Imprenta: un catálogo impreso a dos tintas. Las paletas ya armadas
+    #    y los tonos que salen de estos dos colores están en tintas.py. ──
+    color_marca_imprenta = models.CharField(
+        'Color principal (Imprenta)', max_length=7, blank=True,
+        help_text='Código hex. Llena la portada, las ofertas y el pie. Vacío = primera paleta.',
+    )
+    color_marca_secundario_imprenta = models.CharField(
+        'Color secundario (Imprenta)', max_length=7, blank=True,
+        help_text='Código hex. Escribe los textos, precios y botones. Vacío = primera paleta.',
+    )
+    imprenta_tapa_producto = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Producto de tapa (Imprenta)',
+        help_text='Vacío = se elige automáticamente (el destacado más reciente).',
+    )
+    imprenta_tapa_imagen = models.ImageField(
+        'Foto de tapa (Imprenta)', upload_to=_catalogo_imprenta_tapa_path, blank=True, null=True,
+        help_text='Opcional — reemplaza la foto del producto en la tapa de la revista.',
+    )
+    imprenta_revista_3d = models.BooleanField(
+        'Revista en 3D (Imprenta)', default=True,
+        help_text='Apagada, la portada muestra la tapa quieta.',
+    )
+    # Los productos que van grandes al principio del catálogo, en este orden.
+    imprenta_destacado1 = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Producto grande 1 (Imprenta)',
+    )
+    imprenta_destacado2 = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Producto grande 2 (Imprenta)',
+    )
+    imprenta_destacado3 = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Producto grande 3 (Imprenta)',
     )
     # Las 3 filas de la tarjeta "En vivo" del hero — antes texto fijo
     # ("CATÁLOGO: N productos" / "STOCK: actualizado en tiempo real" /
@@ -366,11 +439,12 @@ class ConfiguracionCatalogo(models.Model):
     DEFAULT_KINETIC_HERO_STAT2_TITULO = 'STOCK'
     DEFAULT_KINETIC_HERO_STAT2_VALOR  = 'ACTUALIZADO EN TIEMPO REAL'
     DEFAULT_KINETIC_HERO_STAT3_TITULO = 'PEDIDOS'
-    # Default propio de "lumina" — cobalto + coral, e-commerce prolijo.
-    DEFAULT_COLOR_MARCA_LUMINA = '#1E3A5F'
-    DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA = '#FF5A3C'
-    DEFAULT_COLOR_MARCA_EDITORIAL = '#D6432E'
-    DEFAULT_COLOR_MARCA_SECUNDARIO_EDITORIAL = '#121212'
+    DEFAULT_COLOR_MARCA_LUMINA = tintas.COLOR_CHAPA
+    DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA = tintas.COLOR_LETRA
+    DEFAULT_COLOR_MARCA_EDITORIAL = tintas.COLOR_MURO
+    DEFAULT_COLOR_MARCA_SECUNDARIO_EDITORIAL = tintas.COLOR_ACENTO
+    DEFAULT_COLOR_MARCA_IMPRENTA = tintas.COLOR_PRINCIPAL
+    DEFAULT_COLOR_MARCA_SECUNDARIO_IMPRENTA = tintas.COLOR_SECUNDARIO
     DEFAULT_NAV_CATALOGO = 'Catálogo'
     DEFAULT_NAV_OFERTAS  = 'Ofertas'
     DEFAULT_NAV_COMBOS   = 'Combos'
@@ -846,7 +920,7 @@ class TipoSeleccionEditorial(models.TextChoices):
 
 
 class SeleccionEditorialCatalogo(models.Model):
-    """Capítulo visual opcional y exclusivo de Editorial.
+    """Espacio opcional del recorrido de Atrio (nombre interno: editorial).
 
     La selección siempre apunta a contenido real del catálogo. El dueño puede
     sumar una portada y textos propios, pero nunca necesita duplicar productos:
@@ -877,14 +951,53 @@ class SeleccionEditorialCatalogo(models.Model):
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
-        verbose_name = 'Selección de la edición (Editorial)'
-        verbose_name_plural = 'Selecciones de la edición (Editorial)'
+        verbose_name = 'Espacio del recorrido (Atrio)'
+        verbose_name_plural = 'Espacios del recorrido (Atrio)'
         ordering = ['orden', 'id']
 
     def __str__(self):
         return self.titulo or (
             self.producto.nombre if self.producto_id else
             self.categoria.nombre if self.categoria_id else f'Selección #{self.pk}'
+        )
+
+
+class ColeccionImprentaCatalogo(models.Model):
+    """Colección con foto, exclusiva de Imprenta: lleva a una categoría o a un producto real.
+
+    Mismo criterio que SeleccionEditorialCatalogo, en tabla propia para que
+    editar una plantilla nunca cambie el contenido de la otra.
+    """
+    configuracion = models.ForeignKey(
+        ConfiguracionCatalogo, on_delete=models.CASCADE, related_name='colecciones_imprenta',
+    )
+    tipo = models.CharField(
+        'Contenido', max_length=12, choices=TipoSeleccionEditorial.choices,
+        default=TipoSeleccionEditorial.CATEGORIA,
+    )
+    categoria = models.ForeignKey(
+        'productos.CategoriaProducto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    producto = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    titulo = models.CharField('Título (opcional)', max_length=60, blank=True)
+    texto = models.CharField('Bajada (opcional)', max_length=120, blank=True)
+    imagen = models.ImageField(
+        'Foto (opcional)', upload_to=_catalogo_coleccion_imprenta_path, blank=True, null=True,
+    )
+    activo = models.BooleanField(default=True)
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = 'Colección con foto (Imprenta)'
+        verbose_name_plural = 'Colecciones con foto (Imprenta)'
+        ordering = ['orden', 'id']
+
+    def __str__(self):
+        return self.titulo or (
+            self.producto.nombre if self.producto_id else
+            self.categoria.nombre if self.categoria_id else f'Colección #{self.pk}'
         )
 
 

@@ -1,4 +1,5 @@
 {% extends 'catalogo/plantillas/kinetic/base.html' %}
+{% load catalogo_formato kai_formato %}
 
 {% block title %}{{ producto.nombre }} — {{ empresa.nombre_comercial }}{% endblock %}
 
@@ -26,17 +27,17 @@
     <div class="k-product-buy">
         <div class="k-detalle-topmeta">
             {% if producto.categoria %}<span class="k-cat-btn k-cat-btn--activo">{{ producto.categoria.nombre }}</span>{% endif %}
-            {% if producto.gestiona_stock %}{% if producto.stock_actual > 0 %}<span class="k-stock-tag k-stock-tag--high">STOCK: {{ producto.stock_actual }} U.</span>{% else %}<span class="k-stock-tag k-stock-tag--low">SIN STOCK</span>{% endif %}{% endif %}
+            {% if producto.gestiona_stock %}{% if producto.stock_actual > 0 %}<span class="k-stock-tag k-stock-tag--high">STOCK: {{ producto.stock_actual|cantidad }} U.</span>{% else %}<span class="k-stock-tag k-stock-tag--low">SIN STOCK</span>{% endif %}{% endif %}
         </div>
         <h1>{{ producto.nombre }}</h1>
         {% if producto.marca or producto.modelo %}<p class="k-product-brand">{{ producto.marca }}{% if producto.modelo %} · {{ producto.modelo }}{% endif %}</p>{% endif %}
 
         <div class="k-product-price-row">
             <span class="k-product-price-label">PRECIO</span>
-            {% if oferta_info and oferta_info.precio_final != producto.precio_venta %}<span class="k-price-tag k-price-tag--grande">${{ oferta_info.precio_final }} <span class="k-price-old">${{ producto.precio_venta }}</span></span>
-            {% elif producto.precio_venta %}<span class="k-price-tag k-price-tag--grande">${{ producto.precio_venta }}</span>{% else %}<span class="k-price-consultar">Precio a consultar</span>{% endif %}
+            {% if oferta_info and oferta_info.precio_final != producto.precio_venta %}<span class="k-price-tag k-price-tag--grande">${{ oferta_info.precio_final|precio }} <span class="k-price-old">${{ producto.precio_venta|precio }}</span></span>
+            {% elif producto.precio_venta %}<span class="k-price-tag k-price-tag--grande">${{ producto.precio_venta|precio }}</span>{% else %}<span class="k-price-consultar">Precio a consultar</span>{% endif %}
             {% if ahorro_pct %}<small>Ahorrás {{ ahorro_pct }}% en esta compra</small>{% endif %}
-            {% if ahorro %}<small>Ahorrás ${{ ahorro.ahorro|floatformat:0 }} con este combo</small>{% endif %}
+            {% if ahorro %}<small>Ahorrás ${{ ahorro.ahorro|precio }} con este combo</small>{% endif %}
         </div>
 
         {% if disponible_compra %}
@@ -47,7 +48,7 @@
         <div data-carrito-slot><button type="button" class="k-btn-add-cart k-btn-add-cart--grande" id="btnAgregarDetalle"
             {% if not producto.gestiona_variantes %}data-carrito-agregar="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}"{% endif %}
             data-id-base="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}" data-nombre="{{ producto.nombre }}"
-            data-precio="{{ oferta_info.precio_final|default:producto.precio_venta }}" data-precio-lista="{{ producto.precio_venta }}"
+            data-precio="{{ oferta_info.precio_final|default:producto.precio_venta|precio_dato }}" data-precio-lista="{{ producto.precio_venta|precio_dato }}"
             data-categoria-id="{{ producto.categoria.pk|default:'' }}" data-imagen="{% if imagenes %}{{ imagenes.0.imagen.url }}{% endif %}" {% if producto.gestiona_variantes %}disabled{% endif %}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> AGREGAR AL PEDIDO</button></div>
         {% endif %}

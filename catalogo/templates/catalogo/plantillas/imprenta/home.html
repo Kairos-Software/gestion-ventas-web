@@ -1,0 +1,93 @@
+{% extends 'catalogo/plantillas/imprenta/base.html' %}
+{% load static catalogo_formato catalogo_imprenta kai_formato %}
+
+{% block content %}
+<main>
+    {% if mostrar_vidriera %}
+    {% revista as datos_revista %}
+    {{ datos_revista|json_script:"imRevista" }}
+    <section class="im-portada" id="kcHero" data-three="{% static 'catalogo/vendor/three-revista-0.170.0.min.js' %}"{% if config_catalogo.imprenta_revista_3d %} data-revista="{% static 'catalogo/js/imprenta-revista.js' %}"{% endif %}>
+        <div class="im-escena" aria-hidden="true"><div class="im-fijo"><canvas class="im-lienzo" id="imLienzo"></canvas></div></div>
+        <div class="im-portada-hoja">
+            <div class="im-portada-texto">
+                <h1 id="kcHeroTitulo" data-ajuste="4">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>
+                <p class="im-bajada" id="kcHeroSubtitulo">{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo }}</p>
+                <a href="#kcCatalogo" class="im-boton im-boton--lleno im-boton--grande">Ver los {{ total_catalogo }} productos</a>
+                {% if hero_producto %}<div class="im-entapa"><a href="{% url 'catalogo:producto_detalle' hero_producto.pk %}">{{ hero_producto.nombre }}</a>
+                    {% include 'catalogo/plantillas/imprenta/_precio.html' with p=hero_producto %}{% include 'catalogo/plantillas/imprenta/_comprar.html' with p=hero_producto %}</div>{% endif %}
+            </div>
+            <div class="im-tapa" id="kcHeroVisual">{% if hero_producto %}<a href="{% url 'catalogo:producto_detalle' hero_producto.pk %}" aria-label="Ver {{ hero_producto.nombre }}, en tapa">{% endif %}<canvas id="imTapa" width="1000" height="1300" aria-hidden="true"></canvas>{% if hero_producto %}</a>{% endif %}</div>
+        </div>
+    </section>
+    {% else %}
+    <h1 class="im-oculto">{{ empresa.nombre_comercial }}: catálogo</h1>
+    {% endif %}
+
+    {% if categorias %}
+    <nav class="im-indice" aria-label="Categorías"><div class="im-indice-tira" data-arrastrar>
+        <a href="{% if mostrar_vidriera %}#kcCatalogo{% else %}{% url 'catalogo:home' %}#kcCatalogo{% endif %}" class="im-unero{% if not filtros_activos and seccion_activa == 'todos' %} im-unero--abierto{% endif %}">Todo</a>
+        {% for cat in categorias %}<a href="{{ cat.url }}" class="im-unero{% if cat.activa %} im-unero--abierto{% endif %}"{% if cat.activa %} aria-current="true"{% endif %}>{{ cat.nombre }} <small>{{ cat.cantidad }}</small></a>{% endfor %}
+    </div></nav>
+    {% endif %}
+
+    <section class="im-hoja{% if seccion_activa == 'paquetes' and total_productos %} im-hoja--combos{% endif %}" id="kcCatalogo">
+        {% if ofertas_destacadas_amplio %}
+        <div class="im-ofertas" data-carrusel>
+            <header class="im-titulo"><h2>Ofertas de hoy</h2><div class="im-flechas"><button type="button" class="im-icono" data-mover="-1" aria-label="Ofertas anteriores"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button><button type="button" class="im-icono" data-mover="1" aria-label="Más ofertas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 12h15m-6-7 7 7-7 7"/></svg></button></div></header>
+            <div class="im-afiches" data-pista tabindex="-1">{% for p in ofertas_destacadas_amplio %}{% with f=p.imagenes.all.0 %}
+                <article class="im-afiche im-sobretinta"><b class="im-afiche-sello" data-ajuste="1">{{ p.oferta_info.badge }}</b>
+                    {% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% endif %}
+                    <div class="im-afiche-texto"><h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3><div class="im-pie">{% include 'catalogo/plantillas/imprenta/_precio.html' %}{% include 'catalogo/plantillas/imprenta/_comprar.html' %}</div></div></article>{% endwith %}{% endfor %}
+            </div>
+            {% for o in ofertas_umbral %}<p class="im-umbral">Llevando ${{ o.monto_minimo|precio }} o más, <b>{{ o.porcentaje|cantidad }}% menos</b> en todo el pedido.</p>{% endfor %}
+        </div>
+        {% endif %}
+
+        {% if colecciones_imprenta %}<div class="im-capitulos" data-cuantas="{{ colecciones_imprenta|length }}">{% for s in colecciones_imprenta %}<a href="{{ s.url }}" class="im-capitulo">{% if s.imagen_url %}<div class="im-foto im-sobretinta"><img src="{{ s.imagen_url }}" alt="" loading="lazy" decoding="async"></div>{% endif %}<span><b>{{ s.titulo }}</b>{% if s.texto %}{{ s.texto }}{% endif %}</span></a>{% endfor %}</div>{% endif %}
+
+        <header class="im-titulo im-titulo--catalogo">
+            <h2>{% if total_productos == 0 %}Nada por acá{% elif filtros_activos %}{% with n=total_sin_combos|default:total_productos %}{{ n }} resultado{{ n|pluralize }}{% endwith %}{% elif seccion_activa == 'ofertas' %}En oferta{% elif seccion_activa == 'paquetes' %}Combos{% else %}Todo el catálogo{% endif %}</h2>
+            <div class="im-herramientas">
+                {% if total_catalogo > 8 and total_productos %}<details class="im-filtros"><summary class="im-boton">Filtrar</summary><div class="im-filtros-panel">
+                    {% if tipos %}<h3>Tipo</h3><div>{% for t in tipos %}<a href="{{ t.url }}" class="im-opcion{% if t.activa %} im-opcion--si{% endif %}">{{ t.nombre }}</a>{% endfor %}</div>{% endif %}
+                    {% if marcas %}<h3>Marca</h3><div>{% for m in marcas %}<a href="{{ m.url }}" class="im-opcion{% if m.activa %} im-opcion--si{% endif %}">{{ m.nombre }}</a>{% endfor %}</div>{% endif %}
+                    <h3>Precio</h3><form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="im-precios">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                        <input type="number" name="precio_min" min="0" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" value="{{ request.GET.precio_min }}"><input type="number" name="precio_max" min="0" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" value="{{ request.GET.precio_max }}"><button class="im-boton im-boton--lleno">Aplicar</button></form></div></details>{% endif %}
+                {% if mostrar_productos and productos %}<form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="im-orden">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                    <label class="im-oculto" for="ordenSelect">Ordenar</label><select name="orden" id="ordenSelect" onchange="this.form.submit()"><option value="">Relevancia</option><option value="precio_asc" {% if orden_activo == 'precio_asc' %}selected{% endif %}>Menor precio</option><option value="precio_desc" {% if orden_activo == 'precio_desc' %}selected{% endif %}>Mayor precio</option><option value="nuevos" {% if orden_activo == 'nuevos' %}selected{% endif %}>Más nuevos</option></select></form>{% endif %}
+            </div>
+            {% if filtros_activos %}<p class="im-activos">{% for f in filtros_activos %}<a href="?{{ f.quitar }}" aria-label="Quitar filtro {{ f.etiqueta }}">{{ f.etiqueta }} <span aria-hidden="true">×</span></a>{% endfor %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="im-limpiar">Ver todo</a></p>{% endif %}
+        </header>
+
+        {% if total_productos == 0 %}<p class="im-vacio">No hay productos con esa búsqueda. Probá con otra palabra{% if whatsapp_url %} o <a href="{{ whatsapp_url }}" target="_blank" rel="noopener">preguntanos por WhatsApp</a>{% endif %}.</p>{% endif %}
+
+        {% if mostrar_productos and productos %}
+        {% if filtros_activos or orden_activo or seccion_activa != 'todos' %}{% pliegos productos True as armado %}{% else %}{% pliegos productos as armado %}{% endif %}
+        <div class="im-pliegos">{% for modulo in armado %}<div class="im-modulo im-modulo--{{ modulo.tipo }}">{% for pieza in modulo.piezas %}{% include 'catalogo/plantillas/imprenta/_pieza.html' %}{% endfor %}</div>{% endfor %}</div>
+        {% if paginas|length > 1 %}<nav class="im-paginas" aria-label="Páginas">{% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" class="im-boton">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ paginas|length }}</span>{% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" class="im-boton im-boton--lleno">Página siguiente</a>{% endif %}</nav>{% endif %}
+        {% endif %}
+        {% if similares %}<header class="im-titulo"><h2>También puede servirte</h2></header>{% pliegos similares True as parecidos %}<div class="im-pliegos">{% for modulo in parecidos %}<div class="im-modulo im-modulo--parejo">{% for pieza in modulo.piezas %}{% include 'catalogo/plantillas/imprenta/_pieza.html' %}{% endfor %}</div>{% endfor %}</div>{% endif %}
+    </section>
+
+    {% if mostrar_paquetes and paquetes %}
+    {% combos paquetes as armados %}
+    <section class="im-combos" id="imCombos">
+        {% if seccion_activa != 'paquetes' %}<header class="im-titulo"><h2>Combos</h2></header>{% endif %}
+        {% for p in armados %}<article class="im-combo" data-entra>
+            <div class="im-sumandos" aria-hidden="true">{% for c in p.componentes.all|slice:":4" %}{% with f=c.producto.imagenes.all.0 %}<span class="im-sumando">{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% endif %}{% if c.cantidad > 1 %}<i>×{{ c.cantidad|cantidad }}</i>{% endif %}</span>{% endwith %}{% endfor %}</div>
+            <div class="im-texto"><h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3>
+                <p class="im-detalle">{% for c in p.componentes.all %}{{ c.cantidad|cantidad }}× {{ c.producto.nombre }}{% if not forloop.last %} + {% endif %}{% endfor %}</p>
+                <div class="im-pie">{% include 'catalogo/plantillas/imprenta/_precio.html' %}{% include 'catalogo/plantillas/imprenta/_comprar.html' %}</div>
+                {% if p.ahorro %}<p class="im-ahorro">Ahorrás ${{ p.ahorro.ahorro|precio }} contra comprarlos sueltos</p>{% endif %}</div>
+        </article>{% endfor %}
+    </section>
+    {% endif %}
+
+    {% if mostrar_vidriera %}
+    <section class="im-tienda{% if not config_catalogo.sobre_nosotros %} im-tienda--sola{% endif %}" id="nosotros">
+        {# Sin historia propia no se muestra un texto de relleno #}{% if config_catalogo.sobre_nosotros %}<div><h2>Quiénes somos</h2><p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros }}</p></div>{% endif %}
+        <div><h2>Cómo se pide</h2><ol><li><b>Armá el pedido.</b> Agregá lo que necesites y revisá las cantidades.</li><li><b>Dejá tu WhatsApp.</b> Sin cuenta ni contraseña.</li><li><b>Coordinamos.</b> Te escribimos para acordar el pago y la entrega.</li></ol></div>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

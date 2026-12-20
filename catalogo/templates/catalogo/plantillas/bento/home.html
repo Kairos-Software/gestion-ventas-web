@@ -1,4 +1,5 @@
 {% extends 'catalogo/plantillas/bento/base.html' %}
+{% load catalogo_formato %}
 
 {% block content %}
 
@@ -38,7 +39,7 @@
     <div class="hero-simple">
       <div class="c-eyebrow">
         {% if ofertas_umbral %}
-          {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF desde ${{ oferta.monto_minimo|floatformat:"-0" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+          {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF desde ${{ oferta.monto_minimo|precio }}{% if not forloop.last %} · {% endif %}{% endfor %}
         {% else %}
           Catálogo online
         {% endif %}
@@ -63,7 +64,7 @@
       <div class="side-spot-overlay">
         {% if hero_spot_1_es_combo %}<span class="tag">Combo destacado</span>{% else %}<span class="tag">{% if hero_spot_1.categoria %}{{ hero_spot_1.categoria.nombre }}{% else %}Destacado{% endif %}</span>{% endif %}
         <h3>{{ hero_spot_1.nombre }}</h3>
-        {% if hero_spot_1.oferta_info.precio_final %}<div class="price">${{ hero_spot_1.oferta_info.precio_final }}</div>{% elif hero_spot_1.precio_venta %}<div class="price">${{ hero_spot_1.precio_venta }}</div>{% else %}<div class="price">A consultar</div>{% endif %}
+        {% if hero_spot_1.oferta_info.precio_final %}<div class="price">${{ hero_spot_1.oferta_info.precio_final|precio }}</div>{% elif hero_spot_1.precio_venta %}<div class="price">${{ hero_spot_1.precio_venta|precio }}</div>{% else %}<div class="price">A consultar</div>{% endif %}
       </div>
     </a>
     {% endif %}
@@ -77,7 +78,7 @@
       <div class="side-spot-overlay">
         {% if hero_spot_2_es_combo %}<span class="tag">Combo destacado</span>{% else %}<span class="tag">{% if hero_spot_2.categoria %}{{ hero_spot_2.categoria.nombre }}{% else %}Destacado{% endif %}</span>{% endif %}
         <h3>{{ hero_spot_2.nombre }}</h3>
-        {% if hero_spot_2.oferta_info.precio_final %}<div class="price">${{ hero_spot_2.oferta_info.precio_final }}</div>{% elif hero_spot_2.precio_venta %}<div class="price">${{ hero_spot_2.precio_venta }}</div>{% else %}<div class="price">A consultar</div>{% endif %}
+        {% if hero_spot_2.oferta_info.precio_final %}<div class="price">${{ hero_spot_2.oferta_info.precio_final|precio }}</div>{% elif hero_spot_2.precio_venta %}<div class="price">${{ hero_spot_2.precio_venta|precio }}</div>{% else %}<div class="price">A consultar</div>{% endif %}
       </div>
     </a>
     {% endif %}
@@ -215,8 +216,8 @@
         <div class="flash-body">
           <span class="flash-name">{{ p.nombre }}</span>
           <div class="flash-prices">
-            <span class="flash-new">${{ p.oferta_info.precio_final }}</span>
-            {% if p.oferta_info.precio_final != p.precio_venta %}<span class="flash-old">${{ p.precio_venta }}</span>{% endif %}
+            <span class="flash-new">${{ p.oferta_info.precio_final|precio }}</span>
+            {% if p.oferta_info.precio_final != p.precio_venta %}<span class="flash-old">${{ p.precio_venta|precio }}</span>{% endif %}
           </div>
         </div>
       </a>
@@ -250,10 +251,10 @@
           <a href="{% url 'catalogo:producto_detalle' p.pk %}"><span class="tile-name">{{ p.nombre }}</span></a>
           <div class="tile-price-row">
             {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-              <span class="tile-price-off">${{ p.oferta_info.precio_final }}</span>
-              <span class="tile-price-old">${{ p.precio_venta }}</span>
+              <span class="tile-price-off">${{ p.oferta_info.precio_final|precio }}</span>
+              <span class="tile-price-old">${{ p.precio_venta|precio }}</span>
             {% elif p.precio_venta %}
-              <span class="tile-price">${{ p.precio_venta }}</span>
+              <span class="tile-price">${{ p.precio_venta|precio }}</span>
             {% else %}
               <span class="tile-consultar">A consultar</span>
             {% endif %}
@@ -264,8 +265,8 @@
             {% else %}
             <div class="tile-agregar" data-carrito-slot>
               <button type="button" data-carrito-agregar="prod-{{ p.pk }}"
-                data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-                data-precio-lista="{{ p.precio_venta }}"
+                data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+                data-precio-lista="{{ p.precio_venta|precio_dato }}"
                 data-categoria-id="{{ p.categoria.pk|default:'' }}"
                 data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}">
                 Agregar al pedido
@@ -300,10 +301,10 @@
         <a href="{% url 'catalogo:producto_detalle' p.pk %}"><span class="tile-name">{{ p.nombre }}</span></a>
         <div class="tile-price-row">
           {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-            <span class="tile-price-off">${{ p.oferta_info.precio_final }}</span>
-            <span class="tile-price-old">${{ p.precio_venta }}</span>
+            <span class="tile-price-off">${{ p.oferta_info.precio_final|precio }}</span>
+            <span class="tile-price-old">${{ p.precio_venta|precio }}</span>
           {% elif p.precio_venta %}
-            <span class="tile-price">${{ p.precio_venta }}</span>
+            <span class="tile-price">${{ p.precio_venta|precio }}</span>
           {% else %}
             <span class="tile-consultar">A consultar</span>
           {% endif %}
@@ -314,8 +315,8 @@
           {% else %}
           <div class="tile-agregar" data-carrito-slot>
             <button type="button" data-carrito-agregar="prod-{{ p.pk }}"
-              data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-              data-precio-lista="{{ p.precio_venta }}"
+              data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+              data-precio-lista="{{ p.precio_venta|precio_dato }}"
               data-categoria-id="{{ p.categoria.pk|default:'' }}"
               data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}">
               Agregar al pedido

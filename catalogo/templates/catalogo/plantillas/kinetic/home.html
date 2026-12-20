@@ -1,4 +1,5 @@
 {% extends 'catalogo/plantillas/kinetic/base.html' %}
+{% load catalogo_formato %}
 
 {% block content %}
 
@@ -8,7 +9,7 @@
         <div class="k-hero-copy">
             <span class="k-hero-eyebrow">
                 {% if ofertas_umbral %}
-                    {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF DESDE ${{ oferta.monto_minimo|floatformat:"-0" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+                    {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF DESDE ${{ oferta.monto_minimo|precio }}{% if not forloop.last %} · {% endif %}{% endfor %}
                 {% else %}
                     CATÁLOGO EN LÍNEA
                 {% endif %}
@@ -45,7 +46,7 @@
             {% for p in ofertas_destacadas %}
             <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="k-ticker-row">
                 <span class="k-ticker-name">{{ p.nombre }}</span>
-                <span class="k-ticker-price">${{ p.oferta_info.precio_final }}<s>${{ p.precio_venta }}</s></span>
+                <span class="k-ticker-price">${{ p.oferta_info.precio_final|precio }}{% if p.oferta_info.precio_final != p.precio_venta %}<s>${{ p.precio_venta|precio }}</s>{% endif %}</span>
                 <span class="k-ticker-off">{{ p.oferta_info.badge }}</span>
                 <span class="k-ticker-arrow">→</span>
             </a>

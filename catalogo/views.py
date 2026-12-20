@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Q, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -21,6 +21,8 @@ from .models import (
     ConfiguracionCatalogo, PlantillaCatalogo, PosicionBanner, PosicionBannerBento,
     TipoSeleccionEditorial, TipoTileDestacado,
 )
+from .templatetags.catalogo_formato import precio
+from .tintas import frente, muros, tintas
 from .utils import google_maps_link, wa_link_ar
 
 # Estados de producto que se muestran en el catálogo público. INACTIVO y
@@ -53,6 +55,20 @@ def _productos_publicados_base():
     )
 
 
+def _categorias_publicadas():
+    return (
+        CategoriaProducto.objects
+        .filter(activo=True, productos__publicado=True, productos__estado__in=ESTADOS_VISIBLES_CATALOGO)
+        .annotate(num_productos=Count(
+            'productos',
+            filter=Q(productos__publicado=True, productos__estado__in=ESTADOS_VISIBLES_CATALOGO, productos__es_paquete=False),
+            distinct=True,
+        ))
+        .distinct()
+        .order_by('nombre')
+    )
+
+
 def _filtro_busqueda(q):
     """
     Filtro de búsqueda del catálogo público — no solo nombre, para que
@@ -79,7 +95,7 @@ def _contexto_base(request):
     una sola vez.
     """
     empresa = DatosEmpresa.get_solo()
-    config = ConfiguracionCatalogo.get_solo()
+    config = _config(request)
     ofertas = ofertas_vigentes_hoy()
     ctx = {
         'empresa': empresa,
@@ -104,6 +120,7 @@ def _contexto_base(request):
         'default_color_marca_secundario_lumina': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA,
         'default_color_marca_editorial': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_EDITORIAL,
         'default_color_marca_secundario_editorial': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_EDITORIAL,
+        'categorias_publicadas': _categorias_publicadas(),   # no consulta nada si la plantilla no la recorre
         'default_nav_catalogo': ConfiguracionCatalogo.DEFAULT_NAV_CATALOGO,
         'default_nav_ofertas': ConfiguracionCatalogo.DEFAULT_NAV_OFERTAS,
         'default_nav_combos': ConfiguracionCatalogo.DEFAULT_NAV_COMBOS,
@@ -118,12 +135,120 @@ def _contexto_base(request):
         # exclusiva de "kinetic".
         'ticker_mensajes_kinetic': config.ticker_mensajes_kinetic.filter(activo=True)[:4],
     }
+    # Los tonos que salen de los dos colores del negocio, solo los de la
+    # plantilla que se está mostrando.
+    plantilla = _plantilla_activa(request)
+    if plantilla in TONOS_POR_PLANTILLA:
+        nombre, calcular = TONOS_POR_PLANTILLA[plantilla]
+        ctx[nombre] = calcular(getattr(config, f'color_marca_{plantilla}'), getattr(config, f'color_marca_secundario_{plantilla}'))
     return ctx, ofertas
+
+
+TONOS_POR_PLANTILLA = {
+    PlantillaCatalogo.IMPRENTA: ('tinta', tintas),
+    PlantillaCatalogo.LUMINA: ('frente', frente),
+    PlantillaCatalogo.EDITORIAL: ('muros', muros),
+}
+
+
+def _config(request):
+    """La configuración del catálogo, leída una sola vez por visita."""
+    if not hasattr(request, '_config_catalogo'):
+        request._config_catalogo = ConfiguracionCatalogo.get_solo()
+    return request._config_catalogo
+
+
+def _plantilla_activa(request):
+    """
+    La plantilla guardada o, para quien entró al sistema, la que pida
+    ?preview_plantilla= (la vista previa de /catalogo-online/). Al público se
+    le responde siempre con la que está en línea: las otras no se ejecutan.
+    """
+    pedida = request.GET.get('preview_plantilla')
+    if pedida in PlantillaCatalogo.values and request.user.is_authenticated:
+        return pedida
+    return _config(request).plantilla
+
+
+def _selecciones_visuales(selecciones, get):
+    """
+    Tarjetas con foto que llevan a una categoría o a un producto real
+    (espacios de Atrio y colecciones de Imprenta). La foto y los textos
+    propios son opcionales: si faltan, se usan los del catálogo. Las que
+    apuntan a algo que ya no está a la venta no se muestran.
+    """
+    resultado = []
+    for seleccion in selecciones:
+        if seleccion.tipo == TipoSeleccionEditorial.PRODUCTO and seleccion.producto_id:
+            objetivo = _productos_publicados_base().filter(pk=seleccion.producto_id).first()
+            if not objetivo:
+                continue
+            url = reverse('catalogo:producto_detalle', args=[objetivo.pk])
+            titulo_default = objetivo.nombre
+            etiqueta_default = objetivo.categoria.nombre if objetivo.categoria_id else 'Producto'
+        elif seleccion.tipo == TipoSeleccionEditorial.CATEGORIA and seleccion.categoria_id:
+            objetivo = (
+                _productos_publicados_base()
+                .filter(es_paquete=False, categoria=seleccion.categoria)
+                .order_by('-destacado', '-fecha_alta', 'nombre')
+                .first()
+            )
+            url = '?' + _url_con(get, categoria=seleccion.categoria.slug) + '#kcCatalogo'
+            titulo_default = seleccion.categoria.nombre
+            etiqueta_default = 'Categoría'
+        else:
+            continue
+
+        imagen_url = seleccion.imagen.url if seleccion.imagen else ''
+        if not imagen_url and objetivo:
+            portada = objetivo.imagenes.first()
+            if portada:
+                imagen_url = portada.imagen.url
+        resultado.append({
+            'numero': len(resultado) + 1,
+            'etiqueta': getattr(seleccion, 'etiqueta', '') or etiqueta_default,
+            'titulo': seleccion.titulo or titulo_default,
+            'texto': seleccion.texto,
+            'imagen_url': imagen_url,
+            'url': url,
+            'p': objetivo if seleccion.tipo == TipoSeleccionEditorial.PRODUCTO else None,
+        })
+    return resultado
 
 
 def _fmt_pct(pct):
     """12.50 -> '12,5' / 50.00 -> '50' — sin ceros de relleno, con coma decimal."""
     return f'{pct.normalize():f}'.replace('.', ',')
+
+
+def _alcance(oferta):
+    """
+    Los pk de productos y de categorías que alcanza la oferta, de lo que ya
+    trajo ofertas_vigentes_hoy(). Preguntárselo a la base producto por
+    producto (Oferta.aplica_a_producto) eran miles de consultas por visita.
+    """
+    if not hasattr(oferta, '_alcance_pks'):
+        oferta._alcance_pks = ([p.pk for p in oferta.productos.all()], [c.pk for c in oferta.categorias.all()])
+    return oferta._alcance_pks
+
+
+def _alcanza(oferta, producto):
+    """Lo mismo que Oferta.aplica_a_producto, sin consultas."""
+    productos, categorias = _alcance(oferta)
+    return not (productos or categorias) or producto.pk in productos or producto.categoria_id in categorias
+
+
+def _en_oferta(productos_qs, ofertas):
+    """De `productos_qs`, los que alcanza alguna oferta de las que mira _info_oferta."""
+    filtro = None
+    for oferta in ofertas:
+        if oferta.tipo == TipoOferta.UMBRAL or oferta.aplicacion != AplicacionOferta.AUTOMATICA:
+            continue
+        productos, categorias = _alcance(oferta)
+        if not (productos or categorias):
+            return productos_qs
+        filtro = (filtro or Q()) | Q(pk__in=productos) | Q(categoria_id__in=categorias)
+    return productos_qs.none() if filtro is None else productos_qs.filter(filtro)
 
 
 def _info_oferta(producto, ofertas, cantidad=1):
@@ -152,7 +277,7 @@ def _info_oferta(producto, ofertas, cantidad=1):
             continue
         if oferta.aplicacion != AplicacionOferta.AUTOMATICA:
             continue
-        if not oferta.aplica_a_producto(producto):
+        if not _alcanza(oferta, producto):
             continue
         if oferta.tipo == TipoOferta.NXM:
             pct = oferta.descuento_equivalente(cantidad)
@@ -212,8 +337,8 @@ def _ofertas_nxm_automaticas_json(ofertas):
             'nombre': o.nombre,
             'cantidad_lleva': o.cantidad_lleva,
             'cantidad_paga': o.cantidad_paga,
-            'productos': list(o.productos.values_list('pk', flat=True)),
-            'categorias': list(o.categorias.values_list('pk', flat=True)),
+            'productos': _alcance(o)[0],
+            'categorias': _alcance(o)[1],
         }
         for o in ofertas
         if o.tipo == TipoOferta.NXM and o.aplicacion == AplicacionOferta.AUTOMATICA
@@ -283,11 +408,11 @@ def _productos_relacionados(producto, ofertas, limite=8):
     return resultado
 
 
-def _hero_producto(ofertas, config):
+def _hero_producto(ofertas, elegido_id):
     """
     Producto (o combo) destacado en la tarjeta del hero de la home. Si el
-    negocio eligió uno a mano (config.hero_producto, ver Configuración →
-    Catálogo online → Apariencia) y sigue publicado, se respeta esa
+    negocio eligió uno a mano (hero_producto, o imprenta_tapa_producto en
+    Imprenta; ver Catálogo online) y sigue publicado, se respeta esa
     elección — aunque no tenga precio cargado (la tarjeta ya sabe mostrar
     "A consultar"), porque es una elección explícita del dueño. Si no hay
     elección manual, mismo criterio automático de siempre ("lo más
@@ -297,8 +422,8 @@ def _hero_producto(ofertas, config):
     """
     base = _productos_publicados_base()
     candidato = None
-    if config.hero_producto_id:
-        candidato = base.filter(pk=config.hero_producto_id).first()
+    if elegido_id:
+        candidato = base.filter(pk=elegido_id).first()
     if not candidato:
         base_con_precio = base.exclude(precio_venta=None)
         candidato = base_con_precio.filter(destacado=True).order_by('-fecha_alta').first()
@@ -308,6 +433,72 @@ def _hero_producto(ofertas, config):
         candidato.oferta_info = _info_oferta(candidato, ofertas)
         candidato.disponible_compra = _disponible_compra(candidato)
     return candidato
+
+
+def _vidriera(config, ofertas, *listas):
+    """
+    Lo que aparece al levantar la persiana (plantilla Vidriera): las tres
+    piezas del frente y, en el estante de arriba, más productos.
+
+    Cada pieza: foto propia, producto elegido en el panel o, si no hay nada
+    cargado, el siguiente de `listas` (primero los que tienen foto). Un
+    producto elegido que ya no está a la venta cuenta como no elegido. Con
+    foto propia, el precio va solo si además se eligió el producto: el
+    automático no tiene por qué ser el de la foto.
+    """
+    numeros = (1, 2, 3)
+    ids = [getattr(config, f'directo_hero_producto{n}_id') for n in numeros]
+    elegidos = {p.pk: p for p in _productos_publicados_base().filter(pk__in=[pk for pk in ids if pk])} if any(ids) else {}
+    for p in elegidos.values():
+        p.oferta_info = _info_oferta(p, ofertas)
+        p.disponible_compra = _disponible_compra(p)
+    otros = {p.pk: p for lista in listas for p in lista if p.pk not in elegidos}
+    otros = sorted(otros.values(), key=lambda p: not p.imagenes.all())
+    piezas = []
+    for n, pk in zip(numeros, ids):
+        imagen = getattr(config, f'directo_hero_imagen{n}')
+        producto = elegidos.pop(pk, None)
+        if not producto and not imagen and otros:
+            producto = otros.pop(0)
+        if producto or imagen:
+            piezas.append({'p': producto, 'imagen_url': imagen.url if imagen else ''})
+    return {'piezas': piezas, 'estante': otros[:6]}
+
+
+def _espacios(config, ofertas, selecciones, *listas):
+    """
+    El recorrido de la portada de Atrio. El primer espacio es la bienvenida:
+    la foto propia, el producto elegido en el panel o, si no hay nada cargado,
+    el primero de `listas` que tenga foto. Después van los espacios que armó
+    el negocio o, si no armó ninguno, tres productos más.
+    """
+    imagen, elegido = config.editorial_portada_imagen, None
+    if config.editorial_portada_producto_id:
+        elegido = _productos_publicados_base().filter(pk=config.editorial_portada_producto_id).first()
+    otros = {p.pk: p for lista in listas for p in lista if p.imagenes.all() and p != elegido}
+    otros = list(otros.values())
+    # Con foto propia, el precio va solo si además se eligió el producto: el
+    # automático no tiene por qué ser el de la foto.
+    portada = elegido or (None if imagen or not otros else otros.pop(0))
+    fotos = portada.imagenes.all() if portada else ()
+    espacios = [{
+        'p': portada,
+        'titulo': portada.nombre if portada else '',
+        'imagen_url': imagen.url if imagen else fotos[0].imagen.url if fotos else '',
+        'url': reverse('catalogo:producto_detalle', args=[portada.pk]) if portada else '#kcCatalogo',
+    }]
+    espacios += selecciones or [{
+        'p': p,
+        'etiqueta': p.categoria.nombre if p.categoria_id else '',
+        'titulo': p.nombre,
+        'texto': p.descripcion_publica,
+        'imagen_url': p.imagenes.all()[0].imagen.url,
+        'url': reverse('catalogo:producto_detalle', args=[p.pk]),
+    } for p in otros[:3]]
+    for e in espacios:
+        if e['p']:
+            e['p'].oferta_info = _info_oferta(e['p'], ofertas)
+    return espacios
 
 
 def _disponible_compra(producto, combinacion=None):
@@ -428,12 +619,9 @@ class CatalogoHomeView(TemplateView):
         # ?preview_plantilla=<codigo> fuerza una plantilla puntual sin tocar
         # la guardada — lo usa la pantalla "Catálogo online" (ver
         # core/templates/core/catalogo_online.html) para mostrar, con datos
-        # reales, tanto las miniaturas de cada plantilla como el preview
-        # grande al instante al cambiar de selección, sin esperar a guardar.
-        # No requiere permiso: no expone nada que la página real no muestre.
-        plantilla = self.request.GET.get('preview_plantilla')
-        if plantilla not in PlantillaCatalogo.values:
-            plantilla = ConfiguracionCatalogo.get_solo().plantilla
+        # reales, el preview grande al instante al cambiar de selección, sin
+        # esperar a guardar. Solo vale para quien entró al sistema.
+        plantilla = _plantilla_activa(self.request)
         if plantilla == PlantillaCatalogo.BENTO:
             return ['catalogo/plantillas/bento/home.html']
         if plantilla == PlantillaCatalogo.KINETIC:
@@ -442,12 +630,21 @@ class CatalogoHomeView(TemplateView):
             return ['catalogo/plantillas/lumina/home.html']
         if plantilla == PlantillaCatalogo.EDITORIAL:
             return ['catalogo/plantillas/editorial/home.html']
+        if plantilla == PlantillaCatalogo.IMPRENTA:
+            return ['catalogo/plantillas/imprenta/home.html']
         return ['catalogo/home.html']
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         get = self.request.GET
         base_ctx, ofertas = _contexto_base(self.request)
+        config = base_ctx['config_catalogo']
+        plantilla = _plantilla_activa(self.request)
+        # Abajo, lo que usa una sola plantilla se prepara solo si es la que se
+        # está mostrando: las que no están en línea no gastan nada.
+        es_almacen = plantilla == PlantillaCatalogo.ALMACEN
+        es_bento = plantilla == PlantillaCatalogo.BENTO
+        es_imprenta = plantilla == PlantillaCatalogo.IMPRENTA
 
         seccion = get.get('seccion', 'todos').strip()
         if seccion not in SECCIONES_VALIDAS:
@@ -473,7 +670,7 @@ class CatalogoHomeView(TemplateView):
             return items
 
         paquetes_qs = _productos_publicados_base().filter(es_paquete=True) \
-            .prefetch_related('componentes__producto').order_by('-destacado', 'nombre')
+            .prefetch_related('componentes__producto__imagenes').order_by('-destacado', 'nombre')
         if q:
             paquetes_qs = paquetes_qs.filter(_filtro_busqueda(q))
         paquetes = _con_oferta_y_nuevo(paquetes_qs)
@@ -484,11 +681,11 @@ class CatalogoHomeView(TemplateView):
         # mostrarla en la vista limpia (sin filtros ni búsqueda), porque
         # muestra una selección fija que no depende de lo que se está
         # filtrando en la grilla de abajo.
-        mostrar_vidriera = (
+        sin_filtros = (
             seccion == 'todos' and not categoria_slugs and not tipo_slugs and not marca and not q
             and precio_min is None and precio_max is None
-            and get.get('pagina', '1').strip() in ('', '1')
         )
+        mostrar_vidriera = sin_filtros and get.get('pagina', '1').strip() in ('', '1')
         destacados = []
         ofertas_destacadas = []
         paquetes_destacados = []
@@ -503,17 +700,14 @@ class CatalogoHomeView(TemplateView):
         ofertas_destacadas_amplio = []
         paquetes_destacados_amplio = []
         if mostrar_vidriera:
-            destacados_qs = _con_oferta_y_nuevo(
+            destacados_amplio = _con_oferta_y_nuevo(
                 _productos_publicados_base().filter(es_paquete=False, destacado=True).order_by('-fecha_alta')[:10]
             )
-            destacados = destacados_qs[:4]
-            destacados_amplio = destacados_qs
-            candidatos_oferta = _con_oferta_y_nuevo(
-                _productos_publicados_base().filter(es_paquete=False).exclude(precio_venta=None)
-            )
-            ofertas_con_info = [p for p in candidatos_oferta if p.oferta_info]
-            ofertas_destacadas = ofertas_con_info[:4]
-            ofertas_destacadas_amplio = ofertas_con_info[:10]
+            destacados = destacados_amplio[:4]
+            ofertas_destacadas_amplio = _con_oferta_y_nuevo(_en_oferta(
+                _productos_publicados_base().filter(es_paquete=False).exclude(precio_venta=None), ofertas,
+            )[:10])
+            ofertas_destacadas = ofertas_destacadas_amplio[:4]
             # Vidriera de combos: solo un adelanto — la lista completa (`paquetes`)
             # se muestra más abajo, en la grilla, así no se repite el mismo
             # contenido dos veces en la misma vista sin filtros.
@@ -535,11 +729,20 @@ class CatalogoHomeView(TemplateView):
             productos_qs = productos_qs.filter(precio_venta__lte=precio_max)
         # Relevancia (default): destacados primero, después el orden habitual (nombre).
         productos_qs = productos_qs.order_by(*ORDENES_CATALOGO.get(orden, ('-destacado', 'nombre')))
+        # Imprenta: los productos grandes que eligió el negocio abren el
+        # catálogo, en su orden. Se adelantan en la misma consulta (no se
+        # suman aparte) para que no se repitan ni descuadren las páginas.
+        protagonistas = []
+        if es_imprenta and sin_filtros and not orden:
+            elegidos = (config.imprenta_destacado1_id, config.imprenta_destacado2_id, config.imprenta_destacado3_id)
+            protagonistas = list(dict.fromkeys(pk for pk in elegidos if pk))
+        if protagonistas:
+            productos_qs = productos_qs.order_by(
+                Case(*(When(pk=pk, then=lugar) for lugar, pk in enumerate(protagonistas)), default=len(protagonistas)),
+                '-destacado', 'nombre',
+            )
 
-        # Qué se muestra según la sección elegida (tabs). "ofertas" filtra
-        # sobre la lista ya resuelta en Python porque `_info_oferta` mira
-        # reglas (categorías/productos alcanzados, NXM, etc.) que no se
-        # pueden traducir 1:1 a un filtro de queryset.
+        # Qué se muestra según la sección elegida (tabs).
         mostrar_productos = seccion in ('todos', 'productos', 'ofertas')
         mostrar_paquetes = seccion in ('todos', 'paquetes', 'ofertas')
 
@@ -550,8 +753,7 @@ class CatalogoHomeView(TemplateView):
 
         if mostrar_productos:
             if seccion == 'ofertas':
-                todos_los_productos = _con_oferta_y_nuevo(productos_qs)
-                productos = [p for p in todos_los_productos if p.oferta_info]
+                productos = _con_oferta_y_nuevo(_en_oferta(productos_qs, ofertas))
                 total_productos = len(productos)
             else:
                 paginator = Paginator(productos_qs, PRODUCTOS_POR_PAGINA)
@@ -561,6 +763,8 @@ class CatalogoHomeView(TemplateView):
                     pagina_num = 1
                 pagina = paginator.get_page(pagina_num)
                 productos = _con_oferta_y_nuevo(pagina.object_list)
+                for p in productos:
+                    p.protagonista = p.pk in protagonistas
                 total_productos = paginator.count
                 paginas = [
                     {'numero': n, 'url': '?' + _url_con(get, pagina=str(n)) + '#kcCatalogo', 'activa': n == pagina.number}
@@ -596,17 +800,7 @@ class CatalogoHomeView(TemplateView):
                 ).exclude(pk__in=ya_vistos).order_by('-destacado', 'nombre')[:8]
                 similares = _con_oferta_y_nuevo(similares_qs)
 
-        categorias_qs = (
-            CategoriaProducto.objects
-            .filter(activo=True, productos__publicado=True, productos__estado__in=ESTADOS_VISIBLES_CATALOGO)
-            .annotate(num_productos=Count(
-                'productos',
-                filter=Q(productos__publicado=True, productos__estado__in=ESTADOS_VISIBLES_CATALOGO, productos__es_paquete=False),
-                distinct=True,
-            ))
-            .distinct()
-            .order_by('nombre')
-        )
+        categorias_qs = base_ctx['categorias_publicadas']
         tipos_qs = (
             TipoProducto.objects
             .filter(activo=True, productos__publicado=True, productos__estado__in=ESTADOS_VISIBLES_CATALOGO)
@@ -671,7 +865,14 @@ class CatalogoHomeView(TemplateView):
             filtros_activos.append({'etiqueta': f'Precio {etiqueta}', 'quitar': _url_sin(get, 'precio_min', 'precio_max') + '#kcCatalogo'})
 
         ctx.update(base_ctx)
-        ctx['hero_producto'] = _hero_producto(ofertas, base_ctx['config_catalogo'])
+        if es_almacen or es_bento or es_imprenta:
+            ctx['hero_producto'] = _hero_producto(
+                ofertas, config.imprenta_tapa_producto_id if es_imprenta else config.hero_producto_id)
+        # Con foto de tapa propia, al lado solo va el precio de un producto
+        # elegido a mano: el automático no tiene por qué ser el de la foto.
+        if (es_imprenta and config.imprenta_tapa_imagen and ctx['hero_producto']
+                and ctx['hero_producto'].pk != config.imprenta_tapa_producto_id):
+            ctx['hero_producto'] = None
         # Exclude(imagen='') defensivo: un slide creado sin llegar a subirle
         # imagen (ej. el usuario cerró el modal a mitad de camino, ver
         # catalogo/views_config.py) no debe aparecer roto en el carrusel.
@@ -698,50 +899,16 @@ class CatalogoHomeView(TemplateView):
         ctx['banners_kinetic'] = ctx['config_catalogo'].banners_kinetic.filter(activo=True)
         ctx['bitacora_kinetic'] = ctx['config_catalogo'].bitacora_kinetic.filter(activo=True)
         ctx['consultas_kinetic'] = ctx['config_catalogo'].consultas_kinetic.filter(activo=True)
-        # Selecciones de la edición — capítulos visuales exclusivos de
-        # Editorial. Siempre enlazan una categoría o producto publicado;
-        # la imagen propia es opcional y, si falta, se reutiliza una foto real.
-        selecciones_editorial = []
-        if mostrar_vidriera:
-            selecciones_qs = (
-                ctx['config_catalogo'].selecciones_editorial
-                .filter(activo=True)
-                .select_related('categoria', 'producto')[:6]
-            )
-            for numero, seleccion in enumerate(selecciones_qs, start=1):
-                objetivo = None
-                if seleccion.tipo == TipoSeleccionEditorial.PRODUCTO and seleccion.producto_id:
-                    objetivo = seleccion.producto
-                    url = reverse('catalogo:producto_detalle', args=[objetivo.pk])
-                    titulo_default = objetivo.nombre
-                    etiqueta_default = objetivo.categoria.nombre if objetivo.categoria_id else 'Producto'
-                elif seleccion.tipo == TipoSeleccionEditorial.CATEGORIA and seleccion.categoria_id:
-                    objetivo = (
-                        _productos_publicados_base()
-                        .filter(es_paquete=False, categoria=seleccion.categoria)
-                        .order_by('-destacado', '-fecha_alta', 'nombre')
-                        .first()
-                    )
-                    url = '?' + _url_con(get, categoria=seleccion.categoria.slug) + '#kcCatalogo'
-                    titulo_default = seleccion.categoria.nombre
-                    etiqueta_default = 'Categoría'
-                else:
-                    continue
+        # Accesos con foto a una categoría o producto publicado. La imagen
+        # propia es opcional y, si falta, se reutiliza una foto real.
+        def _selecciones(relacion, maximo):
+            return _selecciones_visuales(relacion.filter(activo=True).select_related('categoria')[:maximo], get)
 
-                imagen_url = seleccion.imagen.url if seleccion.imagen else ''
-                if not imagen_url and objetivo:
-                    portada = objetivo.imagenes.first()
-                    if portada:
-                        imagen_url = portada.imagen.url
-                selecciones_editorial.append({
-                    'numero': numero,
-                    'etiqueta': seleccion.etiqueta or etiqueta_default,
-                    'titulo': seleccion.titulo or titulo_default,
-                    'texto': seleccion.texto,
-                    'imagen_url': imagen_url,
-                    'url': url,
-                })
-        ctx['selecciones_editorial'] = selecciones_editorial
+        if mostrar_vidriera and plantilla == PlantillaCatalogo.EDITORIAL:
+            ctx['espacios'] = _espacios(config, ofertas, _selecciones(config.selecciones_editorial, 6),
+                                        destacados_amplio, productos)
+        if mostrar_vidriera and es_imprenta:
+            ctx['colecciones_imprenta'] = _selecciones(config.colecciones_imprenta, 4)
         # Categorías/marcas destacadas — accesos directos con imagen que
         # filtran el catálogo al click, exclusivos de "almacen" (en Bento
         # son redundantes: las categorías ya se navegan por el rail de
@@ -752,7 +919,7 @@ class CatalogoHomeView(TemplateView):
         # saltear tiles mal configurados (ej. categoría borrada) sin romper
         # el template.
         tiles_destacados = []
-        if mostrar_vidriera:
+        if mostrar_vidriera and es_almacen:
             tiles_qs = ctx['config_catalogo'].tiles_destacados.filter(activo=True).exclude(imagen='').select_related('categoria')
             for t in tiles_qs:
                 if t.tipo == TipoTileDestacado.CATEGORIA and t.categoria_id:
@@ -775,7 +942,7 @@ class CatalogoHomeView(TemplateView):
         # Así el contenido se mantiene actualizado sin seleccionar artículos
         # uno por uno cada vez que cambia el stock o entra mercadería.
         gondolas_almacen = []
-        if mostrar_vidriera:
+        if mostrar_vidriera and es_almacen:
             gondolas_qs = (
                 ctx['config_catalogo'].gondolas_almacen
                 .filter(activo=True, categoria__activo=True)
@@ -830,13 +997,30 @@ class CatalogoHomeView(TemplateView):
         ctx['destacados_amplio'] = destacados_amplio
         ctx['ofertas_destacadas_amplio'] = ofertas_destacadas_amplio
         ctx['paquetes_destacados_amplio'] = paquetes_destacados_amplio
+        if es_bento:
+            self._tarjetas_bento(ctx, config, destacados, paquetes_destacados)
+
+        if mostrar_vidriera and plantilla == PlantillaCatalogo.LUMINA:
+            ctx['vidriera'] = _vidriera(config, ofertas, destacados_amplio, ofertas_destacadas_amplio, productos)
+
+        ctx['total_catalogo'] = total_catalogo
+        ctx['orden_activo'] = orden
+        ctx['filtros_activos'] = filtros_activos
+        ctx['pagina'] = pagina
+        ctx['paginas'] = paginas
+        ctx['url_pagina_anterior'] = url_pagina_anterior
+        ctx['url_pagina_siguiente'] = url_pagina_siguiente
+        ctx['total_productos'] = total_productos
+        ctx['total_sin_combos'] = total_productos - len(paquetes)
+        return ctx
+
+    def _tarjetas_bento(self, ctx, config_bento, destacados, paquetes_destacados):
         # Las 2 tarjetas "spotlight" del hero de Bento (ver bento/home.html).
         # Prioridad por tarjeta: imagen propia cargada > producto elegido a
         # mano > automático. Resuelto acá (no en el template) porque Django
         # templates no tienen forma limpia de "cortar" un {% for %} en el
         # primer match, y porque mezclar las 2 tarjetas + imagen/producto
         # en el template se vuelve ilegible.
-        config_bento = base_ctx['config_catalogo']
         hero_combo_1 = paquetes_destacados[0] if paquetes_destacados and not config_bento.hero_producto_id else None
         auto_spot_1 = hero_combo_1 or ctx['hero_producto']
 
@@ -871,37 +1055,13 @@ class CatalogoHomeView(TemplateView):
             ctx['hero_spot_2'] = hero_spot_2
             ctx['hero_spot_2_es_combo'] = hero_spot_2_es_combo
 
-        # Las 3 piezas del hero de Directo/Lumina (ver lumina/home.html).
-        # Resuelto acá, no en el template: la versión vieja indexaba
-        # `destacados.0/.1/.2` como argumento de un filtro `|default:` en
-        # un `{% with %}`, y Django NO protege los argumentos de filtro
-        # como protege la variable principal — con `destacados` vacía
-        # (tienda sin productos destacados) eso tira VariableDoesNotExist
-        # sin capturar y tumba la página entera con 500.
-        ctx['directo_hero_pieza1'] = config_bento.directo_hero_producto1 or (
-            destacados[0] if len(destacados) > 0 else None)
-        ctx['directo_hero_pieza2'] = config_bento.directo_hero_producto2 or (
-            destacados[1] if len(destacados) > 1 else None)
-        ctx['directo_hero_pieza3'] = config_bento.directo_hero_producto3 or (
-            destacados[2] if len(destacados) > 2 else None)
-
-        ctx['total_catalogo'] = total_catalogo
-        ctx['orden_activo'] = orden
-        ctx['filtros_activos'] = filtros_activos
-        ctx['pagina'] = pagina
-        ctx['paginas'] = paginas
-        ctx['url_pagina_anterior'] = url_pagina_anterior
-        ctx['url_pagina_siguiente'] = url_pagina_siguiente
-        ctx['total_productos'] = total_productos
-        return ctx
-
 
 class BuscarSugerenciasAjax(View):
     """
     Desplegable en vivo del buscador del header (ver initBuscadorSugerencias
-    en catalogo.js). Liviano a propósito: no calcula ofertas vigentes ni
-    disponibilidad de compra — eso ya lo hace la pantalla de resultados
-    real cuando el visitante llega ahí.
+    en catalogo.js). Muestra el precio ya con la oferta vigente, el mismo
+    que la ficha y el carrito. No calcula disponibilidad de compra — eso
+    ya lo hace la pantalla de resultados real cuando el visitante llega ahí.
     """
 
     def get(self, request):
@@ -913,11 +1073,18 @@ class BuscarSugerenciasAjax(View):
             .filter(_filtro_busqueda(q))
             .order_by('-destacado', 'nombre')[:6]
         )
+        ofertas = ofertas_vigentes_hoy()
+
+        def precio_visible(p):
+            oferta = _info_oferta(p, ofertas)
+            final = (oferta['precio_final'] if oferta else None) or p.precio_venta
+            return f'${precio(final)}' if final else 'A consultar'
+
         resultados = [
             {
                 'nombre': p.nombre,
                 'imagen': p.imagenes.first().imagen.url if p.imagenes.first() else '',
-                'precio': f'${p.precio_venta:.0f}' if p.precio_venta else 'A consultar',
+                'precio': precio_visible(p),
                 'categoria': p.categoria.nombre if p.categoria else '',
                 'url': reverse('catalogo:producto_detalle', args=[p.pk]),
             }
@@ -933,9 +1100,7 @@ class ProductoDetalleView(DetailView):
     def get_template_names(self):
         # Permite revisar el detalle de cada diseño sin cambiar la plantilla
         # publicada, igual que la home y la página institucional.
-        plantilla = self.request.GET.get('preview_plantilla')
-        if plantilla not in PlantillaCatalogo.values:
-            plantilla = ConfiguracionCatalogo.get_solo().plantilla
+        plantilla = _plantilla_activa(self.request)
         if plantilla == PlantillaCatalogo.BENTO:
             return ['catalogo/plantillas/bento/detalle.html']
         if plantilla == PlantillaCatalogo.KINETIC:
@@ -944,6 +1109,8 @@ class ProductoDetalleView(DetailView):
             return ['catalogo/plantillas/lumina/detalle.html']
         if plantilla == PlantillaCatalogo.EDITORIAL:
             return ['catalogo/plantillas/editorial/detalle.html']
+        if plantilla == PlantillaCatalogo.IMPRENTA:
+            return ['catalogo/plantillas/imprenta/detalle.html']
         return ['catalogo/detalle.html']
 
     def get_queryset(self):
@@ -993,9 +1160,7 @@ class TiendaInstitucionalView(TemplateView):
         # Mismo criterio que CatalogoHomeView/ProductoDetalleView: ?preview_plantilla=
         # fuerza una plantilla puntual para el preview en vivo de /catalogo-online/,
         # sin tocar la guardada.
-        plantilla = self.request.GET.get('preview_plantilla')
-        if plantilla not in PlantillaCatalogo.values:
-            plantilla = ConfiguracionCatalogo.get_solo().plantilla
+        plantilla = _plantilla_activa(self.request)
         if plantilla == PlantillaCatalogo.BENTO:
             return ['catalogo/plantillas/bento/institucional.html']
         if plantilla == PlantillaCatalogo.KINETIC:
@@ -1004,6 +1169,8 @@ class TiendaInstitucionalView(TemplateView):
             return ['catalogo/plantillas/lumina/institucional.html']
         if plantilla == PlantillaCatalogo.EDITORIAL:
             return ['catalogo/plantillas/editorial/institucional.html']
+        if plantilla == PlantillaCatalogo.IMPRENTA:
+            return ['catalogo/plantillas/imprenta/institucional.html']
         return ['catalogo/institucional.html']
 
     def get_context_data(self, **kwargs):
@@ -1022,13 +1189,11 @@ class TiendaInstitucionalView(TemplateView):
         ctx['default_destacado2_texto'] = ConfiguracionCatalogo.DEFAULT_DESTACADO2_TEXTO
         ctx['default_destacado3_titulo'] = ConfiguracionCatalogo.DEFAULT_DESTACADO3_TITULO
         ctx['default_destacado3_texto'] = ConfiguracionCatalogo.DEFAULT_DESTACADO3_TEXTO
-        # Cifras reales del negocio — exclusivas de la franja "por qué
-        # elegirnos" de Almacén (ver institucional.html), pero se calculan
-        # acá para todas las plantillas por si en el futuro alguna otra
-        # las suma también.
-        ctx['total_catalogo'] = _productos_publicados_base().filter(es_paquete=False).count()
-        ctx['total_categorias'] = CategoriaProducto.objects.filter(
-            productos__in=_productos_publicados_base()
-        ).distinct().count()
-        ctx['total_ofertas_activas'] = len(ofertas)
+        # Cifras reales del negocio, para las plantillas que las muestran.
+        if _plantilla_activa(self.request) in (PlantillaCatalogo.ALMACEN, PlantillaCatalogo.BENTO, PlantillaCatalogo.KINETIC):
+            ctx['total_catalogo'] = _productos_publicados_base().filter(es_paquete=False).count()
+            ctx['total_categorias'] = CategoriaProducto.objects.filter(
+                productos__in=_productos_publicados_base()
+            ).distinct().count()
+            ctx['total_ofertas_activas'] = len(ofertas)
         return ctx

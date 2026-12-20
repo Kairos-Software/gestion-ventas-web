@@ -118,14 +118,16 @@
    TARJETAS DE PLANTILLA
    ═══════════════════════════════════════════ */
 .co-cards-plantilla {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
     gap: 0.75rem;
     padding: 0 1.375rem 1.375rem;
 }
 
 .co-card-plantilla {
     position: relative;
+    padding: 0;
+    text-align: left;
     border: 2px solid var(--border-color);
     border-radius: 0.75rem;
     overflow: hidden;
@@ -134,6 +136,7 @@
     background: var(--bg-primary);
 }
 .co-card-plantilla:hover { border-color: var(--brand-orange); }
+.co-card-plantilla:focus-visible { outline: 3px solid var(--brand-orange); outline-offset: 2px; }
 .co-card-plantilla--activa { border-color: var(--brand-orange); box-shadow: 0 0 0 3px rgba(242,106,27,0.15); }
 
 .co-card-check {
@@ -150,23 +153,10 @@
 }
 .co-card-plantilla--activa .co-card-check { display: flex; }
 
-.co-card-preview-wrap {
-    position: relative;
-    overflow: hidden;
-    height: 130px;
-    background: var(--bg-secondary);
-    border-bottom: 1px solid var(--border-color);
-}
-.co-card-preview-frame {
-    position: absolute;
-    top: 0;
-    left: 0;
-    transform-origin: top left;
-    border: none;
-    pointer-events: none; /* la card entera es el hit-target del click, ver catalogo_online.js */
-}
+.co-card-muestra { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--border-color); background: var(--bg-secondary); }
 
 .co-card-nombre {
+    display: block;
     padding: 0.6rem 0.75rem;
     font-size: 0.8125rem;
     font-weight: 700;
@@ -186,6 +176,7 @@
    de Configuración, con otro criterio de espaciado).
    ═══════════════════════════════════════════ */
 .co-panel .config-section-header { padding: 0.7rem 1.1rem; gap: 0.5rem; }
+.co-panel .config-section-header > .btn { flex: none; }
 .co-panel .config-row { padding: 0.65rem 1.1rem; gap: 0.4rem; }
 .co-panel .config-row-desc { line-height: 1.35; }
 
@@ -258,6 +249,29 @@
 .co-campo-color, .co-campo-corto { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
 .co-campo-color .config-row-desc { margin: 0 0 0.15rem; }
 .co-color-control { display: flex; align-items: center; gap: 0.6rem; }
+
+/* Paletas de Imprenta: cada una muestra cómo queda un aviso con esos colores */
+.co-paletas { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.6rem; }
+.co-paleta {
+    display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
+    border: 2px solid var(--border-color); border-radius: 0.6rem; background: var(--bg-primary); color: var(--text-primary);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.co-paleta:hover { border-color: var(--brand-orange); }
+.co-paleta:focus-visible { outline: 3px solid var(--brand-orange); outline-offset: 2px; }
+.co-paleta[aria-pressed="true"] { border-color: var(--brand-orange); box-shadow: 0 0 0 3px rgba(242,106,27,0.15); }
+.co-paleta-muestra { display: block; background: var(--t2); color: var(--sobre); line-height: 1; }
+.co-paleta-muestra b { display: block; padding: 0.55rem 0.6rem 0.5rem; font-size: 1.5rem; font-weight: 900; letter-spacing: -0.03em; }
+.co-paleta-muestra i { display: block; padding: 0.35rem 0.6rem; border-bottom: 0.4rem solid var(--t1); background: var(--papel); color: var(--t1); font-size: 0.95rem; font-style: normal; font-weight: 800; }
+.co-paleta-nombre { padding: 0.45rem 0.6rem 0.5rem; font-size: 0.78rem; font-weight: 650; }
+/* Vidriera: la chapa pintada arriba y la etiqueta del estante abajo */
+.co-paleta--vidriera .co-paleta-muestra { background: repeating-linear-gradient(#ffffff2b 0 1px, transparent 4px 7px, #00000059 10px 11px) var(--chapa); color: var(--letra); }
+.co-paleta--vidriera .co-paleta-muestra b { font-style: italic; font-size: 1.35rem; }
+.co-paleta--vidriera .co-paleta-muestra i { border-color: var(--chapa); background: var(--pared); color: var(--texto); }
+/* Atrio: el muro con el sol entrando de costado, el tabique y el precio sobre el muro claro */
+.co-paleta--atrio .co-paleta-muestra { border-right: 0.8rem solid var(--acento); background: linear-gradient(62deg, var(--sombra) 34%, var(--muro) 34.5%); color: var(--sobre); }
+.co-paleta--atrio .co-paleta-muestra b { font-size: 1.35rem; font-weight: 600; }
+.co-paleta--atrio .co-paleta-muestra i { border: 0; background: var(--cal); color: var(--texto); font-weight: 650; }
 .co-color-control input[type="color"] {
     width: 40px; height: 32px; padding: 0; border: 1px solid var(--border-color); border-radius: 0.4rem; flex-shrink: 0;
 }

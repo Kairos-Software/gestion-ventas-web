@@ -1,0 +1,210 @@
+"""
+Los colores de Imprenta (tintas), de Vidriera (frente) y de Atrio (muros): los
+tonos que salen de los dos colores del negocio y las paletas ya armadas que
+ofrece el panel.
+"""
+
+PAPEL = '#F4F5F1'
+
+# (nombre, color principal, color secundario). El principal llena la portada,
+# las ofertas y el pie; el secundario escribe y arma la estructura. La primera
+# es la que usa la plantilla mientras el negocio no elige otra.
+PALETAS = (
+    ('Rojo y negro',     '#111827', '#B91C1C'),
+    ('Dorado',           '#FFF2A0', '#5B5409'),
+    ('Azul y amarillo',  '#FFD400', '#1E3A8A'),
+    ('Blanco y negro',   '#FFFFFF', '#111111'),
+    ('Violeta',          '#7C3AED', '#6330BB'),
+    ('Verde y rosa',     '#FF7A8A', '#0C4A3E'),
+)
+COLOR_PRINCIPAL, COLOR_SECUNDARIO = PALETAS[0][1:]
+
+# Vidriera: el principal es la chapa de la persiana y los estantes; el
+# secundario, la pintura de las letras y los carteles de oferta.
+PALETAS_VIDRIERA = (
+    ('Bordó y dorado',    '#6E1423', '#F4B942'),
+    ('Negro y rojo',      '#17181C', '#F0372B'),
+    ('Amarillo y negro',  '#F7B801', '#17181C'),
+    ('Azul y crema',      '#17408B', '#FFDCA8'),
+    ('Naranja y azul',    '#F26A1B', '#14213D'),
+    ('Verde y crema',     '#12423A', '#F6E3B4'),
+)
+COLOR_CHAPA, COLOR_LETRA = PALETAS_VIDRIERA[0][1:]
+
+# Atrio: el principal son los muros; el secundario, los muros de contraste y los botones.
+PALETAS_ATRIO = (
+    ('Ocre y grafito',     '#DDA63A', '#1E2126'),
+    ('Negro y rojo',       '#1B1D22', '#D8232A'),
+    ('Piedra y cobalto',   '#C4C6C4', '#1D3FBB'),
+    ('Terracota y noche',  '#B84E32', '#16263F'),
+    ('Salvia y vino',      '#9FB3A4', '#5F1630'),
+    ('Petróleo y arena',   '#17494D', '#F1C99A'),
+    ('Rosa y verde',       '#E79A94', '#0F3D33'),
+    ('Blanco y negro',     '#F1F1EE', '#141414'),
+)
+COLOR_MURO, COLOR_ACENTO = PALETAS_ATRIO[0][1:]
+
+
+def a_rgb(color, respaldo):
+    color = (color or '').strip().lstrip('#')
+    if len(color) == 3:
+        color = ''.join(c * 2 for c in color)
+    try:
+        return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4)) if len(color) == 6 else a_rgb(respaldo, respaldo)
+    except ValueError:
+        return a_rgb(respaldo, respaldo)
+
+
+def _hex(rgb):
+    return '#' + ''.join(f'{round(c):02X}' for c in rgb)
+
+
+def _luz(rgb):
+    canales = [c / 255 for c in rgb]
+    canales = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in canales]
+    return 0.2126 * canales[0] + 0.7152 * canales[1] + 0.0722 * canales[2]
+
+
+def contraste(a, b):
+    claro, oscuro = sorted((_luz(a), _luz(b)), reverse=True)
+    return (claro + 0.05) / (oscuro + 0.05)
+
+
+def _mezcla(a, b, cuanto):
+    return tuple(x + (y - x) * cuanto for x, y in zip(a, b))
+
+
+def _gris(rgb):
+    return max(rgb) - min(rgb) < 24
+
+
+def _hasta_contrastar(color, fondo, hacia, minimo):
+    """Acerca `color` a `hacia` lo justo para leerse sobre `fondo`."""
+    for paso in range(41):
+        candidato = tuple(round(c) for c in _mezcla(color, hacia, paso / 40))   # el color que va a salir, ya redondeado
+        if contraste(candidato, fondo) >= minimo:
+            return candidato
+    return hacia
+
+
+def tintas(principal='', secundario=''):
+    """
+    Los dos colores del negocio, como las dos tintas de una imprenta, más
+    los tonos que salen de ellas. Cualquier par que elija el negocio tiene
+    que poder leerse: cada tono de texto se ajusta hasta el contraste AA.
+    """
+    papel, negro = a_rgb(PAPEL, PAPEL), (12, 14, 14)
+    t1 = _hasta_contrastar(a_rgb(secundario, COLOR_SECUNDARIO), papel, negro, 7)
+    t2 = a_rgb(principal, COLOR_PRINCIPAL)
+    sobre = tuple(a * b / 255 for a, b in zip(t1, t2))   # donde se pisan las dos tintas
+    if contraste(negro, t2) >= contraste(papel, t2):
+        sobre = _hasta_contrastar(sobre, t2, negro, 4.5)
+    else:
+        sobre = _hasta_contrastar(papel, t2, (255, 255, 255), 4.5)
+    # Si las dos tintas se parecen, un botón en tinta 1 se pierde sobre la tinta 2.
+    boton, boton_texto = (t1, papel) if contraste(t1, t2) >= 3 else (sobre, t2)
+    # Un negro aclarado es un gris sucio: como texto pasa a papel y como fondo queda pleno.
+    t2_t1, t2_claro = _hasta_contrastar(t2, t1, papel, 4.5), _mezcla(papel, t2, 0.55)
+    if t2_t1 != t2 and _gris(t2_t1):
+        t2_t1 = papel
+    if _gris(t2_claro):
+        t2_claro = t2
+    return {
+        'papel': _hex(papel),
+        't1': _hex(t1),
+        't2': _hex(t2),
+        'sobre': _hex(sobre),                                        # texto sobre la tinta 2
+        't2_papel': _hex(_hasta_contrastar(t2, papel, negro, 4.5)),  # tinta 2 como texto en papel
+        'boton': _hex(boton),                                        # botón principal sobre la tinta 2
+        'boton_texto': _hex(boton_texto),
+        't2_t1': _hex(t2_t1),                                        # tinta 2 como texto en tinta 1
+        't2_claro': _hex(t2_claro),                                  # fondo de algunas fotos
+    }
+
+
+def _el_que_mas_se_lee(fondo, *colores):
+    """Entre blanco y negro plenos, uno de los dos siempre llega al contraste AA."""
+    return max(colores, key=lambda c: contraste(c, fondo))
+
+
+def frente(principal='', secundario=''):
+    """
+    Vidriera: los tonos del local a partir de los dos colores del negocio.
+    Igual que en `tintas`, cualquier par que se elija tiene que poder leerse.
+    """
+    blanco, negro = (255, 255, 255), (0, 0, 0)
+    chapa = a_rgb(principal, COLOR_CHAPA)
+    sobre = _el_que_mas_se_lee(chapa, blanco, negro)
+    letra = _hasta_contrastar(a_rgb(secundario, COLOR_LETRA), chapa, sobre, 3)
+    pared = tuple(round(c) for c in _mezcla(blanco, chapa, 0.07))   # blanca, con el reflejo del color del frente
+    texto = _hasta_contrastar(_el_que_mas_se_lee(pared, chapa, letra), pared, negro, 7)
+    boton = chapa if contraste(chapa, pared) >= 3 else texto
+    sobre_letra = chapa if contraste(chapa, letra) >= 4.5 else _el_que_mas_se_lee(letra, blanco, negro)
+    letra_oscura = contraste(letra, blanco) > contraste(chapa, blanco)
+    # Pie y zócalo llevan texto blanco. Con una chapa clara (amarillo, naranja) se pintan
+    # del color de la letra, que oscurecer la chapa da marrón; y ahí el botón va al revés.
+    al_reves = letra_oscura and contraste(letra, blanco) >= 7
+    sombra = letra if al_reves else _hasta_contrastar(_mezcla(chapa, negro, 0.45), blanco, negro, 7)
+    return {
+        'chapa': _hex(chapa),
+        'sobre': _hex(sobre),                                                        # texto sobre la chapa
+        'sombra': _hex(sombra),
+        'cta': _hex(chapa if al_reves else letra),                                   # botón sobre `sombra`
+        'cta_texto': _hex(sobre if al_reves else sobre_letra),
+        'letra': _hex(letra),
+        'sobre_letra': _hex(sobre_letra),
+        'relieve': _hex(_mezcla(chapa, blanco if letra_oscura else negro, 0.7)),     # el filete de las letras pintadas
+        'luz': _hex(_mezcla(blanco, chapa if letra_oscura else letra, 0.13)),        # adentro del local
+        'pared': _hex(pared),
+        'texto': _hex(texto),
+        'boton': _hex(boton),                                                        # botón principal sobre la pared
+        'boton_texto': _hex(_el_que_mas_se_lee(boton, blanco, negro)),
+    }
+
+
+def muros(principal='', secundario=''):
+    """
+    Atrio: los tonos del salón a partir de los dos colores del negocio. Igual
+    que en `tintas`, cualquier par que se elija tiene que poder leerse.
+    """
+    blanco, negro = (255, 255, 255), (0, 0, 0)
+    muro, acento = a_rgb(principal, COLOR_MURO), a_rgb(secundario, COLOR_ACENTO)
+    sobre = blanco if contraste(blanco, muro) >= 4.5 else negro
+    # El resto de la página es clara, con apenas un reflejo del más oscuro de los dos:
+    # así los productos se ven con sus colores reales sea cual sea el muro.
+    base = min(muro, acento, key=_luz)
+    cal, nicho, reborde = (tuple(round(c) for c in _mezcla(blanco, base, cuanto)) for cuanto in (0.045, 0.1, 0.26))
+    texto = _hasta_contrastar(base, nicho, negro, 11)
+    boton = next((c for c in (acento, muro) if contraste(c, cal) >= 4.5), texto)
+    cta = acento if contraste(acento, muro) >= 2 else sobre
+    return {
+        'muro': _hex(muro),
+        'sobre': _hex(sobre),                                             # texto sobre el muro
+        # El muro donde no le da el sol. Ahí también hay texto: con letra negra, la
+        # sombra se aclara lo que haga falta (el 3D saca de acá cuán fuerte es el sol).
+        'muro_sombra': _hex(_hasta_contrastar(tuple(c * 0.66 for c in muro), sobre, muro, 4.5)),
+        'acento': _hex(acento),
+        'sobre_acento': _hex(_el_que_mas_se_lee(acento, blanco, negro)),
+        'cta': _hex(cta),                                                 # botón sobre el muro
+        'cta_texto': _hex(_el_que_mas_se_lee(cta, blanco, negro)),
+        'cal': _hex(cal),                                                 # la página
+        'nicho': _hex(nicho),                                             # donde se apoya cada producto
+        'reborde': _hex(reborde),                                         # la sombra del nicho
+        'texto': _hex(texto),
+        'suave': _hex(_hasta_contrastar(_mezcla(texto, blanco, 0.45), nicho, texto, 4.6)),
+        'boton': _hex(boton),
+        'boton_texto': _hex(_el_que_mas_se_lee(boton, blanco, negro)),
+    }
+
+
+def paletas():
+    """Las paletas del panel, cada una con los tonos que va a mostrar el catálogo."""
+    return [{'nombre': n, 'principal': p, 'secundario': s, 'tintas': tintas(p, s)} for n, p, s in PALETAS]
+
+
+def paletas_vidriera():
+    return [{'nombre': n, 'principal': p, 'secundario': s, 'frente': frente(p, s)} for n, p, s in PALETAS_VIDRIERA]
+
+
+def paletas_atrio():
+    return [{'nombre': n, 'principal': p, 'secundario': s, 'muros': muros(p, s)} for n, p, s in PALETAS_ATRIO]

@@ -12,13 +12,14 @@ from productos.models import CategoriaProducto
 from productos.utils_imagenes import comprimir_imagen_subida
 
 from .models import (
-    BannerBentoCatalogo, BannerCatalogo, BannerKineticCatalogo, ConfiguracionCatalogo,
+    BannerBentoCatalogo, BannerCatalogo, BannerKineticCatalogo, ColeccionImprentaCatalogo, ConfiguracionCatalogo,
     ConsultaKineticCatalogo, EntradaBitacoraKineticCatalogo,
     GondolaAlmacenCatalogo, ImagenInstitucional, MarcaLogoCatalogo, PlantillaCatalogo, PosicionBanner,
     PosicionBannerBento, SeleccionEditorialCatalogo, SlideHeroCatalogo, TickerMensajeCatalogo,
     TickerMensajeKineticCatalogo, TileDestacadoCatalogo, TipoTileDestacado,
     TipoSeleccionEditorial,
 )
+from .tintas import frente, muros, tintas
 from .views import _productos_publicados_base
 
 EXTENSIONES_PERMITIDAS = {'.jpg', '.jpeg', '.png', '.webp'}
@@ -39,6 +40,7 @@ MAX_BANNERS_KINETIC = 3
 MAX_BITACORA_KINETIC = 6
 MAX_CONSULTAS_KINETIC = 8
 MAX_SELECCIONES_EDITORIAL = 6
+MAX_COLECCIONES_IMPRENTA = 4
 
 
 class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
@@ -100,10 +102,36 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
             if producto_id:
                 producto = _productos_publicados_base().filter(pk=producto_id).first()
                 if not producto:
-                    return JsonResponse({'error': f'Producto de la pieza {numero} de Directo inválido.'}, status=400)
+                    return JsonResponse({'error': f'El producto {numero} de la vidriera ya no está publicado.'}, status=400)
             directo_hero_productos[numero] = producto
 
+        # Imprenta y Atrio: solo se tocan los datos que vienen en el pedido. Un
+        # panel que quedó abierto de antes (o en caché) no los manda, y no tiene
+        # que borrarlos.
+        imprenta = {}
+        for campo in ('color_marca_imprenta', 'color_marca_secundario_imprenta'):
+            if campo in body:
+                valor = (body[campo] or '').strip()
+                if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
+                    return JsonResponse({'error': 'Color inválido.'}, status=400)
+                imprenta[campo] = valor
+        for campo, que_es in (('imprenta_tapa_producto', 'de tapa de Imprenta'), ('imprenta_destacado1', 'grande 1 de Imprenta'),
+                              ('imprenta_destacado2', 'grande 2 de Imprenta'), ('imprenta_destacado3', 'grande 3 de Imprenta'),
+                              ('editorial_portada_producto', 'de la entrada de Atrio')):
+            if campo in body:
+                producto = None
+                if body[campo]:
+                    producto = _productos_publicados_base().filter(pk=body[campo]).first()
+                    if not producto:
+                        return JsonResponse({'error': f'El producto {que_es} ya no está publicado.'}, status=400)
+                imprenta[campo] = producto
+        for campo in ('imprenta_revista_3d', 'editorial_recorrido_3d'):
+            if campo in body:
+                imprenta[campo] = bool(body[campo])
+
         config = ConfiguracionCatalogo.get_solo()
+        for campo, valor in imprenta.items():
+            setattr(config, campo, valor)
         config.plantilla          = plantilla
         config.hero_titulo        = (body.get('hero_titulo') or '').strip()
         config.hero_subtitulo     = (body.get('hero_subtitulo') or '').strip()
@@ -285,7 +313,7 @@ class CatalogoConfigHeroSpot2ImagenAjax(LoginRequiredMixin, View):
 
 
 class CatalogoConfigDirectoHeroImagenAjax(LoginRequiredMixin, View):
-    """Sube, reemplaza o quita una de las tres imágenes del hero Directo."""
+    """Sube, reemplaza o quita una de las tres fotos propias de la plantilla Vidriera."""
     numero = None
 
     @property
@@ -321,6 +349,26 @@ class CatalogoConfigDirectoHeroImagenAjax(LoginRequiredMixin, View):
         imagen = getattr(config, self.campo)
         if imagen and os.path.isfile(imagen.path):
             os.remove(imagen.path)
+
+
+class CatalogoConfigImprentaTapaImagenAjax(CatalogoConfigDirectoHeroImagenAjax):
+    """Sube, reemplaza o quita la foto de tapa de Imprenta."""
+    campo = 'imprenta_tapa_imagen'
+
+
+class CatalogoConfigEditorialPortadaImagenAjax(CatalogoConfigDirectoHeroImagenAjax):
+    """Sube, reemplaza o quita la foto de la entrada de Atrio."""
+    campo = 'editorial_portada_imagen'
+
+
+class CatalogoConfigTonosAjax(LoginRequiredMixin, View):
+    """GET = los tonos que tendría Imprenta, Vidriera o Atrio con dos colores todavía sin guardar (vista previa en vivo del panel)."""
+
+    def get(self, request):
+        if not chequear_permiso(request.user, 'editar_catalogo'):
+            return JsonResponse({'error': 'Sin permiso.'}, status=403)
+        tonos = {PlantillaCatalogo.LUMINA: frente, PlantillaCatalogo.EDITORIAL: muros}.get(request.GET.get('plantilla'), tintas)
+        return JsonResponse(tonos(request.GET.get('principal'), request.GET.get('secundario')))
 
 
 class CatalogoConfigCtaFinalImagenAjax(LoginRequiredMixin, View):
@@ -1379,6 +1427,10 @@ class CatalogoConsultaKineticEliminarAjax(LoginRequiredMixin, View):
 
 class CatalogoSeleccionEditorialGuardarAjax(LoginRequiredMixin, View):
     """Crea o edita una selección visual vinculada al catálogo real."""
+    modelo = SeleccionEditorialCatalogo
+    maximo = MAX_SELECCIONES_EDITORIAL
+    textos = {'etiqueta': 32, 'titulo': 100, 'texto': 240}
+    en_plural = 'selecciones'
 
     def post(self, request):
         if not chequear_permiso(request.user, 'editar_catalogo'):
@@ -1410,18 +1462,17 @@ class CatalogoSeleccionEditorialGuardarAjax(LoginRequiredMixin, View):
         config = ConfiguracionCatalogo.get_solo()
         pk = body.get('pk')
         if pk:
-            seleccion = get_object_or_404(SeleccionEditorialCatalogo, pk=pk, configuracion=config)
+            seleccion = get_object_or_404(self.modelo, pk=pk, configuracion=config)
         else:
-            if config.selecciones_editorial.count() >= MAX_SELECCIONES_EDITORIAL:
-                return JsonResponse({'error': f'Máximo {MAX_SELECCIONES_EDITORIAL} selecciones.'}, status=400)
-            seleccion = SeleccionEditorialCatalogo(configuracion=config)
+            if self.modelo.objects.filter(configuracion=config).count() >= self.maximo:
+                return JsonResponse({'error': f'Máximo {self.maximo} {self.en_plural}.'}, status=400)
+            seleccion = self.modelo(configuracion=config)
 
         seleccion.tipo = tipo
         seleccion.categoria = categoria
         seleccion.producto = producto
-        seleccion.etiqueta = (body.get('etiqueta') or '').strip()[:32]
-        seleccion.titulo = (body.get('titulo') or '').strip()[:100]
-        seleccion.texto = (body.get('texto') or '').strip()[:240]
+        for campo, largo in self.textos.items():
+            setattr(seleccion, campo, (body.get(campo) or '').strip()[:largo])
         seleccion.orden = orden
         seleccion.activo = bool(body.get('activo', True))
         seleccion.save()
@@ -1429,11 +1480,13 @@ class CatalogoSeleccionEditorialGuardarAjax(LoginRequiredMixin, View):
 
 
 class CatalogoSeleccionEditorialImagenAjax(LoginRequiredMixin, View):
+    modelo = SeleccionEditorialCatalogo
+
     def post(self, request):
         if not chequear_permiso(request.user, 'editar_catalogo'):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
         seleccion = get_object_or_404(
-            SeleccionEditorialCatalogo,
+            self.modelo,
             pk=request.POST.get('pk'), configuracion=ConfiguracionCatalogo.get_solo(),
         )
         archivo = request.FILES.get('imagen')
@@ -1456,7 +1509,7 @@ class CatalogoSeleccionEditorialImagenAjax(LoginRequiredMixin, View):
         except json.JSONDecodeError:
             return JsonResponse({'error': 'JSON inválido.'}, status=400)
         seleccion = get_object_or_404(
-            SeleccionEditorialCatalogo,
+            self.modelo,
             pk=body.get('pk'), configuracion=ConfiguracionCatalogo.get_solo(),
         )
         if seleccion.imagen and os.path.isfile(seleccion.imagen.path):
@@ -1467,6 +1520,8 @@ class CatalogoSeleccionEditorialImagenAjax(LoginRequiredMixin, View):
 
 
 class CatalogoSeleccionEditorialEliminarAjax(LoginRequiredMixin, View):
+    modelo = SeleccionEditorialCatalogo
+
     def post(self, request):
         if not chequear_permiso(request.user, 'editar_catalogo'):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
@@ -1475,13 +1530,29 @@ class CatalogoSeleccionEditorialEliminarAjax(LoginRequiredMixin, View):
         except json.JSONDecodeError:
             return JsonResponse({'error': 'JSON inválido.'}, status=400)
         seleccion = get_object_or_404(
-            SeleccionEditorialCatalogo,
+            self.modelo,
             pk=body.get('pk'), configuracion=ConfiguracionCatalogo.get_solo(),
         )
         if seleccion.imagen and os.path.isfile(seleccion.imagen.path):
             os.remove(seleccion.imagen.path)
         seleccion.delete()
         return JsonResponse({'ok': True})
+
+
+class CatalogoColeccionImprentaGuardarAjax(CatalogoSeleccionEditorialGuardarAjax):
+    """Colecciones con foto de Imprenta: mismas reglas que las selecciones de Editorial, en su propia tabla."""
+    modelo = ColeccionImprentaCatalogo
+    maximo = MAX_COLECCIONES_IMPRENTA
+    textos = {'titulo': 60, 'texto': 120}
+    en_plural = 'colecciones'
+
+
+class CatalogoColeccionImprentaImagenAjax(CatalogoSeleccionEditorialImagenAjax):
+    modelo = ColeccionImprentaCatalogo
+
+
+class CatalogoColeccionImprentaEliminarAjax(CatalogoSeleccionEditorialEliminarAjax):
+    modelo = ColeccionImprentaCatalogo
 
 
 class CatalogoGaleriaImagenAjax(LoginRequiredMixin, View):

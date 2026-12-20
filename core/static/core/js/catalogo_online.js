@@ -14,8 +14,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ── Default de color por plantilla — cada plantilla tiene su propia
     //    identidad (naranja/navy en "almacen", verde lima/índigo en "bento",
-    //    rosa/verde neón en "kinetic" —fija, no editable—, salvia/terracota
-    //    en "lumina"). ──
+    //    rosa/verde neón en "kinetic" —fija, no editable—, bordó/dorado en
+    //    "lumina", que el dueño ve como Vidriera). ──
     function colorDefaultPara(plantilla, campo) {
         if (plantilla === 'bento') {
             return campo === 'marca' ? (defaults.colorMarcaBento || '#6fa525') : (defaults.colorMarcaSecundarioBento || '#262b52');
@@ -24,10 +24,13 @@ document.addEventListener('DOMContentLoaded', function () {
             return campo === 'marca' ? (defaults.colorMarcaKinetic || '#ff3366') : (defaults.colorMarcaSecundarioKinetic || '#00e699');
         }
         if (plantilla === 'lumina') {
-            return campo === 'marca' ? (defaults.colorMarcaLumina || '#4a6b5d') : (defaults.colorMarcaSecundarioLumina || '#e76f51');
+            return campo === 'marca' ? (defaults.colorMarcaLumina || '#6E1423') : (defaults.colorMarcaSecundarioLumina || '#F4B942');
         }
         if (plantilla === 'editorial') {
-            return campo === 'marca' ? (defaults.colorMarcaEditorial || '#D6432E') : (defaults.colorMarcaSecundarioEditorial || '#121212');
+            return campo === 'marca' ? (defaults.colorMarcaEditorial || '#DDA63A') : (defaults.colorMarcaSecundarioEditorial || '#1E2126');
+        }
+        if (plantilla === 'imprenta') {
+            return campo === 'marca' ? (defaults.colorMarcaImprenta || '#111827') : (defaults.colorMarcaSecundarioImprenta || '#B91C1C');
         }
         return campo === 'marca' ? (defaults.colorMarca || '#ff9343') : (defaults.colorMarcaSecundario || '#111e2f');
     }
@@ -57,6 +60,7 @@ document.addEventListener('DOMContentLoaded', function () {
         lumina: coloresIniciales('lumina'),
         kinetic: coloresIniciales('kinetic'),
         editorial: coloresIniciales('editorial'),
+        imprenta: coloresIniciales('imprenta'),
     };
 
     function guardarColoresVisiblesEn(plantilla) {
@@ -76,6 +80,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (secundario) secundario.value = c.secundario;
         colorMarcaTocado = c.marcaTocada;
         colorMarcaSecundarioTocado = c.secundarioTocada;
+        marcarPaleta();
     }
 
     const plantillaInicial = document.getElementById('idCatalogoPlantilla')?.value || 'almacen';
@@ -92,11 +97,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // solo valor (Kinetic no tiene modo claro/oscuro).
     let colorFondoKineticTocado = !!(coloresGuardados.kinetic && coloresGuardados.kinetic.fondo);
 
-    // ── Escalado de iframes de vista previa (mismo truco "device preview" para
-    //    el preview grande y las mini-cards de plantilla — una sola implementación) ──
-    // opts.alturaFija: si viene, la card se recorta a esa altura sin medir el
-    // contenido real (mini-cards, no necesitan estar sincronizadas en vivo).
-    // Si no viene, mide scrollHeight real + ResizeObserver (preview grande) —
+    // ── Escalado del iframe de la vista previa (truco "device preview") ──
+    // Mide scrollHeight real + ResizeObserver —
     // el WRAP tiene un alto fijo por CSS (.co-preview-viewport) y scrollea
     // internamente si el contenido escalado no entra; acá solo se dimensiona
     // el iframe para que el escalado sea fiel al ancho real de producción.
@@ -110,10 +112,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const factor = wrap.clientWidth / anchoBase;
             frame.style.width = anchoBase + 'px';
             frame.style.transform = `scale(${factor})`;
-            if (opts.alturaFija) {
-                frame.style.height = (opts.alturaFija / factor) + 'px';
-                return;
-            }
             // Resetear a una altura chica ANTES de medir: el carrito (#kcDrawer,
             // ver catalogo.css/bento.css) es position:fixed con top:0;bottom:0,
             // así que su alto real se ata al viewport INTERNO del iframe — que es
@@ -132,7 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         frame.addEventListener('load', function () {
             recalcular();
-            if (!opts.alturaFija && 'ResizeObserver' in window) {
+            if ('ResizeObserver' in window) {
                 if (resizeObserver) resizeObserver.disconnect();
                 const doc = frame.contentDocument;
                 if (doc && doc.body) {
@@ -164,14 +162,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (sobreNosotros) sobreNosotros.textContent = document.getElementById('idCatalogoSobreNosotros').value || defaults.sobreNosotros || '';
         const contacto = doc.getElementById('kcContactoTexto');
         if (contacto) contacto.textContent = document.getElementById('idCatalogoContactoTexto').value || '';
-        if (heroObjectUrl) {
+        if (heroObjectUrl && document.getElementById('idCatalogoPlantilla').value !== 'imprenta') {
             const visual = doc.getElementById('kcHeroVisual');
             if (visual) visual.innerHTML = `<img src="${heroObjectUrl}" alt="">`;
         }
         if (instImagenObjectUrl) {
-            const portada = doc.querySelector('.l-store-hero-image, .k-store-hero-media, .kc-inst-portada');
+            const portada = doc.querySelector('.k-store-hero-media, .kc-inst-portada');
             if (portada) {
-                const esPortadaNueva = portada.matches('.l-store-hero-image, .k-store-hero-media');
+                const esPortadaNueva = portada.matches('.k-store-hero-media');
                 let img = esPortadaNueva
                     ? portada.querySelector(':scope > img')
                     : portada.querySelector('.kc-inst-portada-img');
@@ -185,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         img.after(overlay);
                     }
                 }
-                portada.classList.remove('l-store-hero-image--empty', 'k-store-hero-media--empty');
+                portada.classList.remove('k-store-hero-media--empty');
                 img.src = instImagenObjectUrl;
             }
         }
@@ -218,6 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const color = document.getElementById('idCatalogoColorMarca').value || colorDefaultActual('marca');
         const colorSecundario = document.getElementById('idCatalogoColorMarcaSecundario')?.value || colorDefaultActual('secundario');
+        if (doc.body && doc.body.matches('.kc-imprenta, .kc-vidriera, .kc-atrio')) pintarTonos(doc, color, colorSecundario);
         if (doc.documentElement) {
             doc.documentElement.style.setProperty('--primary', color);
             doc.documentElement.style.setProperty('--primary-dark', `color-mix(in srgb, ${color} 80%, black)`);
@@ -242,15 +241,6 @@ document.addEventListener('DOMContentLoaded', function () {
             // (mismo criterio que --paper en Bento, ver kinetic.css).
             const colorFondoKinetic = document.getElementById('idCatalogoColorFondoKinetic')?.value || defaults.colorFondoKinetic || '#0d0d0f';
             doc.documentElement.style.setProperty('--k-bg', colorFondoKinetic);
-            // Variables de Lumina — --l-primary-dark/--l-primary-soft/
-            // --l-secondary-soft se recalculan solas vía color-mix(var(--l-primary)/
-            // var(--l-secondary)) en lumina.css.
-            doc.documentElement.style.setProperty('--l-primary', color);
-            doc.documentElement.style.setProperty('--l-secondary', colorSecundario);
-            if (doc.body) {
-                doc.body.style.setProperty('--ed-red', color);
-                doc.body.style.setProperty('--ed-ink', colorSecundario);
-            }
 
             // Fondo de Bento — 2 valores (claro/oscuro) que un solo setProperty
             // no puede expresar (el oscuro solo vale bajo html[data-theme="dark"]),
@@ -269,6 +259,56 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
     }
+
+    // ── Imprenta, Vidriera y Atrio: de dos colores salen todos los tonos y siempre se
+    //    leen. La cuenta vive en el servidor (catalogo/tintas.py); acá solo se aplica. ──
+    let tonosPedidos = '';
+    function pintarTonos(doc, principal, secundario) {
+        const plantilla = doc.body.matches('.kc-atrio') ? 'editorial' : doc.body.matches('.kc-vidriera') ? 'lumina' : 'imprenta';
+        const consulta = new URLSearchParams({ plantilla: plantilla, principal: principal, secundario: secundario }).toString();
+        if (doc.documentElement.dataset.tonos === consulta) return;
+        doc.documentElement.dataset.tonos = tonosPedidos = consulta;
+        fetch(urls.tonos + '?' + consulta)
+            .then(r => r.ok ? r.json() : Promise.reject(r.status))
+            .then(function (tonos) {
+                if (consulta !== tonosPedidos) return;   // ya se eligió otro color
+                Object.keys(tonos).forEach(function (t) {
+                    doc.documentElement.style.setProperty('--' + t.replace('_', '-'), tonos[t]);
+                });
+                const ventana = doc.defaultView;
+                if (ventana) ventana.dispatchEvent(new ventana.CustomEvent('catalogo:tonos', { detail: tonos }));
+            })
+            .catch(function () { delete doc.documentElement.dataset.tonos; });
+    }
+
+    const paletas = document.querySelectorAll('.co-paleta');
+    function marcarPaleta() {
+        const elegidos = ['idCatalogoColorMarca', 'idCatalogoColorMarcaSecundario'].map(id => document.getElementById(id).value.toLowerCase()).join();
+        paletas.forEach(function (p) {
+            p.setAttribute('aria-pressed', String([p.dataset.principal, p.dataset.secundario].join().toLowerCase() === elegidos));
+        });
+    }
+    paletas.forEach(function (p) {
+        p.addEventListener('click', function () {
+            document.getElementById('idCatalogoColorMarca').value = p.dataset.principal;
+            document.getElementById('idCatalogoColorMarcaSecundario').value = p.dataset.secundario;
+            colorMarcaTocado = colorMarcaSecundarioTocado = true;
+            marcarPaleta();
+            aplicarValoresAlPreview();
+        });
+    });
+    ['idCatalogoColorMarca', 'idCatalogoColorMarcaSecundario'].forEach(id => document.getElementById(id)?.addEventListener('input', marcarPaleta));
+    marcarPaleta();
+
+    // Los selectores de producto de Imprenta copian las opciones del que ya está
+    // en la página: así la lista completa no viaja cuatro veces más.
+    document.querySelectorAll('select[data-opciones-de]').forEach(function (sel) {
+        document.getElementById(sel.dataset.opcionesDe).querySelectorAll('option:not([value=""])').forEach(function (o) {
+            sel.add(new Option(o.textContent, o.value));
+        });
+        sel.value = sel.dataset.elegido || '';
+        if (sel.selectedIndex < 0) sel.value = '';   // el elegido ya no está publicado
+    });
 
     const recalcularPreviewGrande = crearPreviewEscalado(previewFrame, previewWrap, { onLoad: aplicarValoresAlPreview });
 
@@ -300,6 +340,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('idCatalogoColorMarca').value = colorDefaultActual('marca');
         colorMarcaTocado = false;
         guardarColoresVisiblesEn(inputPlantilla.value);
+        marcarPaleta();
         aplicarValoresAlPreview();
     });
 
@@ -307,6 +348,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('idCatalogoColorMarcaSecundario').value = colorDefaultActual('secundario');
         colorMarcaSecundarioTocado = false;
         guardarColoresVisiblesEn(inputPlantilla.value);
+        marcarPaleta();
         aplicarValoresAlPreview();
     });
 
@@ -326,13 +368,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('idCatalogoColorFondoKinetic').value = defaults.colorFondoKinetic || '#0d0d0f';
         colorFondoKineticTocado = false;
         aplicarValoresAlPreview();
-    });
-
-    // ── Mini-previews de las tarjetas de plantilla ──
-    document.querySelectorAll('.co-card-plantilla').forEach(function (card) {
-        const frame = card.querySelector('.co-card-preview-frame');
-        const wrap = card.querySelector('.co-card-preview-wrap');
-        if (frame && wrap) crearPreviewEscalado(frame, wrap, { alturaFija: 130 });
     });
 
     // ── Tabs: la columna izquierda muestra un solo panel a la vez; los
@@ -365,7 +400,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tabActiva = tabId;
         panels.forEach(function (panel) {
             const coincideTab = panel.dataset.panel === tabId;
-            const coincidePlantilla = !panel.dataset.plantilla || panel.dataset.plantilla === inputPlantilla.value;
+            const coincidePlantilla = !panel.dataset.plantilla || panel.dataset.plantilla.split(',').indexOf(inputPlantilla.value) !== -1;
             panel.style.display = (coincideTab && coincidePlantilla) ? '' : 'none';
         });
         tabs.forEach(function (btn) {
@@ -436,6 +471,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             document.querySelectorAll('.co-card-plantilla').forEach(function (c) {
                 c.classList.toggle('co-card-plantilla--activa', c === card);
+                c.setAttribute('aria-pressed', String(c === card));
             });
             aplicarToggleDataPlantilla();
 
@@ -495,6 +531,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 color_marca_kinetic:    valorColorGuardado('kinetic', 'marca'),
                 color_marca_editorial:  valorColorGuardado('editorial', 'marca'),
                 color_marca_secundario_editorial: valorColorGuardado('editorial', 'secundario'),
+                color_marca_imprenta:  valorColorGuardado('imprenta', 'marca'),
+                color_marca_secundario_imprenta: valorColorGuardado('imprenta', 'secundario'),
+                imprenta_tapa_producto: document.getElementById('idCatalogoImprentaTapaProducto').value,
+                imprenta_revista_3d:    document.getElementById('idCatalogoImprentaRevista3d').checked,
+                imprenta_destacado1:    document.getElementById('idCatalogoImprentaDestacado1').value,
+                imprenta_destacado2:    document.getElementById('idCatalogoImprentaDestacado2').value,
+                imprenta_destacado3:    document.getElementById('idCatalogoImprentaDestacado3').value,
+                editorial_portada_producto: document.getElementById('idCatalogoEditorialPortadaProducto').value,
+                editorial_recorrido_3d:     document.getElementById('idCatalogoEditorialRecorrido3d').checked,
                 color_fondo_bento:        colorFondoTocado ? document.getElementById('idCatalogoColorFondo').value : '',
                 color_fondo_bento_oscuro: colorFondoOscuroTocado ? document.getElementById('idCatalogoColorFondoOscuro').value : '',
                 color_fondo_kinetic:      colorFondoKineticTocado ? document.getElementById('idCatalogoColorFondoKinetic').value : '',
@@ -630,6 +675,8 @@ document.addEventListener('DOMContentLoaded', function () {
     initSubidaImagenSpot('inputCatalogoDirectoHero1', 'btnEliminarCatalogoDirectoHero1', 'catalogoDirectoHero1PreviewBox', urls.directoHeroImagen1);
     initSubidaImagenSpot('inputCatalogoDirectoHero2', 'btnEliminarCatalogoDirectoHero2', 'catalogoDirectoHero2PreviewBox', urls.directoHeroImagen2);
     initSubidaImagenSpot('inputCatalogoDirectoHero3', 'btnEliminarCatalogoDirectoHero3', 'catalogoDirectoHero3PreviewBox', urls.directoHeroImagen3);
+    initSubidaImagenSpot('inputCatalogoImprentaTapa', 'btnEliminarCatalogoImprentaTapa', 'catalogoImprentaTapaPreviewBox', urls.imprentaTapaImagen);
+    initSubidaImagenSpot('inputCatalogoEditorialPortada', 'btnEliminarCatalogoEditorialPortada', 'catalogoEditorialPortadaPreviewBox', urls.editorialPortadaImagen);
     initSubidaImagenSpot('inputCatalogoCtaFinalImagen', 'btnEliminarCatalogoCtaFinalImagen', 'catalogoCtaFinalImagenPreviewBox', urls.ctaFinalImagen);
 
     document.getElementById('btnEliminarCatalogoHero')?.addEventListener('click', function () {
@@ -2034,74 +2081,76 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Selecciones de la edición — contenido opcional exclusivo de Editorial.
-    const formSeleccionEditorial = document.getElementById('formSeleccionEditorial');
-    if (formSeleccionEditorial) {
-        const modalEl = document.getElementById('seleccionEditorialModal');
+    // Accesos con foto a una categoría o producto: los espacios de Atrio y
+    // las colecciones de Imprenta. El mismo formulario, con otros ids y otras rutas.
+    function initSeleccionesVisuales(Nombre, clase, urlsSeleccion, textos) {
+        const nombre = Nombre[0].toLowerCase() + Nombre.slice(1);
+        const formSeleccion = document.getElementById('form' + Nombre);
+        if (!formSeleccion) return;
+        const modalEl = document.getElementById(nombre + 'Modal');
         const modal = window.bootstrap ? new bootstrap.Modal(modalEl) : null;
-        const urlsSeleccion = window.CONFIG_SELECCIONES_EDITORIAL_URLS || {};
-        const csrfSeleccion = () => formSeleccionEditorial.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfSeleccion = () => formSeleccion.querySelector('[name=csrfmiddlewaretoken]').value;
         const campo = id => document.getElementById(id);
         let archivoSeleccion = null;
         let tieneImagenSeleccion = false;
 
-        function alternarDestinoEditorial() {
-            const esCategoria = campo('seleccionEditorialTipo').value === 'categoria';
-            campo('seleccionEditorialFilaCategoria').style.display = esCategoria ? '' : 'none';
-            campo('seleccionEditorialFilaProducto').style.display = esCategoria ? 'none' : '';
+        function alternarDestino() {
+            const esCategoria = campo(nombre + 'Tipo').value === 'categoria';
+            campo(nombre + 'FilaCategoria').style.display = esCategoria ? '' : 'none';
+            campo(nombre + 'FilaProducto').style.display = esCategoria ? 'none' : '';
         }
-        function limpiarSeleccionEditorial() {
-            campo('seleccionEditorialPk').value = '';
-            campo('seleccionEditorialTipo').value = 'categoria';
-            campo('seleccionEditorialCategoria').value = '';
-            campo('seleccionEditorialProducto').value = '';
-            campo('seleccionEditorialEtiqueta').value = '';
-            campo('seleccionEditorialTitulo').value = '';
-            campo('seleccionEditorialTexto').value = '';
-            campo('seleccionEditorialOrden').value = '0';
-            campo('seleccionEditorialMsg').textContent = '';
-            campo('seleccionEditorialImagenPreviewBox').innerHTML = '<span style="font-size:.6rem;color:var(--text-muted);">Automática</span>';
-            campo('btnQuitarSeleccionEditorialImagen').style.display = 'none';
+        function limpiarSeleccion() {
+            campo(nombre + 'Pk').value = '';
+            campo(nombre + 'Tipo').value = 'categoria';
+            campo(nombre + 'Categoria').value = '';
+            campo(nombre + 'Producto').value = '';
+            if (campo(nombre + 'Etiqueta')) campo(nombre + 'Etiqueta').value = '';
+            campo(nombre + 'Titulo').value = '';
+            campo(nombre + 'Texto').value = '';
+            campo(nombre + 'Orden').value = '0';
+            campo(nombre + 'Msg').textContent = '';
+            campo(nombre + 'ImagenPreviewBox').innerHTML = '<span style="font-size:.6rem;color:var(--text-muted);">Automática</span>';
+            campo('btnQuitar' + Nombre + 'Imagen').style.display = 'none';
             archivoSeleccion = null;
             tieneImagenSeleccion = false;
-            alternarDestinoEditorial();
+            alternarDestino();
         }
-        campo('seleccionEditorialTipo').addEventListener('change', alternarDestinoEditorial);
-        campo('btnNuevaSeleccionEditorial')?.addEventListener('click', function () {
-            limpiarSeleccionEditorial();
-            campo('seleccionEditorialModalLabel').textContent = 'Nueva selección';
+        campo(nombre + 'Tipo').addEventListener('change', alternarDestino);
+        campo('btnNueva' + Nombre)?.addEventListener('click', function () {
+            limpiarSeleccion();
+            campo(nombre + 'ModalLabel').textContent = textos.nueva;
         });
-        document.querySelectorAll('.btn-editar-seleccion-editorial').forEach(function (btn) {
+        document.querySelectorAll('.btn-editar-' + clase).forEach(function (btn) {
             btn.addEventListener('click', function () {
-                const row = btn.closest('.seleccion-editorial-row');
-                limpiarSeleccionEditorial();
-                campo('seleccionEditorialModalLabel').textContent = 'Editar selección';
-                campo('seleccionEditorialPk').value = row.dataset.pk || '';
-                campo('seleccionEditorialTipo').value = row.dataset.tipo || 'categoria';
-                campo('seleccionEditorialCategoria').value = row.dataset.categoria || '';
-                campo('seleccionEditorialProducto').value = row.dataset.producto || '';
-                campo('seleccionEditorialEtiqueta').value = row.dataset.etiqueta || '';
-                campo('seleccionEditorialTitulo').value = row.dataset.titulo || '';
-                campo('seleccionEditorialTexto').value = row.dataset.texto || '';
-                campo('seleccionEditorialOrden').value = row.dataset.orden || '0';
+                const row = btn.closest('.' + clase + '-row');
+                limpiarSeleccion();
+                campo(nombre + 'ModalLabel').textContent = textos.editar;
+                campo(nombre + 'Pk').value = row.dataset.pk || '';
+                campo(nombre + 'Tipo').value = row.dataset.tipo || 'categoria';
+                campo(nombre + 'Categoria').value = row.dataset.categoria || '';
+                campo(nombre + 'Producto').value = row.dataset.producto || '';
+                if (campo(nombre + 'Etiqueta')) campo(nombre + 'Etiqueta').value = row.dataset.etiqueta || '';
+                campo(nombre + 'Titulo').value = row.dataset.titulo || '';
+                campo(nombre + 'Texto').value = row.dataset.texto || '';
+                campo(nombre + 'Orden').value = row.dataset.orden || '0';
                 const img = row.querySelector('.config-logo-box img');
                 if (img) {
-                    campo('seleccionEditorialImagenPreviewBox').innerHTML = `<img src="${img.src}" alt="">`;
-                    campo('btnQuitarSeleccionEditorialImagen').style.display = '';
+                    campo(nombre + 'ImagenPreviewBox').innerHTML = `<img src="${img.src}" alt="">`;
+                    campo('btnQuitar' + Nombre + 'Imagen').style.display = '';
                     tieneImagenSeleccion = true;
                 }
-                alternarDestinoEditorial();
+                alternarDestino();
                 if (modal) modal.show();
             });
         });
-        campo('inputSeleccionEditorialImagen').addEventListener('change', function () {
+        campo('input' + Nombre + 'Imagen').addEventListener('change', function () {
             if (!this.files || !this.files[0]) return;
             archivoSeleccion = this.files[0];
-            campo('seleccionEditorialImagenPreviewBox').innerHTML = `<img src="${URL.createObjectURL(archivoSeleccion)}" alt="">`;
-            campo('btnQuitarSeleccionEditorialImagen').style.display = '';
+            campo(nombre + 'ImagenPreviewBox').innerHTML = `<img src="${URL.createObjectURL(archivoSeleccion)}" alt="">`;
+            campo('btnQuitar' + Nombre + 'Imagen').style.display = '';
         });
-        campo('btnQuitarSeleccionEditorialImagen').addEventListener('click', async function () {
-            const pk = campo('seleccionEditorialPk').value;
+        campo('btnQuitar' + Nombre + 'Imagen').addEventListener('click', async function () {
+            const pk = campo(nombre + 'Pk').value;
             if (tieneImagenSeleccion && pk) {
                 const response = await fetch(urlsSeleccion.imagen, {
                     method: 'DELETE', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfSeleccion()},
@@ -2112,14 +2161,14 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             archivoSeleccion = null;
             tieneImagenSeleccion = false;
-            campo('inputSeleccionEditorialImagen').value = '';
-            campo('seleccionEditorialImagenPreviewBox').innerHTML = '<span style="font-size:.6rem;color:var(--text-muted);">Automática</span>';
+            campo('input' + Nombre + 'Imagen').value = '';
+            campo(nombre + 'ImagenPreviewBox').innerHTML = '<span style="font-size:.6rem;color:var(--text-muted);">Automática</span>';
             this.style.display = 'none';
         });
-        document.querySelectorAll('.btn-eliminar-seleccion-editorial').forEach(function (btn) {
+        document.querySelectorAll('.btn-eliminar-' + clase).forEach(function (btn) {
             btn.addEventListener('click', async function () {
-                const row = btn.closest('.seleccion-editorial-row');
-                if (!await KaiConfirm('¿Eliminar esta selección de la edición?')) return;
+                const row = btn.closest('.' + clase + '-row');
+                if (!await KaiConfirm(textos.eliminar)) return;
                 const response = await fetch(urlsSeleccion.eliminar, {
                     method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfSeleccion()},
                     body: JSON.stringify({pk: row.dataset.pk}),
@@ -2129,33 +2178,37 @@ document.addEventListener('DOMContentLoaded', function () {
                 recargarPreservandoTab();
             });
         });
-        formSeleccionEditorial.addEventListener('submit', async function (event) {
+        formSeleccion.addEventListener('submit', async function (event) {
             event.preventDefault();
             const response = await fetch(urlsSeleccion.guardar, {
                 method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfSeleccion()},
                 body: JSON.stringify({
-                    pk: campo('seleccionEditorialPk').value || null,
-                    tipo: campo('seleccionEditorialTipo').value,
-                    categoria: campo('seleccionEditorialCategoria').value || null,
-                    producto: campo('seleccionEditorialProducto').value || null,
-                    etiqueta: campo('seleccionEditorialEtiqueta').value,
-                    titulo: campo('seleccionEditorialTitulo').value,
-                    texto: campo('seleccionEditorialTexto').value,
-                    orden: campo('seleccionEditorialOrden').value,
+                    pk: campo(nombre + 'Pk').value || null,
+                    tipo: campo(nombre + 'Tipo').value,
+                    categoria: campo(nombre + 'Categoria').value || null,
+                    producto: campo(nombre + 'Producto').value || null,
+                    etiqueta: campo(nombre + 'Etiqueta')?.value || '',
+                    titulo: campo(nombre + 'Titulo').value,
+                    texto: campo(nombre + 'Texto').value,
+                    orden: campo(nombre + 'Orden').value,
                 }),
             });
             const data = await response.json();
-            if (data.error) { campo('seleccionEditorialMsg').style.color = '#e11d48'; campo('seleccionEditorialMsg').textContent = data.error; return; }
+            if (data.error) { campo(nombre + 'Msg').style.color = '#e11d48'; campo(nombre + 'Msg').textContent = data.error; return; }
             if (archivoSeleccion) {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', archivoSeleccion);
                 const upload = await fetch(urlsSeleccion.imagen, { method:'POST', headers:{'X-CSRFToken':csrfSeleccion()}, body:fd });
                 const uploadData = await upload.json();
-                if (uploadData.error) { campo('seleccionEditorialMsg').style.color = '#e11d48'; campo('seleccionEditorialMsg').textContent = uploadData.error; return; }
+                if (uploadData.error) { campo(nombre + 'Msg').style.color = '#e11d48'; campo(nombre + 'Msg').textContent = uploadData.error; return; }
             }
             recargarPreservandoTab();
         });
     }
+    initSeleccionesVisuales('SeleccionEditorial', 'seleccion-editorial', window.CONFIG_SELECCIONES_EDITORIAL_URLS || {},
+        { nueva: 'Nuevo espacio', editar: 'Editar espacio', eliminar: '¿Eliminar este espacio del recorrido?' });
+    initSeleccionesVisuales('ColeccionImprenta', 'coleccion-imprenta', window.CONFIG_COLECCIONES_IMPRENTA_URLS || {},
+        { nueva: 'Nueva colección', editar: 'Editar colección', eliminar: '¿Eliminar esta colección?' });
 
 });

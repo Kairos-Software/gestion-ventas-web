@@ -1,0 +1,7 @@
+{% with p=lugar.p %}<article class="at-pieza{% if lugar.doble %} at-pieza--grande{% endif %}">
+    {% include 'catalogo/plantillas/editorial/_nicho.html' with ya=False %}
+    {% if p.oferta_info %}<span class="at-sello">{{ p.oferta_info.badge }}</span>{% elif lugar.nuevo %}<span class="at-sello at-sello--nuevo">Nuevo</span>{% endif %}
+    <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+    {% if lugar.doble and p.descripcion_publica %}<p class="at-detalle">{{ p.descripcion_publica|truncatewords:20 }}</p>{% elif p.marca %}<p class="at-detalle">{{ p.marca }}</p>{% endif %}
+    <div class="at-cobro">{% include 'catalogo/plantillas/editorial/_precio.html' %}{% include 'catalogo/plantillas/editorial/_comprar.html' %}</div>
+</article>{% endwith %}

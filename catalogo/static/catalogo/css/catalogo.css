@@ -3229,3 +3229,17 @@ body {
     .kc-detalle-ficha { grid-template-columns: 1fr; }
     .kc-detalle-wrap + .kc-sec-vidriera { padding-top: 4.2rem; }
 }
+
+/* Cabecera entre 981 y 1240 px (tablet horizontal, notebook chica): el input
+   del buscador no bajaba de su ancho natural y empujaba el carrito afuera. */
+.kc-search { min-width: 0; }
+.kc-search input { min-width: 0; width: 100%; }
+@media (min-width: 981px) and (max-width: 1440px) {
+    .kc-brand { flex-shrink: 1; min-width: 0; }
+    .kc-brand-name { max-width: 20vw; }
+    .kc-search { min-width: 150px; }
+}
+@media (min-width: 981px) and (max-width: 1240px) {
+    .kc-header-inner { gap: 1.1rem; }
+    .kc-main-nav { gap: 1rem; margin-left: 0; }
+}

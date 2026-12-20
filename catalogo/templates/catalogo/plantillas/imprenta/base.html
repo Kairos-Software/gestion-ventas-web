@@ -1,0 +1,109 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es" style="--papel:{{ tinta.papel }};--t1:{{ tinta.t1 }};--t2:{{ tinta.t2 }};--sobre:{{ tinta.sobre }};--t2-papel:{{ tinta.t2_papel }};--t2-t1:{{ tinta.t2_t1 }};--t2-claro:{{ tinta.t2_claro }};--boton:{{ tinta.boton }};--boton-texto:{{ tinta.boton_texto }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ empresa.nombre_comercial }}{% endblock %}</title>
+    <meta name="description" content="{% block descripcion %}{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}{% endblock %}">
+    <meta name="theme-color" content="{{ tinta.t2 }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{% block og_titulo %}{{ empresa.nombre_comercial }}{% endblock %}">
+    <meta property="og:description" content="{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}">
+    {% block og_imagen %}{% with foto=hero_producto.imagenes.all.0 %}{% if config_catalogo.imprenta_tapa_imagen %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ config_catalogo.imprenta_tapa_imagen.url }}">{% elif foto %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ foto.imagen.url }}">{% endif %}{% endwith %}{% endblock %}
+    <link rel="icon" type="image/png" href="{% if empresa.logo %}{{ empresa.logo.url }}{% else %}{% static 'core/img/kai-cart-icono.png' %}{% endif %}">
+    <link rel="preload" href="{% static 'catalogo/fonts/archivo-latin-wdth.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <style>@font-face { font-family: "Archivo"; src: url("{% static 'catalogo/fonts/archivo-latin-wdth.woff2' %}") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }</style>
+    <link rel="stylesheet" href="{% static 'catalogo/css/imprenta.css' %}">
+</head>
+<body class="kc-imprenta">
+    <a class="im-saltar" href="#kcCatalogo">Ir al contenido</a>
+
+    <header class="im-cabecera" id="imCabecera">
+        <a href="{% url 'catalogo:home' %}" class="im-marca-negocio">
+            {% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}">{% else %}<span>{{ empresa.nombre_comercial|default:"Catálogo" }}</span>{% endif %}
+        </a>
+        <form class="im-buscar" id="imBuscar" role="search" method="get" action="{% url 'catalogo:home' %}#kcCatalogo" autocomplete="off" data-sugerencias="{% url 'catalogo:buscar_sugerencias' %}">
+            <label class="im-oculto" for="imBuscarCampo">Buscar productos</label>
+            <input type="search" id="imBuscarCampo" name="q" placeholder="¿Qué estás buscando?" value="{{ request.GET.q }}" role="combobox" aria-expanded="false" aria-controls="imSugerencias" aria-autocomplete="list">
+            <button type="submit" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+            <div class="im-sugerencias" id="imSugerencias" role="listbox" aria-label="Sugerencias" hidden></div>
+        </form>
+        <nav class="im-enlaces" aria-label="Principal">
+            <a href="{% url 'catalogo:home' %}#kcCatalogo" id="kcNavCatalogo">{{ config_catalogo.nav_catalogo_label|default:default_nav_catalogo }}</a>
+            <a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo" id="kcNavOfertas">{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a>
+            <a href="{% url 'catalogo:home' %}#imCombos" id="kcNavCombos">{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a>
+            <a href="{% url 'catalogo:institucional' %}" id="kcNavTienda">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a>
+        </nav>
+        <button type="button" class="im-icono im-lupa" id="imLupa" aria-label="Buscar" aria-expanded="false" aria-controls="imBuscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+        <button type="button" class="im-boton im-boton--pedido" id="kcBtnCarrito" aria-label="Ver tu pedido">Pedido <span class="im-cuenta" id="kcCarritoBadge" hidden>0</span></button>
+    </header>
+
+    {% block content %}{% endblock %}
+
+    <footer class="im-colofon" id="imContacto">
+        <p class="im-colofon-nombre" data-ajuste="1" aria-hidden="true">{{ empresa.nombre_comercial }}</p>
+        <div class="im-colofon-datos">
+            {% block colofon_contacto %}{% if empresa.domicilio %}<div><h2>Dónde</h2><p>{{ empresa.domicilio }}</p></div>{% endif %}
+            {% if config_catalogo.horarios_texto %}<div><h2>Horarios</h2><p>{{ config_catalogo.horarios_texto|linebreaksbr }}</p></div>{% endif %}
+            {% if whatsapp_url or empresa.telefono or empresa.email %}<div><h2>Contacto</h2>
+                {% if whatsapp_url %}<a href="{{ whatsapp_url }}" target="_blank" rel="noopener">WhatsApp {{ empresa.telefono }}</a>{% endif %}
+                {% if empresa.email %}<a href="mailto:{{ empresa.email }}">{{ empresa.email }}</a>{% endif %}</div>{% endif %}{% endblock %}
+            {% if config_catalogo.instagram_url or config_catalogo.facebook_url or config_catalogo.tiktok_url %}<div><h2>Redes</h2>
+                {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
+                {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
+                {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
+            <div><h2>Catálogo</h2><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a><a href="{% url 'core:login' %}">Ingresar</a></div>
+        </div>
+        <p class="im-colofon-pie">© {% now "Y" %} {{ empresa.nombre_comercial }}. Los precios pueden cambiar sin aviso; te los confirmamos por WhatsApp.</p>
+    </footer>
+
+    <!-- El talón: asoma cuando hay algo en el pedido y va imprimiendo cada producto -->
+    <div class="im-talon" id="imTalon" hidden>
+        <div class="im-talon-ranura"><p class="im-talon-linea" id="imTalonLinea" aria-live="polite"></p></div>
+        <button type="button" id="imTalonVer"><span>Tu pedido<b id="imTalonCuenta"></b></span><strong id="imTalonTotal"></strong><em>Ver</em><small class="im-falta" hidden></small></button>
+    </div>
+
+    <!-- Carrito: mismos ids que usan carrito.js y el resto de las plantillas -->
+    <div class="im-velo" id="kcOverlay"></div>
+    <aside class="im-cupon" id="kcDrawer" aria-label="Tu pedido">
+        <div class="im-cupon-cabeza"><h2>Tu pedido</h2>
+            <button type="button" class="im-icono" id="kcDrawerCerrar" aria-label="Cerrar pedido"><svg width="18" height="18" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1 1 13" stroke="currentColor" stroke-width="2"/></svg></button></div>
+        <div class="im-cupon-items" id="kcDrawerItems"></div>
+        <div class="im-cupon-pie" id="kcDrawerFootCarrito">
+            <div class="im-suma"><span>Subtotal</span><span id="kcDrawerSubtotal">$0</span></div>
+            <div class="im-suma im-suma--descuento" id="kcDrawerDescuentoRow" hidden><span id="kcDrawerDescuentoLabel">Descuento</span><span id="kcDrawerDescuentoMonto">-$0</span></div>
+            <div class="im-suma im-suma--total" id="kcDrawerTotalRow" hidden><span>Total</span><span id="kcDrawerTotal">$0</span></div>
+            <p class="im-falta" hidden></p>
+            <p>No se paga acá: dejás tu WhatsApp y coordinamos el pago y la entrega.</p>
+            <button type="button" class="im-boton im-boton--lleno" id="kcBtnIrAlContacto">Dejar mis datos</button>
+        </div>
+        <div class="im-cupon-pie" id="kcDrawerFootContacto" hidden>
+            <label for="kcContactoNombre">Tu nombre (opcional)</label>
+            <input type="text" id="kcContactoNombre" autocomplete="name" maxlength="150">
+            <label for="kcContactoTelefono">Tu WhatsApp</label>
+            <input type="tel" id="kcContactoTelefono" autocomplete="tel" placeholder="Ej: 3624 023093" maxlength="40" required aria-describedby="imAyudaTel">
+            <small id="imAyudaTel">Característica y número, sin 0 ni 15 adelante.</small>
+            <label for="kcContactoNotas">Aclaraciones (opcional)</label>
+            <textarea id="kcContactoNotas" rows="2" placeholder="Horario de entrega, dirección…" maxlength="1000"></textarea>
+            <p class="im-error" id="kcContactoError" role="alert" hidden></p>
+            <div class="im-cupon-botones"><button type="button" class="im-boton" id="kcBtnVolverCarrito">Volver</button><button type="button" class="im-boton im-boton--lleno" id="kcBtnConfirmarPedido">Confirmar pedido</button></div>
+        </div>
+        <div class="im-cupon-pie im-cupon-exito" id="kcDrawerExito" hidden>
+            <p class="im-cupon-listo">Pedido recibido</p>
+            <p>Te escribimos por WhatsApp para coordinar el pago y la entrega.</p>
+            <button type="button" class="im-boton im-boton--lleno" id="kcBtnSeguirComprando">Seguir viendo el catálogo</button>
+        </div>
+    </aside>
+
+    {{ ofertas_umbral_json|json_script:"kcOfertasUmbral" }}
+    {{ ofertas_nxm_json|json_script:"kcOfertasNxm" }}
+    <script>
+        window.KC_URLS = { pedidoCrear: "{% url 'catalogo:pedido_crear' %}", buscarSugerencias: "{% url 'catalogo:buscar_sugerencias' %}" };
+        window.KC_OFERTAS_UMBRAL = JSON.parse(document.getElementById('kcOfertasUmbral').textContent) || [];
+        window.KC_OFERTAS_NXM = JSON.parse(document.getElementById('kcOfertasNxm').textContent) || [];
+    </script>
+    <script src="{% static 'catalogo/js/carrito.js' %}"></script>
+    <script src="{% static 'catalogo/js/variantes.js' %}"></script>
+    <script src="{% static 'catalogo/js/imprenta.js' %}" data-troquel="{% static 'catalogo/js/imprenta-troquel.js' %}"></script>
+</body>
+</html>

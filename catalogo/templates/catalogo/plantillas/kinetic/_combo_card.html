@@ -1,3 +1,4 @@
+{% load catalogo_formato %}
 {% comment %}
 Tarjeta de combo/paquete — separada de _product_card.html a propósito:
 un combo tiene datos propios que vale la pena mostrar (qué incluye,
@@ -25,14 +26,14 @@ calculados por la vista) en el contexto del include.
         {% endif %}
         <div class="k-product-footer">
             <div class="k-combo-price-block">
-                {% if pq.precio_venta %}<span class="k-price-tag">${{ pq.precio_venta }}</span>{% else %}<span class="k-price-consultar">A consultar</span>{% endif %}
-                {% if pq.ahorro %}<span class="k-combo-ahorro">Ahorrás ${{ pq.ahorro.ahorro|floatformat:0 }}</span>{% endif %}
+                {% if pq.precio_venta %}<span class="k-price-tag">${{ pq.precio_venta|precio }}</span>{% else %}<span class="k-price-consultar">A consultar</span>{% endif %}
+                {% if pq.ahorro %}<span class="k-combo-ahorro">Ahorrás ${{ pq.ahorro.ahorro|precio }}</span>{% endif %}
             </div>
             {% if pq.disponible_compra %}
             <div data-carrito-slot>
                 <button type="button" class="k-btn-add-cart" data-carrito-agregar="paq-{{ pq.pk }}"
-                    data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta }}"
-                    data-precio-lista="{{ pq.precio_venta }}"
+                    data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta|precio_dato }}"
+                    data-precio-lista="{{ pq.precio_venta|precio_dato }}"
                     data-categoria-id="{{ pq.categoria.pk|default:'' }}"
                     data-imagen="{% if pq.imagenes.first %}{{ pq.imagenes.first.imagen.url }}{% endif %}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>

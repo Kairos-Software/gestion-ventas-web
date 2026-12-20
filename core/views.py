@@ -24,6 +24,7 @@ from catalogo.models import (
     ConfiguracionCatalogo, PlantillaCatalogo, PosicionBanner,
     PosicionBannerBento, TipoTileDestacado,
 )
+from catalogo.tintas import paletas, paletas_atrio, paletas_vidriera
 
 
 class CustomLoginView(LoginView):
@@ -332,6 +333,10 @@ def catalogo_online(request):
             ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_EDITORIAL,
             ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_EDITORIAL,
         ),
+        PlantillaCatalogo.IMPRENTA: (
+            ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_IMPRENTA,
+            ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_IMPRENTA,
+        ),
     }
     default_color_marca_actual, default_color_marca_secundario_actual = defaults_color_por_plantilla.get(
         config_catalogo.plantilla,
@@ -348,6 +353,10 @@ def catalogo_online(request):
         PlantillaCatalogo.EDITORIAL: (
             config_catalogo.color_marca_editorial,
             config_catalogo.color_marca_secundario_editorial,
+        ),
+        PlantillaCatalogo.IMPRENTA: (
+            config_catalogo.color_marca_imprenta,
+            config_catalogo.color_marca_secundario_imprenta,
         ),
     }
     color_marca_actual, color_marca_secundario_actual = valores_color_por_plantilla.get(
@@ -459,6 +468,11 @@ def catalogo_online(request):
         'default_color_marca_secundario_lumina': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA,
         'default_color_marca_editorial': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_EDITORIAL,
         'default_color_marca_secundario_editorial': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_EDITORIAL,
+        'default_color_marca_imprenta': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_IMPRENTA,
+        'default_color_marca_secundario_imprenta': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_IMPRENTA,
+        'paletas_imprenta': paletas(),
+        'paletas_vidriera': paletas_vidriera(),
+        'paletas_atrio': paletas_atrio(),
         'default_color_marca_actual': default_color_marca_actual,
         'default_color_marca_secundario_actual': default_color_marca_secundario_actual,
         'color_marca_actual': color_marca_actual,

@@ -1,3 +1,4 @@
+{% load catalogo_formato %}
 {% comment %}
 Tarjeta de combo para la sección "Combos armados" de home.html — partial
 aparte porque se recorre desde 2 loops distintos (paquetes_destacados en
@@ -27,15 +28,15 @@ markup. Espera `pq` en el contexto (viene del {% for %} del caller).
     <a href="{% url 'catalogo:producto_detalle' pq.pk %}"><span class="tile-name">{{ pq.nombre }}</span></a>
     <div class="tile-includes">{% for c in pq.componentes.all %}{{ c.cantidad|floatformat:"-2" }}× {{ c.producto.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
     <div class="combo-spot-priceblock">
-      {% if pq.ahorro %}<span class="combo-sum">${{ pq.ahorro.suma|floatformat:2 }}</span>{% endif %}
-      {% if pq.precio_venta %}<span class="combo-final">${{ pq.precio_venta }}</span>{% else %}<span class="tile-consultar">A consultar</span>{% endif %}
+      {% if pq.ahorro %}<span class="combo-sum">${{ pq.ahorro.suma|precio }}</span>{% endif %}
+      {% if pq.precio_venta %}<span class="combo-final">${{ pq.precio_venta|precio }}</span>{% else %}<span class="tile-consultar">A consultar</span>{% endif %}
     </div>
-    {% if pq.ahorro %}<span class="combo-save-lg">Ahorrás ${{ pq.ahorro.ahorro|floatformat:2 }}</span>{% endif %}
+    {% if pq.ahorro %}<span class="combo-save-lg">Ahorrás ${{ pq.ahorro.ahorro|precio }}</span>{% endif %}
     {% if pq.disponible_compra %}
     <div class="tile-agregar" data-carrito-slot>
       <button type="button" data-carrito-agregar="paq-{{ pq.pk }}"
-        data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta }}"
-        data-precio-lista="{{ pq.precio_venta }}"
+        data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta|precio_dato }}"
+        data-precio-lista="{{ pq.precio_venta|precio_dato }}"
         data-categoria-id="{{ pq.categoria.pk|default:'' }}"
         data-imagen="{% if pq.imagenes.first %}{{ pq.imagenes.first.imagen.url }}{% endif %}">
         Agregar combo

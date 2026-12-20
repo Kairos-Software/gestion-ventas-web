@@ -1,83 +1,92 @@
 {% extends 'catalogo/plantillas/editorial/base.html' %}
+{% load static catalogo_atrio catalogo_formato catalogo_vidriera kai_formato %}
+
+{% block camina %}{% if mostrar_vidriera and config_catalogo.editorial_recorrido_3d %} data-camina{% endif %}{% endblock %}
 
 {% block content %}
 <main>
-    <section class="ed-hero">
-        <div class="ed-wrap ed-hero-grid">
-            <div class="ed-hero-left">
-                <div class="ed-hero-num">N.º 001 — CATÁLOGO GENERAL / {% now "Y" %}</div>
-                <h1 id="kcHeroTitulo">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>
-                <p class="ed-hero-lead" id="kcHeroSubtitulo">{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo }}</p>
-                <div class="ed-hero-ctas">
-                    <a href="#kcCatalogo" class="ed-btn ed-btn-fill">Ver catálogo <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-                    {% if mostrar_paquetes and paquetes %}<a href="#sets" class="ed-link-sec">Ver sets armados</a>{% endif %}
-                </div>
+    {% if mostrar_vidriera %}
+    <!-- El recorrido: cada espacio es un tramo de muro; al bajar se camina de uno a otro.
+         El muro, la luz y las sombras los dibuja editorial-atrio.js; sin eso quedan los de CSS. -->
+    <section class="at-recorrido" id="kcHero" style="--espacios:{{ espacios|length }}" data-tres="{% static 'catalogo/vendor/three-revista-0.170.0.min.js' %}" data-escena="{% static 'catalogo/js/editorial-atrio.js' %}"><div class="at-fijo">
+        {% for e in espacios %}{% with p=e.p %}<div class="at-espacio{% cycle '' ' at-espacio--cal' %}{% if not e.imagen_url %} at-espacio--solo{% endif %}" data-espacio>
+            <div class="at-rotulo">
+                {% if forloop.first %}<h1 id="kcHeroTitulo"{% if config_catalogo.hero_titulo|length > 34 %} class="at-largo"{% endif %} style="--largo:{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial|palabra_larga }}">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>
+                <p id="kcHeroSubtitulo">{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo }}</p>
+                <a href="#kcCatalogo" class="at-boton at-boton--grande">{% if total_catalogo > 1 %}Ver los {{ total_catalogo }} productos{% else %}Ver el catálogo{% endif %}</a>
+                {% else %}{% if e.etiqueta and e.etiqueta != e.titulo %}<p class="at-rubro">{{ e.etiqueta }}</p>{% endif %}
+                <h2{% if e.titulo|length > 34 %} class="at-largo"{% endif %} style="--largo:{{ e.titulo|palabra_larga }}">{{ e.titulo }}</h2>
+                {% if e.texto %}<p>{{ e.texto|truncatewords:26 }}</p>{% endif %}
+                <a href="{{ e.url }}" class="at-boton at-boton--grande">{% if p %}Ver este producto{% else %}Ver todo{% endif %}</a>{% endif %}
             </div>
-            <div class="ed-hero-right" aria-label="Resumen del catálogo">
-                <div class="ed-hero-fact"><b class="ed-count" data-count="{{ total_catalogo }}">0</b><span>Productos publicados</span></div>
-                <div class="ed-hero-fact"><b class="ed-count" data-count="{{ categorias|length }}">0</b><span>Categorías para explorar</span></div>
-                <div class="ed-hero-fact"><b class="ed-count" data-count="{{ marcas|length }}">0</b><span>Marcas disponibles</span></div>
-            </div>
-        </div>
-        <div class="ed-hero-folio ed-wrap"><span>EDICIÓN ACTUAL</span><span>STOCK Y PRECIOS EN TIEMPO REAL</span></div>
-    </section>
-
-    {% if categorias and mostrar_vidriera %}
-    <section class="ed-toc" id="edToc" data-ed-reveal>
-        <div class="ed-toc-heading ed-wrap"><span>ÍNDICE DE CATEGORÍAS</span><span>{{ categorias|length }} capítulos</span></div>
-        <div class="ed-toc-list" id="edTocList">
-            {% for cat in categorias %}
-            <a href="{{ cat.url }}" class="ed-toc-row"><span class="ed-toc-n">{{ forloop.counter|stringformat:"02d" }}</span><span class="ed-toc-title">{{ cat.nombre }}</span><span class="ed-toc-count">{{ cat.cantidad }} art.</span><span class="ed-toc-arrow">Ver <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-            {% endfor %}
-        </div>
-        {% if categorias|length > 8 %}<button type="button" class="ed-toc-more" id="edTocMore" aria-expanded="false">VER ÍNDICE COMPLETO <span>+{{ categorias|length|add:"-8" }}</span></button>{% endif %}
-    </section>
-    {% endif %}
-
-    {% if ofertas_destacadas and mostrar_vidriera %}
-    <section class="ed-ofertas" data-ed-reveal><div class="ed-wrap"><div class="ed-idx-label">Ofertas de la semana</div><div class="ed-of-grid">
-        {% for o in ofertas_destacadas|slice:":3" %}<a href="{% url 'catalogo:producto_detalle' o.pk %}" class="ed-of-item"><div class="ed-of-num">{{ o.oferta_info.badge }}</div><div><h3>{{ o.nombre }}</h3><p>{{ o.descripcion_publica|default:o.categoria.nombre|truncatewords:14 }}</p></div><span class="ed-of-arrow">↗</span></a>{% endfor %}
-    </div></div></section>
-    {% endif %}
-
-    {% if selecciones_editorial %}
-    <section class="ed-edicion" data-ed-reveal><div class="ed-wrap">
-        <header class="ed-edicion-head"><div><div class="ed-idx-label">Selecciones de la edición</div><h2>Una forma distinta de recorrer el catálogo.</h2></div><p>Categorías y productos elegidos para esta portada.</p></header>
-        <div class="ed-edicion-grid ed-edicion-grid--{{ selecciones_editorial|length }}">
-            {% for seleccion in selecciones_editorial %}<a href="{{ seleccion.url }}" class="ed-edicion-card {% if forloop.first %}ed-edicion-card--principal{% endif %}">
-                <div class="ed-edicion-media">{% if seleccion.imagen_url %}<img src="{{ seleccion.imagen_url }}" alt="{{ seleccion.titulo }}" loading="lazy">{% else %}<span class="ed-edicion-placeholder">{{ seleccion.numero|stringformat:"02d" }}</span>{% endif %}<span class="ed-edicion-num">0{{ seleccion.numero }}</span></div>
-                <div class="ed-edicion-copy"><span>{{ seleccion.etiqueta }}</span><h3>{{ seleccion.titulo }}</h3>{% if seleccion.texto %}<p>{{ seleccion.texto }}</p>{% endif %}<b>ABRIR CAPÍTULO →</b></div>
-            </a>{% endfor %}
-        </div>
+            {% if e.imagen_url %}<a class="at-vano" href="{{ e.url }}" tabindex="-1" aria-label="{{ e.titulo|default:'Ver el catálogo' }}"><img src="{{ e.imagen_url }}" alt="" decoding="async"{% if not forloop.first %} loading="lazy"{% endif %}></a>{% endif %}
+            {% if p %}<p class="at-placa">{% if forloop.first %}<a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a>{% endif %}<b>{% if p.precio_venta %}${{ p.oferta_info.precio_final|default:p.precio_venta|precio }}{% else %}A consultar{% endif %}</b></p>{% endif %}
+        </div>{% endwith %}{% endfor %}
+        <nav class="at-guia" aria-label="Recorrido de la portada">{% if espacios|length > 1 %}<ol>{% for e in espacios %}<li><button type="button" data-ir="{{ forloop.counter0 }}"{% if forloop.first %} aria-current="true"{% endif %}><span>{% if forloop.first %}Entrada{% else %}{{ e.titulo }}{% endif %}</span></button></li>{% endfor %}</ol>{% endif %}<a href="#kcCatalogo">Ir al catálogo <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></nav>
     </div></section>
+    {% else %}
+    <h1 class="at-oculto">{{ empresa.nombre_comercial }}: catálogo</h1>
     {% endif %}
 
-    <section class="ed-catalogo" id="kcCatalogo"><div class="ed-wrap">
-        <div class="ed-catalog-sticky">
-            <div class="ed-cat-toolbar"><div><span class="ed-cat-kicker">ARCHIVO / PRODUCTOS</span><h2>Catálogo completo</h2></div>
-                {% if categorias %}<div class="ed-filters" aria-label="Filtrar por categoría"><a href="{{ url_todas_categorias }}" class="ed-chip {% if not categoria_activa %}ed-chip-activa{% endif %}">Todo</a>{% for cat in categorias %}<a href="{{ cat.url }}" class="ed-chip {% if cat.activa %}ed-chip-activa{% endif %}">{{ cat.nombre }}</a>{% endfor %}</div>{% endif %}
-            </div>
-            <div class="ed-catalog-meta"><span>{{ total_productos }} resultado{{ total_productos|pluralize }}</span>
-                {% if mostrar_productos and productos %}<form method="get" class="ed-orden" id="formOrden" action="{% url 'catalogo:home' %}#kcCatalogo">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}<label for="ordenSelect">Ordenar</label><select name="orden" id="ordenSelect" onchange="this.form.submit()"><option value="" {% if not orden_activo %}selected{% endif %}>Relevancia</option><option value="precio_asc" {% if orden_activo == 'precio_asc' %}selected{% endif %}>Menor precio</option><option value="precio_desc" {% if orden_activo == 'precio_desc' %}selected{% endif %}>Mayor precio</option><option value="nuevos" {% if orden_activo == 'nuevos' %}selected{% endif %}>Más nuevos</option></select></form>{% endif %}
-            </div>
-        </div>
+    {% if mostrar_vidriera and ofertas_destacadas_amplio and not orden_activo %}
+    <section class="at-muro at-muro--acento at-ofertas" data-carrusel>
+        <header class="at-titulo"><h2>En oferta</h2>{% for o in ofertas_umbral %}<p>Desde ${{ o.monto_minimo|precio }} tenés {{ o.porcentaje|cantidad }}% menos en todo el pedido.</p>{% endfor %}{% include 'catalogo/plantillas/editorial/_flechas.html' with que='ofertas' %}</header>
+        <div class="at-pista" data-pista tabindex="-1" style="--formato:{% formato_fotos ofertas_destacadas_amplio %}">{% for p in ofertas_destacadas_amplio %}<article class="at-pieza">
+            {% include 'catalogo/plantillas/editorial/_nicho.html' with ya=False %}<span class="at-sello">{{ p.oferta_info.badge }}</span>
+            <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+            <div class="at-cobro">{% include 'catalogo/plantillas/editorial/_precio.html' %}{% include 'catalogo/plantillas/editorial/_comprar.html' %}</div>
+        </article>{% endfor %}</div>
+    </section>
+    {% endif %}
 
-        {% if filtros_activos %}<div class="ed-filtros-activos"><span>Filtrando por:</span>{% for f in filtros_activos %}<a href="?{{ f.quitar }}" class="ed-chip-filtro">{{ f.etiqueta }} ×</a>{% endfor %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="ed-limpiar-filtros">Limpiar todo</a></div>{% endif %}
-        {% if total_productos == 0 %}<p class="ed-empty-msg">No encontramos productos que coincidan con tu búsqueda.</p>{% endif %}
-        {% if mostrar_productos and productos %}<div class="ed-list-head"><span>Art.</span><span></span><span>Producto</span><span>Categoría</span><span class="ed-right">Precio</span><span></span></div><div id="productList">{% for p in productos %}{% include 'catalogo/plantillas/editorial/_product_row.html' with p=p %}{% endfor %}</div>
-            {% if paginas|length > 1 %}<nav class="ed-paginacion" aria-label="Paginación">{% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" aria-label="Página anterior">‹</a>{% endif %}{% for p in paginas %}<a href="{{ p.url }}" class="{% if p.activa %}ed-pagina-activa{% endif %}">{{ p.numero }}</a>{% endfor %}{% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" aria-label="Página siguiente">›</a>{% endif %}</nav>{% endif %}
-        {% endif %}
-    </div></section>
+    <section class="at-catalogo" id="kcCatalogo">
+        <header class="at-titulo">
+            <h2>{% if total_productos == 0 %}Sin resultados{% elif filtros_activos %}{% with n=total_sin_combos|default:total_productos %}{{ n }} resultado{{ n|pluralize }}{% endwith %}{% elif seccion_activa == 'ofertas' %}En oferta{% elif seccion_activa == 'paquetes' %}Combos{% else %}Todo el catálogo{% endif %}</h2>
+            {% if mostrar_productos and productos %}<form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="at-orden">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                <label for="ordenSelect">Ordenar por</label><select name="orden" id="ordenSelect" onchange="this.form.submit()"><option value="">Relevancia</option><option value="precio_asc" {% if orden_activo == 'precio_asc' %}selected{% endif %}>Menor precio</option><option value="precio_desc" {% if orden_activo == 'precio_desc' %}selected{% endif %}>Mayor precio</option><option value="nuevos" {% if orden_activo == 'nuevos' %}selected{% endif %}>Más nuevos</option></select></form>{% endif %}
+            {% if filtros_activos %}<p class="at-activos">{% for f in filtros_activos %}<a href="?{{ f.quitar }}" aria-label="Quitar filtro {{ f.etiqueta }}">{{ f.etiqueta }} <span aria-hidden="true">×</span></a>{% endfor %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="at-limpiar">Quitar todo</a></p>{% endif %}
+        </header>
+
+        {% if categorias or marcas %}<aside class="at-lado" aria-label="Filtrar">
+            {% if categorias %}<nav class="at-indice" aria-label="Categorías"><a href="{% url 'catalogo:home' %}#kcCatalogo"{% if not filtros_activos and seccion_activa == 'todos' %} aria-current="true"{% endif %}>Todo</a>{% for cat in categorias %}<a href="{{ cat.url }}"{% if cat.activa %} aria-current="true"{% endif %}>{{ cat.nombre }} <small>{{ cat.cantidad }}</small></a>{% endfor %}</nav>{% endif %}
+            {% if total_catalogo > 8 and total_productos %}<details class="at-filtros"{% if marca_activa or tipo_activo or precio_min or precio_max %} open{% endif %}><summary>Más filtros</summary><div>
+                {% if tipos %}<h3>Tipo</h3><p>{% for t in tipos %}<a href="{{ t.url }}"{% if t.activa %} aria-current="true"{% endif %}>{{ t.nombre }}</a>{% endfor %}</p>{% endif %}
+                {% if marcas %}<h3>Marca</h3><p>{% for m in marcas %}<a href="{{ m.url }}"{% if m.activa %} aria-current="true"{% endif %}>{{ m.nombre }}</a>{% endfor %}</p>{% endif %}
+                <h3>Precio</h3><form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="at-precios">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                    <input type="number" name="precio_min" min="0" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" value="{{ request.GET.precio_min }}"><input type="number" name="precio_max" min="0" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" value="{{ request.GET.precio_max }}"><button class="at-boton">Aplicar</button></form></div></details>{% endif %}
+        </aside>{% endif %}
+
+        <div class="at-sala">
+            {% if total_productos == 0 %}<p class="at-vacio">{% if filtros_activos %}No hay productos con esa búsqueda. Probá con otra palabra{% elif seccion_activa == 'ofertas' %}Hoy no hay ofertas. Mirá <a href="{% url 'catalogo:home' %}#kcCatalogo">todo el catálogo</a>{% elif seccion_activa == 'paquetes' %}Todavía no hay combos. Mirá <a href="{% url 'catalogo:home' %}#kcCatalogo">todo el catálogo</a>{% else %}Todavía no hay productos publicados. Volvé a pasar en unos días{% endif %}{% if whatsapp_url %} o <a href="{{ whatsapp_url }}" target="_blank" rel="noopener">preguntanos por WhatsApp</a>{% endif %}.</p>{% endif %}
+
+            {% if mostrar_productos and productos %}
+            {% if filtros_activos or orden_activo or seccion_activa != 'todos' %}{% estantes productos True as lugares %}{% else %}{% estantes productos as lugares %}{% endif %}
+            <div class="at-piezas" style="--formato:{% formato_fotos productos %}">{% for lugar in lugares %}{% include 'catalogo/plantillas/editorial/_pieza.html' %}{% endfor %}</div>
+            {% if paginas|length > 1 %}<nav class="at-paginas" aria-label="Páginas">{% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" class="at-boton at-boton--hueco">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ paginas|length }}</span>{% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" class="at-boton">Página siguiente</a>{% endif %}</nav>{% endif %}
+            {% endif %}
+
+            {% if similares %}<h2 class="at-subtitulo">También puede interesarte</h2>{% estantes similares True as parecidos %}<div class="at-piezas" style="--formato:{% formato_fotos similares %}">{% for lugar in parecidos %}{% include 'catalogo/plantillas/editorial/_pieza.html' %}{% endfor %}</div>{% endif %}
+        </div>
+    </section>
 
     {% if mostrar_paquetes and paquetes %}
-    <section class="ed-sets" id="sets" data-ed-reveal><div class="ed-wrap">
-        <div class="ed-set-heading"><div><div class="ed-idx-label">Paquetes armados</div><h2>Sets pensados para ahorrarte tiempo y plata.</h2><p>Agrupamos productos que se usan juntos, a un precio especial por comprarlos en conjunto.</p></div>{% if paquetes|length > 3 %}<div class="ed-rail-actions"><button type="button" data-ed-rail-prev aria-label="Anterior">←</button><button type="button" data-ed-rail-next aria-label="Siguiente">→</button></div>{% endif %}</div>
-        <div class="ed-set-viewport"><div class="ed-set-grid" data-ed-rail>{% for pq in paquetes %}{% include 'catalogo/plantillas/editorial/_combo_card.html' with pq=pq %}{% endfor %}</div></div>
-    </div></section>
+    <section class="at-muro at-combos" id="atCombos">
+        {% if seccion_activa != 'paquetes' %}<header class="at-titulo"><h2>Combos</h2></header>{% endif %}
+        <div class="at-conjuntos">{% for p in paquetes %}<article class="at-conjunto">
+            {% with f=p.imagenes.all.0 %}{% if f %}{% include 'catalogo/plantillas/editorial/_nicho.html' with ya=False %}{% else %}<div class="at-nicho at-nicho--grupo" aria-hidden="true">{% for c in p.componentes.all|slice:":3" %}{% with g=c.producto.imagenes.all.0 %}<div data-nicho>{% if g %}<img src="{{ g.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span>{{ c.producto.nombre }}</span>{% endif %}{% if c.cantidad > 1 %}<i>×{{ c.cantidad|cantidad }}</i>{% endif %}</div>{% endwith %}{% endfor %}</div>{% endif %}{% endwith %}
+            <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3>
+            <p class="at-detalle">{% for c in p.componentes.all %}{{ c.cantidad|cantidad }}× {{ c.producto.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+            {% if p.ahorro %}<p class="at-ahorro">Ahorrás ${{ p.ahorro.ahorro|precio }} en el combo</p>{% endif %}
+            <div class="at-cobro">{% include 'catalogo/plantillas/editorial/_precio.html' %}{% include 'catalogo/plantillas/editorial/_comprar.html' %}</div>
+        </article>{% endfor %}</div>
+    </section>
     {% endif %}
 
-    <section class="ed-nosotros" id="nosotros" data-ed-reveal><div class="ed-wrap ed-nos-grid"><div class="ed-nos-quote"><div class="ed-qmark">“</div><p>Un catálogo hecho para vender más simple.</p><span>— NOTA DEL EDITOR</span></div><div class="ed-nos-body"><div class="ed-idx-label">Sobre {{ empresa.nombre_comercial }}</div><p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros|default:default_sobre_nosotros }}</p><a href="{% url 'catalogo:institucional' %}" class="ed-text-link">LEER LA HISTORIA COMPLETA →</a></div></div></section>
-
-    <section class="ed-pasos" data-ed-reveal><div class="ed-wrap"><div class="ed-pasos-head"><div class="ed-idx-label">Guía rápida</div><h2>¿Cómo comprar?</h2><p>Tres pasos, sin vueltas.</p></div><div class="ed-pasos-grid"><div class="ed-paso"><div class="ed-paso-n">01</div><h3>Elegí tus productos</h3><p>Navegá el catálogo, agregá lo que necesites y revisá tu pedido.</p></div><div class="ed-paso"><div class="ed-paso-n">02</div><h3>Coordiná pago y entrega</h3><p>Dejanos tu WhatsApp y coordinamos el medio de pago y la entrega.</p></div><div class="ed-paso"><div class="ed-paso-n">03</div><h3>Recibí tu pedido</h3><p>Te confirmamos por WhatsApp y coordinamos el horario de entrega.</p></div></div></div></section>
+    {% if mostrar_vidriera %}
+    <section class="at-nosotros" id="nosotros">
+        {# Sin historia propia no se muestra un texto de relleno #}{% if config_catalogo.sobre_nosotros %}<div class="at-historia"><h2>Quiénes somos</h2><p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros }}</p><a href="{% url 'catalogo:institucional' %}" class="at-boton at-boton--hueco">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>{% endif %}
+        <div class="at-pasos"><h2>Cómo se compra</h2><ol><li><b>Armá tu pedido</b>Agregá lo que te interese y revisá las cantidades.</li><li><b>Dejá tu WhatsApp</b>Sin cuenta ni contraseña.</li><li><b>Coordinamos</b>Te escribimos para acordar el pago y la entrega.</li></ol></div>
+    </section>
+    {% endif %}
 </main>
 {% endblock %}

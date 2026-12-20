@@ -33,7 +33,15 @@
     }
 
     function fmt(n) {
-        return '$' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        // Centavos solo si hay, y siempre de a dos — igual que el filtro `precio` de las plantillas.
+        var conCentavos = Math.round(Number(n) * 100) % 100 !== 0;
+        return '$' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: conCentavos ? 2 : 0, maximumFractionDigits: conCentavos ? 2 : 0 });
+    }
+
+    function esc(texto) {
+        var d = document.createElement('div');
+        d.textContent = texto == null ? '' : texto;
+        return d.innerHTML.replace(/"/g, '&quot;');
     }
 
     function _pkDeId(id) {
@@ -199,20 +207,20 @@
                     subtotal += efectivo.precio * item.cantidad;
                     totalLista += (item.precioLista != null ? item.precioLista : item.precio) * item.cantidad;
                     var img = item.imagen
-                        ? '<img src="' + item.imagen + '" alt="">'
+                        ? '<img src="' + esc(item.imagen) + '" alt="">'
                         : '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="6" width="14" height="11" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M3 9H17" stroke="currentColor" stroke-width="1.4"/><path d="M7 6V4.5C7 3.4 7.9 2.5 9 2.5H11C12.1 2.5 13 3.4 13 4.5V6" stroke="currentColor" stroke-width="1.4"/></svg>';
                     var nxmTag = efectivo.oferta
                         ? '<span class="kc-drawer-item-oferta">' + efectivo.oferta.cantidad_lleva + 'x' + efectivo.oferta.cantidad_paga + ' aplicado</span>'
                         : '';
                     var varianteTag = item.varianteLabel
-                        ? '<span class="kc-drawer-item-variante">' + item.varianteLabel + '</span>'
+                        ? '<span class="kc-drawer-item-variante">' + esc(item.varianteLabel) + '</span>'
                         : '';
                     return (
                         '<div class="kc-drawer-item">' +
                         '<div class="kc-drawer-item-img">' + img + '</div>' +
                         '<div class="kc-drawer-item-info">' +
                         '<div class="kc-drawer-item-top">' +
-                        '<span class="kc-drawer-item-nombre">' + item.nombre + '</span>' +
+                        '<span class="kc-drawer-item-nombre">' + esc(item.nombre) + '</span>' +
                         '<button type="button" class="kc-drawer-item-quitar" data-carrito-quitar="' + id + '" aria-label="Quitar producto">' +
                         '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M1 1L11 11M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
                         '</button>' +
@@ -233,7 +241,11 @@
                         '</div></div></div>'
                     );
                 }).join('');
-                if (subtotalEl) subtotalEl.textContent = fmt(subtotal);
+                if (subtotalEl) {
+                    subtotalEl.textContent = fmt(subtotal);
+                    subtotalEl.dataset.monto = subtotal;      // sin formato, para avisar cuánto falta para un descuento
+                    subtotalEl.dataset.lista = totalLista;
+                }
 
                 var oferta = _mejorOfertaGlobal(subtotal, totalLista);
                 if (oferta) {
@@ -248,7 +260,10 @@
                     if (totalRow) totalRow.hidden = true;
                 }
             }
-            if (subtotalEl && !ids.length) subtotalEl.textContent = fmt(0);
+            if (subtotalEl && !ids.length) {
+                subtotalEl.textContent = fmt(0);
+                subtotalEl.dataset.monto = subtotalEl.dataset.lista = 0;
+            }
         }
 
         actualizarBotonesTarjeta();
@@ -346,24 +361,51 @@
         }
     }
 
+    var focoAnterior = null;
+
     function abrir() {
         var overlay = document.getElementById('kcOverlay');
         var drawer = document.getElementById('kcDrawer');
         if (overlay) overlay.classList.add('kc-abierto');
-        if (drawer) drawer.classList.add('kc-abierto');
+        if (drawer) {
+            focoAnterior = document.activeElement;
+            drawer.inert = false;
+            drawer.classList.add('kc-abierto');
+        }
         document.body.style.overflow = 'hidden';
         mostrarPaso('carrito');
+        var btnCerrar = document.getElementById('kcDrawerCerrar');
+        if (btnCerrar) btnCerrar.focus({ preventScroll: true });
     }
 
     function cerrar() {
         var overlay = document.getElementById('kcOverlay');
         var drawer = document.getElementById('kcDrawer');
         if (overlay) overlay.classList.remove('kc-abierto');
-        if (drawer) drawer.classList.remove('kc-abierto');
+        if (drawer) {
+            drawer.classList.remove('kc-abierto');
+            drawer.inert = true;
+        }
         document.body.style.overflow = '';
+        if (focoAnterior && focoAnterior.focus) focoAnterior.focus({ preventScroll: true });
+        focoAnterior = null;
     }
+
+    document.addEventListener('keydown', function (e) {
+        var drawer = document.getElementById('kcDrawer');
+        if (e.key === 'Escape' && drawer && drawer.classList.contains('kc-abierto')) cerrar();
+    });
 
     window.KaiCarrito = { cantidadEnCarrito: cantidadEnCarrito, render: render };
 
-    document.addEventListener('DOMContentLoaded', render);
+    document.addEventListener('DOMContentLoaded', function () {
+        // Cerrado está fuera de la pantalla: sin `inert`, el Tab igual pasaba por sus botones.
+        var drawer = document.getElementById('kcDrawer');
+        if (drawer) {
+            drawer.setAttribute('role', 'dialog');
+            drawer.setAttribute('aria-modal', 'true');
+            drawer.inert = !drawer.classList.contains('kc-abierto');
+        }
+        render();
+    });
 })();

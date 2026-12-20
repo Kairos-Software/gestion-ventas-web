@@ -1,4 +1,5 @@
 {% extends 'catalogo/base_catalogo.html' %}
+{% load catalogo_formato %}
 
 {% block content %}
 
@@ -11,7 +12,7 @@
                 <span class="kc-hero-eyebrow">
                     <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                     {% if ofertas_umbral %}
-                        {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF desde ${{ oferta.monto_minimo|floatformat:"-0" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+                        {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF desde ${{ oferta.monto_minimo|precio }}{% if not forloop.last %} · {% endif %}{% endfor %}
                     {% else %}
                         Catálogo online
                     {% endif %}
@@ -65,25 +66,29 @@
                     <a href="{% url 'catalogo:producto_detalle' hero_producto.pk %}"><h3 class="kc-hero-product-nombre">{{ hero_producto.nombre }}</h3></a>
                     <div class="kc-hero-product-price kc-card-precio">
                         {% if hero_producto.oferta_info and hero_producto.oferta_info.precio_final != hero_producto.precio_venta %}
-                            <span class="kc-precio-final">${{ hero_producto.oferta_info.precio_final }}</span>
-                            <span class="kc-precio-tachado">${{ hero_producto.precio_venta }}</span>
+                            <span class="kc-precio-final">${{ hero_producto.oferta_info.precio_final|precio }}</span>
+                            <span class="kc-precio-tachado">${{ hero_producto.precio_venta|precio }}</span>
                         {% elif hero_producto.precio_venta %}
-                            <span class="kc-precio-final">${{ hero_producto.precio_venta }}</span>
+                            <span class="kc-precio-final">${{ hero_producto.precio_venta|precio }}</span>
                         {% else %}
                             <span class="kc-precio-consultar">A consultar</span>
                         {% endif %}
                     </div>
                     {% if hero_producto.disponible_compra %}
+                    {% if hero_producto.gestiona_variantes %}
+                    <a href="{% url 'catalogo:producto_detalle' hero_producto.pk %}" class="kc-btn-agregar kc-btn-agregar--hero kc-btn-agregar--opciones">Ver opciones</a>
+                    {% else %}
                     <div data-carrito-slot>
                         <button type="button" class="kc-btn-agregar kc-btn-agregar--hero"
                             data-carrito-agregar="{% if hero_producto.es_paquete %}paq{% else %}prod{% endif %}-{{ hero_producto.pk }}"
-                            data-nombre="{{ hero_producto.nombre }}" data-precio="{{ hero_producto.oferta_info.precio_final|default:hero_producto.precio_venta }}"
-                            data-precio-lista="{{ hero_producto.precio_venta }}"
+                            data-nombre="{{ hero_producto.nombre }}" data-precio="{{ hero_producto.oferta_info.precio_final|default:hero_producto.precio_venta|precio_dato }}"
+                            data-precio-lista="{{ hero_producto.precio_venta|precio_dato }}"
                             data-categoria-id="{{ hero_producto.categoria.pk|default:'' }}"
                             data-imagen="{% if hero_producto.imagenes.first %}{{ hero_producto.imagenes.first.imagen.url }}{% endif %}">
                             Agregar al pedido
                         </button>
                     </div>
+                    {% endif %}
                     {% endif %}
                     {% endif %}
                 </div>
@@ -194,10 +199,10 @@
                             <div class="kc-gondola-foot">
                                 <div class="kc-card-precio">
                                     {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-                                        <span class="kc-precio-final">${{ p.oferta_info.precio_final }}</span>
-                                        <span class="kc-precio-tachado">${{ p.precio_venta }}</span>
+                                        <span class="kc-precio-final">${{ p.oferta_info.precio_final|precio }}</span>
+                                        <span class="kc-precio-tachado">${{ p.precio_venta|precio }}</span>
                                     {% elif p.precio_venta %}
-                                        <span class="kc-precio-final">${{ p.precio_venta }}</span>
+                                        <span class="kc-precio-final">${{ p.precio_venta|precio }}</span>
                                     {% else %}
                                         <span class="kc-precio-consultar">A consultar</span>
                                     {% endif %}
@@ -210,8 +215,8 @@
                                         <button type="button" class="kc-gondola-sumar"
                                             data-carrito-agregar="prod-{{ p.pk }}"
                                             data-nombre="{{ p.nombre }}"
-                                            data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-                                            data-precio-lista="{{ p.precio_venta }}"
+                                            data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+                                            data-precio-lista="{{ p.precio_venta|precio_dato }}"
                                             data-categoria-id="{{ p.categoria.pk|default:'' }}"
                                             data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}"
                                             aria-label="Sumar {{ p.nombre }} al pedido">+</button>
@@ -261,8 +266,8 @@
                             {% if p.categoria %}<span class="kc-card-categoria">{{ p.categoria.nombre }}</span>{% endif %}
                             <span class="kc-flash-nombre">{{ p.nombre }}</span>
                             <div class="kc-flash-prices">
-                                <span class="kc-flash-new">${{ p.oferta_info.precio_final }}</span>
-                                {% if p.oferta_info.precio_final != p.precio_venta %}<span class="kc-flash-old">${{ p.precio_venta }}</span>{% endif %}
+                                <span class="kc-flash-new">${{ p.oferta_info.precio_final|precio }}</span>
+                                {% if p.oferta_info.precio_final != p.precio_venta %}<span class="kc-flash-old">${{ p.precio_venta|precio }}</span>{% endif %}
                             </div>
                         </div>
                     </a>
@@ -448,10 +453,10 @@
                         <div class="kc-card-footer">
                             <div class="kc-card-precio">
                                 {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-                                    <span class="kc-precio-final">${{ p.oferta_info.precio_final }}</span>
-                                    <span class="kc-precio-tachado">${{ p.precio_venta }}</span>
+                                    <span class="kc-precio-final">${{ p.oferta_info.precio_final|precio }}</span>
+                                    <span class="kc-precio-tachado">${{ p.precio_venta|precio }}</span>
                                 {% elif p.precio_venta %}
-                                    <span class="kc-precio-final">${{ p.precio_venta }}</span>
+                                    <span class="kc-precio-final">${{ p.precio_venta|precio }}</span>
                                 {% else %}
                                     <span class="kc-precio-consultar">A consultar</span>
                                 {% endif %}
@@ -462,8 +467,8 @@
                                 {% else %}
                                 <div data-carrito-slot>
                                     <button type="button" class="kc-btn-agregar" data-carrito-agregar="prod-{{ p.pk }}"
-                                        data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-                                        data-precio-lista="{{ p.precio_venta }}"
+                                        data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+                                        data-precio-lista="{{ p.precio_venta|precio_dato }}"
                                         data-categoria-id="{{ p.categoria.pk|default:'' }}"
                                         data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}">
                                         Agregar al pedido
@@ -522,15 +527,15 @@
                     <div class="kc-combo-div"></div>
                     <div class="kc-combo-bottom">
                         <div class="kc-combo-priceblock">
-                            {% if pq.ahorro %}<span class="kc-combo-sum">${{ pq.ahorro.suma|floatformat:2 }}</span>{% endif %}
-                            {% if pq.precio_venta %}<span class="kc-combo-final">${{ pq.precio_venta }}</span>{% else %}<span class="kc-precio-consultar">A consultar</span>{% endif %}
-                            {% if pq.ahorro %}<span class="kc-combo-save">Ahorrás ${{ pq.ahorro.ahorro|floatformat:2 }}</span>{% endif %}
+                            {% if pq.ahorro %}<span class="kc-combo-sum">${{ pq.ahorro.suma|precio }}</span>{% endif %}
+                            {% if pq.precio_venta %}<span class="kc-combo-final">${{ pq.precio_venta|precio }}</span>{% else %}<span class="kc-precio-consultar">A consultar</span>{% endif %}
+                            {% if pq.ahorro %}<span class="kc-combo-save">Ahorrás ${{ pq.ahorro.ahorro|precio }}</span>{% endif %}
                         </div>
                         {% if pq.disponible_compra %}
                         <div data-carrito-slot>
                             <button type="button" class="kc-btn-agregar" data-carrito-agregar="paq-{{ pq.pk }}"
-                                data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta }}"
-                                data-precio-lista="{{ pq.precio_venta }}"
+                                data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta|precio_dato }}"
+                                data-precio-lista="{{ pq.precio_venta|precio_dato }}"
                                 data-categoria-id="{{ pq.categoria.pk|default:'' }}"
                                 data-imagen="{% if pq.imagenes.first %}{{ pq.imagenes.first.imagen.url }}{% endif %}">
                                 Agregar al pedido
@@ -566,10 +571,10 @@
                         <div class="kc-rel-card-footer">
                             <div class="kc-card-precio">
                                 {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-                                    <span class="kc-precio-final">${{ p.oferta_info.precio_final }}</span>
-                                    <span class="kc-precio-tachado">${{ p.precio_venta }}</span>
+                                    <span class="kc-precio-final">${{ p.oferta_info.precio_final|precio }}</span>
+                                    <span class="kc-precio-tachado">${{ p.precio_venta|precio }}</span>
                                 {% elif p.precio_venta %}
-                                    <span class="kc-precio-final">${{ p.precio_venta }}</span>
+                                    <span class="kc-precio-final">${{ p.precio_venta|precio }}</span>
                                 {% else %}
                                     <span class="kc-precio-consultar">A consultar</span>
                                 {% endif %}
@@ -582,8 +587,8 @@
                                 {% else %}
                                 <div data-carrito-slot>
                                     <button type="button" class="kc-rel-btn-agregar" data-carrito-agregar="prod-{{ p.pk }}"
-                                        data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-                                        data-precio-lista="{{ p.precio_venta }}"
+                                        data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+                                        data-precio-lista="{{ p.precio_venta|precio_dato }}"
                                         data-categoria-id="{{ p.categoria.pk|default:'' }}"
                                         data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}"
                                         aria-label="Agregar {{ p.nombre }} al pedido">
@@ -629,10 +634,10 @@
                     <div class="kc-feat-foot">
                         <div class="kc-card-precio">
                             {% if p.oferta_info and p.oferta_info.precio_final != p.precio_venta %}
-                                <span class="kc-precio-final">${{ p.oferta_info.precio_final }}</span>
-                                <span class="kc-precio-tachado">${{ p.precio_venta }}</span>
+                                <span class="kc-precio-final">${{ p.oferta_info.precio_final|precio }}</span>
+                                <span class="kc-precio-tachado">${{ p.precio_venta|precio }}</span>
                             {% elif p.precio_venta %}
-                                <span class="kc-precio-final">${{ p.precio_venta }}</span>
+                                <span class="kc-precio-final">${{ p.precio_venta|precio }}</span>
                             {% else %}
                                 <span class="kc-precio-consultar">A consultar</span>
                             {% endif %}
@@ -643,8 +648,8 @@
                             {% else %}
                             <div data-carrito-slot>
                                 <button type="button" class="kc-btn-agregar" data-carrito-agregar="prod-{{ p.pk }}"
-                                    data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta }}"
-                                    data-precio-lista="{{ p.precio_venta }}"
+                                    data-nombre="{{ p.nombre }}" data-precio="{{ p.oferta_info.precio_final|default:p.precio_venta|precio_dato }}"
+                                    data-precio-lista="{{ p.precio_venta|precio_dato }}"
                                     data-categoria-id="{{ p.categoria.pk|default:'' }}"
                                     data-imagen="{% if p.imagenes.first %}{{ p.imagenes.first.imagen.url }}{% endif %}">
                                     Agregar al pedido
@@ -708,15 +713,15 @@
                 <div class="kc-combo-div"></div>
                 <div class="kc-combo-bottom">
                     <div class="kc-combo-priceblock">
-                        {% if pq.ahorro %}<span class="kc-combo-sum">${{ pq.ahorro.suma|floatformat:2 }}</span>{% endif %}
-                        {% if pq.precio_venta %}<span class="kc-combo-final">${{ pq.precio_venta }}</span>{% else %}<span class="kc-precio-consultar">A consultar</span>{% endif %}
-                        {% if pq.ahorro %}<span class="kc-combo-save">Ahorrás ${{ pq.ahorro.ahorro|floatformat:2 }}</span>{% endif %}
+                        {% if pq.ahorro %}<span class="kc-combo-sum">${{ pq.ahorro.suma|precio }}</span>{% endif %}
+                        {% if pq.precio_venta %}<span class="kc-combo-final">${{ pq.precio_venta|precio }}</span>{% else %}<span class="kc-precio-consultar">A consultar</span>{% endif %}
+                        {% if pq.ahorro %}<span class="kc-combo-save">Ahorrás ${{ pq.ahorro.ahorro|precio }}</span>{% endif %}
                     </div>
                     {% if pq.disponible_compra %}
                     <div data-carrito-slot>
                         <button type="button" class="kc-btn-agregar" data-carrito-agregar="paq-{{ pq.pk }}"
-                            data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta }}"
-                            data-precio-lista="{{ pq.precio_venta }}"
+                            data-nombre="{{ pq.nombre }}" data-precio="{{ pq.precio_venta|precio_dato }}"
+                            data-precio-lista="{{ pq.precio_venta|precio_dato }}"
                             data-categoria-id="{{ pq.categoria.pk|default:'' }}"
                             data-imagen="{% if pq.imagenes.first %}{{ pq.imagenes.first.imagen.url }}{% endif %}">
                             Agregar al pedido
