@@ -35,6 +35,7 @@
             <a href="{% url 'catalogo:institucional' %}" id="kcNavTienda">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a>
         </nav>
         <button type="button" class="im-icono im-lupa" id="imLupa" aria-label="Buscar" aria-expanded="false" aria-controls="imBuscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+        <a href="{% url 'core:login' %}" class="im-boton im-ingresar" aria-label="Ingresar al sistema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
         <button type="button" class="im-boton im-boton--pedido" id="kcBtnCarrito" aria-label="Ver tu pedido">Pedido <span class="im-cuenta" id="kcCarritoBadge" hidden>0</span></button>
     </header>
 
@@ -52,7 +53,7 @@
                 {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
                 {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
                 {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
-            <div><h2>Catálogo</h2><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a><a href="{% url 'core:login' %}">Ingresar</a></div>
+            <div><h2>Catálogo</h2><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>
         </div>
         <p class="im-colofon-pie">© {% now "Y" %} {{ empresa.nombre_comercial }}. Los precios pueden cambiar sin aviso; te los confirmamos por WhatsApp.</p>
     </footer>

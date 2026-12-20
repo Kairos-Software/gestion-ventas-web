@@ -101,14 +101,14 @@ def _catalogo_tile_path(instance, filename):
 class PlantillaCatalogo(models.TextChoices):
     ALMACEN   = 'almacen',   'Almacén'
     BENTO     = 'bento',     'Bento'
-    KINETIC   = 'kinetic',   'Kinetic'
+    KINETIC   = 'kinetic',   'Ronda'
     # El slug interno sigue siendo 'lumina' (campos de color, carpeta de
     # templates, CSS/JS): antes se llamó Lumina y después Directo, y los
     # campos directo_hero_* son hoy los tres productos de la vidriera.
     # Renombrarlos implicaría migrar datos sin ganar nada para el dueño,
     # que solo ve la etiqueta.
     LUMINA    = 'lumina',    'Vidriera'
-    # Mismo caso: 'editorial' es el nombre interno de Atrio.
+    # Mismo caso: 'editorial' es el nombre interno de Atrio y 'kinetic', el de Ronda.
     EDITORIAL = 'editorial', 'Atrio'
     IMPRENTA  = 'imprenta',  'Imprenta'
 
@@ -159,9 +159,8 @@ class ConfiguracionCatalogo(models.Model):
         help_text='Vacío = usa "Categorías y marcas".',
     )
     kinetic_hero_fondo = models.ImageField(
-        'Imagen de fondo del hero (Kinetic)', upload_to=_catalogo_kinetic_hero_fondo_path, blank=True, null=True,
-        help_text='Opcional, exclusiva de "Kinetic" — si no se carga, el hero se ve sin fondo, '
-                   'igual que ahora. Se muestra oscurecida y difuminada detrás del texto.',
+        'Foto de fondo de la portada (Ronda)', upload_to=_catalogo_kinetic_hero_fondo_path, blank=True, null=True,
+        help_text='Opcional — se ve detrás de la mesa, teñida con el color principal.',
     )
     # Las 2 tarjetas "spotlight" del hero de Bento (ver bento/home.html) —
     # mismo criterio que BannerCatalogo.imagen: la presencia de la imagen
@@ -276,23 +275,24 @@ class ConfiguracionCatalogo(models.Model):
         'Color de fondo — modo oscuro (Bento)', max_length=7, blank=True,
         help_text='Código hex. Vacío = color por defecto de Bento.',
     )
-    # Kinetic es siempre oscura (no tiene modo claro/oscuro como Bento) —
-    # un solo campo alcanza. El resto de la paleta (superficies, bordes)
-    # se deriva de este color en CSS con color-mix(), así que un solo hex
-    # mantiene el contraste sin que el dueño tenga que elegir 4 tonos.
-    color_fondo_kinetic = models.CharField(
-        'Color de fondo (Kinetic)', max_length=7, blank=True,
-        help_text='Código hex. Vacío = negro por defecto de Kinetic.',
-    )
-    # Acento principal de Kinetic — campo propio (antes reutilizaba
-    # color_marca de Almacén "para no duplicar campos", pero eso violaba la
-    # independencia de plantillas: cambiar el color de Almacén cambiaba el
-    # de Kinetic sin que nadie lo pidiera, y el panel de admin mostraba/
-    # guardaba el color equivocado al estar parado en la pestaña Kinetic.
-    # El secundario (--k-secondary) sigue fijo a propósito, no tiene campo.
+    # ── Ronda (nombre interno: kinetic): una mesa giratoria con los productos.
+    #    Las paletas y los tonos que salen de estos dos colores, en tintas.py. ──
     color_marca_kinetic = models.CharField(
-        'Color de marca (Kinetic)', max_length=7, blank=True,
-        help_text='Código hex. Vacío = color por defecto de Kinetic.',
+        'Color principal (Ronda)', max_length=7, blank=True,
+        help_text='Código hex. Pinta la mesa de la portada, las ofertas y el pie. Vacío = primera paleta.',
+    )
+    color_marca_secundario_kinetic = models.CharField(
+        'Color secundario (Ronda)', max_length=7, blank=True,
+        help_text='Código hex. Pinta el plato giratorio y los botones de la portada. Vacío = primera paleta.',
+    )
+    kinetic_portada_producto = models.ForeignKey(
+        'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+        verbose_name='Producto que abre la portada (Ronda)',
+        help_text='Vacío = se elige automáticamente (el destacado más reciente).',
+    )
+    kinetic_giro_3d = models.BooleanField(
+        'Mesa giratoria en 3D (Ronda)', default=True,
+        help_text='Apagado, la portada muestra el plato quieto, visto desde arriba.',
     )
     # ── Atrio (nombre interno: editorial): muros de color con la luz del sol.
     #    Las paletas y los tonos que salen de estos dos colores, en tintas.py. ──
@@ -353,19 +353,14 @@ class ConfiguracionCatalogo(models.Model):
         'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
         verbose_name='Producto grande 3 (Imprenta)',
     )
-    # Las 3 filas de la tarjeta "En vivo" del hero — antes texto fijo
-    # ("CATÁLOGO: N productos" / "STOCK: actualizado en tiempo real" /
-    # "PEDIDOS: a consultar"), el dueño pidió poder escribir otra cosa ahí.
-    # Vacío = se sigue mostrando el valor de siempre (conteo real de
-    # productos y el texto según haya WhatsApp cargado o no, ver
-    # _contexto_base/home.html) — así nadie pierde el comportamiento actual
-    # por no haber tocado esto.
-    kinetic_hero_stat1_titulo = models.CharField('Etiqueta 1 (tarjeta hero, Kinetic)', max_length=20, blank=True)
-    kinetic_hero_stat1_valor  = models.CharField('Valor 1 (tarjeta hero, Kinetic)', max_length=40, blank=True)
-    kinetic_hero_stat2_titulo = models.CharField('Etiqueta 2 (tarjeta hero, Kinetic)', max_length=20, blank=True)
-    kinetic_hero_stat2_valor  = models.CharField('Valor 2 (tarjeta hero, Kinetic)', max_length=40, blank=True)
-    kinetic_hero_stat3_titulo = models.CharField('Etiqueta 3 (tarjeta hero, Kinetic)', max_length=20, blank=True)
-    kinetic_hero_stat3_valor  = models.CharField('Valor 3 (tarjeta hero, Kinetic)', max_length=40, blank=True)
+    # Hasta tres datos del negocio en Ronda ("Años de oficio: 25"). Se muestra
+    # solo el que tiene valor: nunca se completan con algo que el dueño no escribió.
+    kinetic_hero_stat1_titulo = models.CharField('Dato 1, qué es (Ronda)', max_length=20, blank=True)
+    kinetic_hero_stat1_valor  = models.CharField('Dato 1, valor (Ronda)', max_length=40, blank=True)
+    kinetic_hero_stat2_titulo = models.CharField('Dato 2, qué es (Ronda)', max_length=20, blank=True)
+    kinetic_hero_stat2_valor  = models.CharField('Dato 2, valor (Ronda)', max_length=40, blank=True)
+    kinetic_hero_stat3_titulo = models.CharField('Dato 3, qué es (Ronda)', max_length=20, blank=True)
+    kinetic_hero_stat3_valor  = models.CharField('Dato 3, valor (Ronda)', max_length=40, blank=True)
     nav_catalogo_label = models.CharField('Texto del menú "Catálogo"', max_length=30, blank=True)
     nav_ofertas_label  = models.CharField('Texto del menú "Ofertas"', max_length=30, blank=True)
     nav_combos_label   = models.CharField('Texto del menú "Combos"', max_length=30, blank=True)
@@ -423,22 +418,8 @@ class ConfiguracionCatalogo(models.Model):
     # :root y en html[data-theme="dark"]) — quedar vacío cae en estos.
     DEFAULT_COLOR_FONDO_BENTO = '#faf9f6'
     DEFAULT_COLOR_FONDO_BENTO_OSCURO = '#121320'
-    # DEFAULT_COLOR_MARCA_KINETIC respalda a color_marca_kinetic (editable).
-    # El secundario sigue sin campo propio — acento fijo en kinetic.css,
-    # queda acá solo como referencia del valor hardcodeado.
-    DEFAULT_COLOR_MARCA_KINETIC = '#ff3366'
-    DEFAULT_COLOR_MARCA_SECUNDARIO_KINETIC = '#00e699'
-    # Mismo valor que ya estaba hardcodeado en kinetic.css (--k-bg) — quedar
-    # vacío cae en este.
-    DEFAULT_COLOR_FONDO_KINETIC = '#0d0d0f'
-    # Etiquetas fijas de la tarjeta "En vivo" del hero — los VALORES de la 1
-    # y la 3 no tienen constante acá porque son calculados (conteo real de
-    # productos / según haya WhatsApp cargado), no texto fijo — ver
-    # home.html y _contexto_base en views.py.
-    DEFAULT_KINETIC_HERO_STAT1_TITULO = 'CATÁLOGO'
-    DEFAULT_KINETIC_HERO_STAT2_TITULO = 'STOCK'
-    DEFAULT_KINETIC_HERO_STAT2_VALOR  = 'ACTUALIZADO EN TIEMPO REAL'
-    DEFAULT_KINETIC_HERO_STAT3_TITULO = 'PEDIDOS'
+    DEFAULT_COLOR_MARCA_KINETIC = tintas.COLOR_MESA
+    DEFAULT_COLOR_MARCA_SECUNDARIO_KINETIC = tintas.COLOR_PLATO
     DEFAULT_COLOR_MARCA_LUMINA = tintas.COLOR_CHAPA
     DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA = tintas.COLOR_LETRA
     DEFAULT_COLOR_MARCA_EDITORIAL = tintas.COLOR_MURO
@@ -800,11 +781,9 @@ class BannerBentoCatalogo(models.Model):
 
 class TickerMensajeKineticCatalogo(models.Model):
     """
-    Mensaje corto que rota en la barra de estado del header (ver
-    catalogo/plantillas/kinetic/base.html) — reemplaza el texto fijo
-    "STOCK ACTUALIZADO EN TIEMPO REAL" cuando hay al menos uno cargado.
-    Mismo concepto que TickerMensajeCatalogo (Bento) pero tabla propia —
-    exclusivo de "kinetic", nunca se cruzan.
+    Aviso corto de Ronda: va debajo de la portada y, si entra, escrito en el
+    borde del plato en lugar del nombre del negocio. Mismo concepto que
+    TickerMensajeCatalogo (Bento) pero tabla propia, nunca se cruzan.
     """
     configuracion = models.ForeignKey(
         ConfiguracionCatalogo, on_delete=models.CASCADE, related_name='ticker_mensajes_kinetic',
@@ -814,8 +793,8 @@ class TickerMensajeKineticCatalogo(models.Model):
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
-        verbose_name        = 'Mensaje de la barra de estado (Kinetic)'
-        verbose_name_plural  = 'Mensajes de la barra de estado (Kinetic)'
+        verbose_name        = 'Aviso del borde del plato (Ronda)'
+        verbose_name_plural  = 'Avisos del borde del plato (Ronda)'
         ordering             = ['orden', 'id']
 
     def __str__(self):
@@ -830,10 +809,10 @@ def _catalogo_banner_kinetic_path(instance, filename):
 
 class BannerKineticCatalogo(models.Model):
     """
-    Banner promocional de Kinetic — hasta MAX_BANNERS_KINETIC, mostrados en
-    un rail horizontal (ver catalogo/plantillas/kinetic/home.html). Mismos
-    campos que BannerBentoCatalogo pero sin 'posicion': Kinetic solo tiene
-    un destino visual para esto, a diferencia de Bento. Reemplaza los
+    Banner promocional de Ronda — hasta MAX_BANNERS_KINETIC, debajo de los
+    productos (ver catalogo/plantillas/kinetic/home.html). Mismos campos que
+    BannerBentoCatalogo pero sin 'posicion': Ronda solo tiene un destino
+    visual para esto, a diferencia de Bento. Reemplaza los
     campos sueltos kinetic_banner_* que tenía ConfiguracionCatalogo (un
     solo banner posible) — ver migración de datos que preserva el banner
     ya cargado al pasar de campo único a esta tabla.
@@ -846,7 +825,7 @@ class BannerKineticCatalogo(models.Model):
     texto = models.CharField('Texto (opcional)', max_length=240, blank=True)
     color_fondo = models.CharField(
         'Color de fondo', max_length=7, blank=True,
-        help_text='Código hex. Vacío = usa el fondo oscuro estándar de Kinetic. Solo se ve si el banner no tiene imagen.',
+        help_text='Código hex. Vacío = el color principal.',
     )
     cta_texto = models.CharField('Texto del botón (opcional)', max_length=40, blank=True)
     cta_url = models.CharField(
@@ -857,8 +836,8 @@ class BannerKineticCatalogo(models.Model):
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
-        verbose_name        = 'Banner (Kinetic)'
-        verbose_name_plural  = 'Banners (Kinetic)'
+        verbose_name        = 'Banner (Ronda)'
+        verbose_name_plural  = 'Banners (Ronda)'
         ordering             = ['orden', 'id']
 
     def __str__(self):
@@ -870,7 +849,7 @@ class BannerKineticCatalogo(models.Model):
 
 
 class EntradaBitacoraKineticCatalogo(models.Model):
-    """Novedad breve presentada como registro operativo en la home Kinetic."""
+    """Novedad breve de la portada de Ronda."""
     configuracion = models.ForeignKey(
         ConfiguracionCatalogo, on_delete=models.CASCADE, related_name='bitacora_kinetic',
     )
@@ -883,8 +862,8 @@ class EntradaBitacoraKineticCatalogo(models.Model):
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
-        verbose_name = 'Entrada de bitacora (Kinetic)'
-        verbose_name_plural = 'Entradas de bitacora (Kinetic)'
+        verbose_name = 'Novedad (Ronda)'
+        verbose_name_plural = 'Novedades (Ronda)'
         ordering = ['orden', 'id']
 
     def __str__(self):
@@ -896,7 +875,7 @@ class EntradaBitacoraKineticCatalogo(models.Model):
 
 
 class ConsultaKineticCatalogo(models.Model):
-    """Pregunta y respuesta desplegable exclusiva de la home Kinetic."""
+    """Pregunta y respuesta desplegable de la portada de Ronda."""
     configuracion = models.ForeignKey(
         ConfiguracionCatalogo, on_delete=models.CASCADE, related_name='consultas_kinetic',
     )
@@ -906,8 +885,8 @@ class ConsultaKineticCatalogo(models.Model):
     orden = models.PositiveIntegerField(default=0)
 
     class Meta:
-        verbose_name = 'Consulta frecuente (Kinetic)'
-        verbose_name_plural = 'Consultas frecuentes (Kinetic)'
+        verbose_name = 'Consulta frecuente (Ronda)'
+        verbose_name_plural = 'Consultas frecuentes (Ronda)'
         ordering = ['orden', 'id']
 
     def __str__(self):

@@ -41,6 +41,7 @@
             <div class="at-sugerencias" id="atSugerencias" role="listbox" aria-label="Sugerencias" hidden></div>
         </form>
         <button type="button" class="at-icono at-lupa" id="atLupa" aria-label="Buscar" aria-expanded="false" aria-controls="atBuscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+        <a href="{% url 'core:login' %}" class="at-boton at-boton--hueco at-ingresar" aria-label="Ingresar al sistema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
         <button type="button" class="at-boton" id="kcBtnCarrito" aria-label="Ver tu pedido">Pedido <span class="at-cuenta" id="kcCarritoBadge" hidden>0</span></button>
         <button type="button" class="at-icono at-menu" id="atMenu" aria-label="Menú" aria-expanded="false" aria-controls="atEnlaces"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h18M3 16h18"/></svg></button>
     </header>
@@ -58,7 +59,7 @@
                 {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
                 {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
                 {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
-            <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a><a href="{% url 'core:login' %}">Ingresar</a></div>
+            <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>
         </div>
         <p class="at-pie-nombre" aria-hidden="true" style="--letras:{{ empresa.nombre_comercial|length }};--largo:{{ empresa.nombre_comercial|palabra_larga }}">{{ empresa.nombre_comercial }}</p>
         <p class="at-legal">© {% now "Y" %} {{ empresa.nombre_comercial }}. Los precios pueden cambiar sin aviso; te los confirmamos por WhatsApp.</p>

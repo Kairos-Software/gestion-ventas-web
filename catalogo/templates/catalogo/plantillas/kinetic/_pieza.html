@@ -1,0 +1,9 @@
+{% with p=lugar.p %}<article class="rd-pieza{% if lugar.doble %} rd-pieza--grande{% endif %}">
+    {% include 'catalogo/plantillas/kinetic/_plato.html' with ya=False %}
+    {% if p.oferta_info %}<span class="rd-sello">{{ p.oferta_info.badge }}</span>{% elif lugar.nuevo %}<span class="rd-sello rd-sello--nuevo">Nuevo</span>{% endif %}
+    <div class="rd-pieza-datos">
+        <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+        {% if lugar.doble and p.descripcion_publica %}<p class="rd-detalle">{{ p.descripcion_publica|truncatewords:18 }}</p>{% elif p.marca %}<p class="rd-detalle">{{ p.marca }}</p>{% endif %}
+        <div class="rd-cobro">{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div>
+    </div>
+</article>{% endwith %}

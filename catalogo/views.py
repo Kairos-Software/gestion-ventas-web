@@ -22,7 +22,7 @@ from .models import (
     TipoSeleccionEditorial, TipoTileDestacado,
 )
 from .templatetags.catalogo_formato import precio
-from .tintas import frente, muros, tintas
+from .tintas import frente, mesa, muros, tintas
 from .utils import google_maps_link, wa_link_ar
 
 # Estados de producto que se muestran en el catálogo público. INACTIVO y
@@ -111,11 +111,6 @@ def _contexto_base(request):
         'default_color_fondo_bento_oscuro': ConfiguracionCatalogo.DEFAULT_COLOR_FONDO_BENTO_OSCURO,
         'default_color_marca_kinetic': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_KINETIC,
         'default_color_marca_secundario_kinetic': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_KINETIC,
-        'default_color_fondo_kinetic': ConfiguracionCatalogo.DEFAULT_COLOR_FONDO_KINETIC,
-        'default_kinetic_hero_stat1_titulo': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT1_TITULO,
-        'default_kinetic_hero_stat2_titulo': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT2_TITULO,
-        'default_kinetic_hero_stat2_valor': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT2_VALOR,
-        'default_kinetic_hero_stat3_titulo': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT3_TITULO,
         'default_color_marca_lumina': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_LUMINA,
         'default_color_marca_secundario_lumina': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA,
         'default_color_marca_editorial': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_EDITORIAL,
@@ -131,8 +126,7 @@ def _contexto_base(request):
         # públicas (no solo la home), mismo criterio que el header/footer
         # compartidos. Exclusiva de "bento" por ahora.
         'ticker_mensajes': config.ticker_mensajes.filter(activo=True),
-        # Barra de estado de Kinetic — mismo criterio, tabla propia,
-        # exclusiva de "kinetic".
+        # Los avisos de Ronda (nombre interno: kinetic), tabla propia.
         'ticker_mensajes_kinetic': config.ticker_mensajes_kinetic.filter(activo=True)[:4],
     }
     # Los tonos que salen de los dos colores del negocio, solo los de la
@@ -148,6 +142,7 @@ TONOS_POR_PLANTILLA = {
     PlantillaCatalogo.IMPRENTA: ('tinta', tintas),
     PlantillaCatalogo.LUMINA: ('frente', frente),
     PlantillaCatalogo.EDITORIAL: ('muros', muros),
+    PlantillaCatalogo.KINETIC: ('mesa', mesa),
 }
 
 
@@ -499,6 +494,24 @@ def _espacios(config, ofertas, selecciones, *listas):
         if e['p']:
             e['p'].oferta_info = _info_oferta(e['p'], ofertas)
     return espacios
+
+
+def _ronda(config, ofertas, *listas):
+    """
+    Lo que va sobre la mesa giratoria de Ronda: hasta siete productos con
+    foto. Abre el elegido en el panel y siguen los de `listas`, en orden.
+    """
+    piezas = {}
+    if config.kinetic_portada_producto_id:
+        elegido = _productos_publicados_base().filter(pk=config.kinetic_portada_producto_id).first()
+        if elegido:
+            elegido.oferta_info = _info_oferta(elegido, ofertas)
+            elegido.disponible_compra = _disponible_compra(elegido)
+            piezas[elegido.pk] = elegido
+    for lista in listas:
+        for p in lista:
+            piezas.setdefault(p.pk, p)
+    return [p for p in piezas.values() if p.imagenes.all()][:7]
 
 
 def _disponible_compra(producto, combinacion=None):
@@ -894,8 +907,8 @@ class CatalogoHomeView(TemplateView):
         ctx['banners_bento_promos'] = banners_bento_activos.filter(posicion=PosicionBannerBento.PROMOS_MES)
         ctx['banners_bento_antes_destacados'] = banners_bento_activos.filter(posicion=PosicionBannerBento.ANTES_DESTACADOS)
         ctx['banners_bento_antes_combos'] = banners_bento_activos.filter(posicion=PosicionBannerBento.ANTES_COMBOS)
-        # Banners de Kinetic — tabla propia (BannerKineticCatalogo), un solo
-        # destino visual (rail debajo de la grilla), sin 'posicion'.
+        # Banners, novedades y consultas de Ronda (nombre interno: kinetic),
+        # tablas propias. No se consultan si la plantilla no los recorre.
         ctx['banners_kinetic'] = ctx['config_catalogo'].banners_kinetic.filter(activo=True)
         ctx['bitacora_kinetic'] = ctx['config_catalogo'].bitacora_kinetic.filter(activo=True)
         ctx['consultas_kinetic'] = ctx['config_catalogo'].consultas_kinetic.filter(activo=True)
@@ -907,6 +920,8 @@ class CatalogoHomeView(TemplateView):
         if mostrar_vidriera and plantilla == PlantillaCatalogo.EDITORIAL:
             ctx['espacios'] = _espacios(config, ofertas, _selecciones(config.selecciones_editorial, 6),
                                         destacados_amplio, productos)
+        if mostrar_vidriera and plantilla == PlantillaCatalogo.KINETIC:
+            ctx['ronda'] = _ronda(config, ofertas, destacados_amplio, ofertas_destacadas_amplio, productos)
         if mostrar_vidriera and es_imprenta:
             ctx['colecciones_imprenta'] = _selecciones(config.colecciones_imprenta, 4)
         # Categorías/marcas destacadas — accesos directos con imagen que
@@ -1190,7 +1205,7 @@ class TiendaInstitucionalView(TemplateView):
         ctx['default_destacado3_titulo'] = ConfiguracionCatalogo.DEFAULT_DESTACADO3_TITULO
         ctx['default_destacado3_texto'] = ConfiguracionCatalogo.DEFAULT_DESTACADO3_TEXTO
         # Cifras reales del negocio, para las plantillas que las muestran.
-        if _plantilla_activa(self.request) in (PlantillaCatalogo.ALMACEN, PlantillaCatalogo.BENTO, PlantillaCatalogo.KINETIC):
+        if _plantilla_activa(self.request) in (PlantillaCatalogo.ALMACEN, PlantillaCatalogo.BENTO):
             ctx['total_catalogo'] = _productos_publicados_base().filter(es_paquete=False).count()
             ctx['total_categorias'] = CategoriaProducto.objects.filter(
                 productos__in=_productos_publicados_base()

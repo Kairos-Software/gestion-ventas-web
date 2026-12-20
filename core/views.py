@@ -24,7 +24,7 @@ from catalogo.models import (
     ConfiguracionCatalogo, PlantillaCatalogo, PosicionBanner,
     PosicionBannerBento, TipoTileDestacado,
 )
-from catalogo.tintas import paletas, paletas_atrio, paletas_vidriera
+from catalogo.tintas import paletas, paletas_atrio, paletas_ronda, paletas_vidriera
 
 
 class CustomLoginView(LoginView):
@@ -349,7 +349,7 @@ def catalogo_online(request):
     valores_color_por_plantilla = {
         PlantillaCatalogo.BENTO: (config_catalogo.color_marca_bento, config_catalogo.color_marca_secundario_bento),
         PlantillaCatalogo.LUMINA: (config_catalogo.color_marca_lumina, config_catalogo.color_marca_secundario_lumina),
-        PlantillaCatalogo.KINETIC: (config_catalogo.color_marca_kinetic, ''),
+        PlantillaCatalogo.KINETIC: (config_catalogo.color_marca_kinetic, config_catalogo.color_marca_secundario_kinetic),
         PlantillaCatalogo.EDITORIAL: (
             config_catalogo.color_marca_editorial,
             config_catalogo.color_marca_secundario_editorial,
@@ -457,13 +457,6 @@ def catalogo_online(request):
         'color_fondo_bento_oscuro_actual': config_catalogo.color_fondo_bento_oscuro,
         'default_color_marca_kinetic': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_KINETIC,
         'default_color_marca_secundario_kinetic': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_KINETIC,
-        # Fondo — exclusivo de Kinetic, mismo criterio que el de Bento arriba.
-        'default_color_fondo_kinetic': ConfiguracionCatalogo.DEFAULT_COLOR_FONDO_KINETIC,
-        'color_fondo_kinetic_actual': config_catalogo.color_fondo_kinetic,
-        'default_kinetic_hero_stat1_titulo': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT1_TITULO,
-        'default_kinetic_hero_stat2_titulo': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT2_TITULO,
-        'default_kinetic_hero_stat2_valor': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT2_VALOR,
-        'default_kinetic_hero_stat3_titulo': ConfiguracionCatalogo.DEFAULT_KINETIC_HERO_STAT3_TITULO,
         'default_color_marca_lumina': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_LUMINA,
         'default_color_marca_secundario_lumina': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA,
         'default_color_marca_editorial': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_EDITORIAL,
@@ -473,6 +466,7 @@ def catalogo_online(request):
         'paletas_imprenta': paletas(),
         'paletas_vidriera': paletas_vidriera(),
         'paletas_atrio': paletas_atrio(),
+        'paletas_ronda': paletas_ronda(),
         'default_color_marca_actual': default_color_marca_actual,
         'default_color_marca_secundario_actual': default_color_marca_secundario_actual,
         'color_marca_actual': color_marca_actual,

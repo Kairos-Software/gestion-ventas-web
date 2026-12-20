@@ -14,7 +14,8 @@ from .models import (
 )
 from .templatetags.catalogo_formato import precio, precio_dato
 from .templatetags.catalogo_imprenta import pliegos
-from .tintas import PALETAS, PALETAS_ATRIO, PALETAS_VIDRIERA, a_rgb, contraste, frente, muros, tintas
+from .templatetags.catalogo_ronda import borde, mesas
+from .tintas import PALETAS, PALETAS_ATRIO, PALETAS_RONDA, PALETAS_VIDRIERA, a_rgb, contraste, frente, mesa, muros, tintas
 from .views_config import (
     CatalogoBannerGuardarAjax,
     CatalogoColeccionImprentaEliminarAjax,
@@ -232,6 +233,14 @@ class PreciosDelCatalogoTests(TestCase):
         # Cada página de cada plantilla sale de su propio archivo: ninguna cae en el de Almacén.
         self.assertEqual(len(usadas), len(self.PLANTILLAS) * len(urls), usadas)
 
+    def test_desde_todas_las_plantillas_se_puede_ingresar_al_sistema(self):
+        urls = (reverse('catalogo:home'), reverse('catalogo:producto_detalle', args=[self.producto.pk]), reverse('catalogo:institucional'))
+        for plantilla in self.PLANTILLAS:
+            for url in urls:
+                with self.subTest(plantilla=plantilla, url=url):
+                    html = self.client.get(url, {'preview_plantilla': plantilla}).content.decode()
+                    self.assertIn(f'href="{reverse("core:login")}"', html.partition('<main')[0])     # en el encabezado, sin bajar hasta el pie
+
     def test_un_producto_con_variantes_no_se_agrega_desde_la_lista(self):
         for plantilla in self.PLANTILLAS:
             with self.subTest(plantilla=plantilla):
@@ -434,6 +443,79 @@ class PlantillaAtrioTests(TestCase):
                 self.assertGreaterEqual(contraste(c['boton'], c['cal']), 3)
 
 
+class PlantillaRondaTests(TestCase):
+    """La mesa giratoria y los colores de la loza (la plantilla que antes era Kinetic)."""
+
+    def setUp(self):
+        from productos.models import EstadoProducto, ProductoImagen, ModoPrecio, Producto
+        self.categoria = CategoriaProducto.objects.create(nombre='Cocina')
+        self.productos = [Producto.objects.create(
+            nombre=f'Cacerola {n}', precio_venta=Decimal(100 + n), categoria=self.categoria, modo_precio=ModoPrecio.MANUAL,
+            estado=EstadoProducto.ACTIVO, publicado=True, stock_actual=Decimal('9')) for n in range(13)]
+        for p in self.productos[:10]:      # los tres últimos no tienen foto
+            ProductoImagen.objects.create(producto=p, imagen=f'productos/{p.pk}.jpg')
+        self.config = ConfiguracionCatalogo.get_solo()
+        self.config.plantilla = 'kinetic'
+        self.config.save()
+
+    def _home(self, **consulta):
+        respuesta = self.client.get(reverse('catalogo:home'), consulta)
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta
+
+    def test_en_la_mesa_hay_productos_con_foto_y_abre_el_elegido(self):
+        self.config.kinetic_portada_producto = self.productos[7]
+        self.config.save()
+        en_la_mesa = self._home().context['ronda']
+        self.assertEqual(en_la_mesa[0], self.productos[7])
+        self.assertEqual(len({p.pk for p in en_la_mesa}), len(en_la_mesa))
+        self.assertFalse({p.pk for p in en_la_mesa} & {p.pk for p in self.productos[10:]})
+        self.productos[7].publicado = False
+        self.productos[7].save()
+        self.assertNotIn(self.productos[7], self._home().context['ronda'])
+
+    def test_el_giro_en_3d_se_puede_apagar(self):
+        self.assertContains(self._home(), ' data-mesa')
+        ConfiguracionCatalogo.objects.update(kinetic_giro_3d=False)
+        self.assertNotContains(self._home(), ' data-mesa')
+
+    def test_sin_productos_no_se_rompe(self):
+        from productos.models import Producto
+        Producto.objects.all().delete()
+        self.assertContains(self._home(), 'Todavía no hay productos publicados')
+
+    def test_los_platos_grandes_no_dejan_huecos_ni_pierden_productos(self):
+        for p in self.productos:
+            p.oferta_info, p.es_nuevo = None, False      # lo que les agrega la vista
+        for cuantos in range(1, 14):
+            with self.subTest(cuantos=cuantos):
+                lugares = mesas(self.productos[:cuantos])
+                self.assertEqual(sorted(x['p'].pk for x in lugares), [p.pk for p in self.productos[:cuantos]])
+                for i in range(0, cuantos - 5, 6):      # seis productos ocupan ocho lugares: filas justas de 2 y de 4
+                    self.assertIn(sum(2 if x['doble'] else 1 for x in lugares[i:i + 6]), (6, 8))
+
+    def test_lo_escrito_en_el_borde_cierra_la_vuelta(self):
+        for texto in ('Sol', 'Casa Norte', 'DISTRIBUIDORA DEL LITORAL', 'Un nombre tan largo que no entra ni una sola vez en la vuelta entera de un plato', '', None):
+            with self.subTest(texto=texto):
+                b = borde(texto)
+                self.assertGreater(float(b['cuerpo']), 0)
+                self.assertLessEqual(float(b['cuerpo']), 4.6 * 1.15 + .01)
+                self.assertTrue(b['texto'].startswith('·'))
+        self.assertIn('20% menos', borde('-20%')['texto'])
+        self.assertNotIn('-', borde('-20%')['texto'])
+
+    def test_cualquier_par_de_colores_se_puede_leer(self):
+        pares = [p[1:] for p in PALETAS_RONDA] + [('#FFFFFF', '#FFFFFF'), ('#000000', '#000000'), ('#777777', '#808080'), ('#888888', '#888888'),
+                                                  ('#FFFF00', '#FFFFFF'), ('#408080', '#FFFFFF'), ('#C0C0FF', '#4040C0'), ('', ''), ('cualquiera', None)]
+        for principal, secundario in pares:
+            with self.subTest(principal=principal, secundario=secundario):
+                c = {k: a_rgb(v, v) for k, v in mesa(principal, secundario).items() if k != 'mezcla'}
+                for texto, fondo in (('sobre', 'fondo'), ('letra', 'plato'), ('cta_texto', 'cta'), ('texto', 'mantel'), ('texto', 'loza'),
+                                     ('suave', 'mantel'), ('suave', 'loza'), ('boton_texto', 'boton')):
+                    self.assertGreaterEqual(contraste(c[texto], c[fondo]), 4.5, (texto, fondo))
+                self.assertGreaterEqual(contraste(c['loza'], c['mantel']), 1.1)      # el plato se despega de la página
+
+
 class RecursosDelCatalogoTests(TestCase):
     """Las plantillas que no están en línea no trabajan, y una visita cuesta lo mismo con diez productos que con mil."""
 
@@ -567,6 +649,8 @@ class PanelImprentaTests(TestCase):
         self.assertEqual(tonos, frente('#FFD400', '#1E3A8A'))
         _, tonos = self._pedir(CatalogoConfigTonosAjax, consulta={'plantilla': 'editorial', 'principal': '#FFD400', 'secundario': '#1E3A8A'})
         self.assertEqual(tonos, muros('#FFD400', '#1E3A8A'))
+        _, tonos = self._pedir(CatalogoConfigTonosAjax, consulta={'plantilla': 'kinetic', 'principal': '#FFD400', 'secundario': '#1E3A8A'})
+        self.assertEqual(tonos, mesa('#FFD400', '#1E3A8A'))
 
     def test_atrio_guarda_lo_suyo_y_un_panel_viejo_no_lo_borra(self):
         elegido = self.productos[3]
@@ -579,6 +663,21 @@ class PanelImprentaTests(TestCase):
         elegido.publicado = False
         elegido.save()
         self.assertEqual(self._pedir(CatalogoConfigGuardarAjax, {'plantilla': 'editorial', 'editorial_portada_producto': elegido.pk})[0], 400)
+
+    def test_ronda_guarda_lo_suyo_y_un_panel_viejo_no_lo_borra(self):
+        elegido = self.productos[3]
+        estado, _ = self._pedir(CatalogoConfigGuardarAjax, {
+            'plantilla': 'kinetic', 'color_marca_kinetic': '#17181B', 'color_marca_secundario_kinetic': '#D3202B',
+            'kinetic_portada_producto': elegido.pk, 'kinetic_giro_3d': False})
+        self.assertEqual(estado, 200)
+        self.assertEqual(self._pedir(CatalogoConfigGuardarAjax, {'plantilla': 'kinetic'})[0], 200)
+        config = ConfiguracionCatalogo.get_solo()
+        self.assertEqual((config.kinetic_portada_producto, config.kinetic_giro_3d, config.color_marca_secundario_kinetic), (elegido, False, '#D3202B'))
+        elegido.publicado = False
+        elegido.save()
+        for malo in ({'kinetic_portada_producto': elegido.pk}, {'color_marca_secundario_kinetic': 'red;}'}):
+            with self.subTest(malo=malo):
+                self.assertEqual(self._pedir(CatalogoConfigGuardarAjax, {'plantilla': 'kinetic', **malo})[0], 400)
 
     def test_los_productos_grandes_abren_sin_repetirse_entre_paginas(self):
         ConfiguracionCatalogo.objects.filter(pk=ConfiguracionCatalogo.get_solo().pk).update(
@@ -617,7 +716,7 @@ class PanelImprentaTests(TestCase):
         from django.contrib.auth import get_user_model
         self.client.force_login(get_user_model().objects.create_superuser('duena', password='x'))
         respuesta = self.client.get(reverse('core:catalogo_online'))
-        for nombre, principal, secundario in PALETAS + PALETAS_VIDRIERA + PALETAS_ATRIO:
+        for nombre, principal, secundario in PALETAS + PALETAS_VIDRIERA + PALETAS_ATRIO + PALETAS_RONDA:
             self.assertContains(respuesta, nombre)
             self.assertContains(respuesta, f'data-principal="{principal}" data-secundario="{secundario}"')
         self.assertContains(respuesta, 'data-plantilla-valor="imprenta"')

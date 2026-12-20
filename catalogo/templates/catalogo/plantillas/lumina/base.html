@@ -41,6 +41,7 @@
                 <a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo" id="kcNavOfertas">{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a>
                 <a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo" id="kcNavCombos">{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a>
                 <a href="{% url 'catalogo:institucional' %}" id="kcNavTienda">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a>
+                <a href="{% url 'core:login' %}" class="vd-boton vd-boton--hueco vd-ingresar" aria-label="Ingresar al sistema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
             </nav>
             <button type="button" class="vd-icono vd-lupa" id="vdLupa" aria-label="Buscar" aria-expanded="false" aria-controls="vdBuscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
             <button type="button" class="vd-boton vd-boton--letra" id="kcBtnCarrito" aria-label="Ver tu pedido">Pedido <span class="vd-cuenta" id="kcCarritoBadge" hidden>0</span></button>
@@ -62,7 +63,7 @@
                 {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
                 {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
                 {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
-            <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a><a href="{% url 'core:login' %}">Ingresar</a></div>
+            <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>
         </div>
         <!-- Se baja la persiana al llegar al final -->
         <div class="vd-cierre" aria-hidden="true"><div class="vd-local"><div class="vd-cuarto"><i class="vd-techo"></i><i class="vd-lado vd-lado--izq"></i><i class="vd-lado vd-lado--der"></i><i class="vd-piso"></i></div><div class="vd-sombra"></div><div class="vd-persiana" data-persiana="cierra"><div class="vd-hoja"><div class="vd-hoja-cartel"><p data-pintado>{{ empresa.nombre_comercial }}</p></div></div></div></div></div>

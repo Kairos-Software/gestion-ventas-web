@@ -19,7 +19,7 @@ from .models import (
     TickerMensajeKineticCatalogo, TileDestacadoCatalogo, TipoTileDestacado,
     TipoSeleccionEditorial,
 )
-from .tintas import frente, muros, tintas
+from .tintas import frente, mesa, muros, tintas
 from .views import _productos_publicados_base
 
 EXTENSIONES_PERMITIDAS = {'.jpg', '.jpeg', '.png', '.webp'}
@@ -74,7 +74,6 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
             'color_marca_kinetic',
             'color_marca_editorial', 'color_marca_secundario_editorial',
             'color_fondo_bento', 'color_fondo_bento_oscuro',
-            'color_fondo_kinetic',
         ):
             valor = (body.get(campo) or '').strip()
             if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
@@ -105,11 +104,11 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
                     return JsonResponse({'error': f'El producto {numero} de la vidriera ya no está publicado.'}, status=400)
             directo_hero_productos[numero] = producto
 
-        # Imprenta y Atrio: solo se tocan los datos que vienen en el pedido. Un
+        # Imprenta, Atrio y Ronda: solo se tocan los datos que vienen en el pedido. Un
         # panel que quedó abierto de antes (o en caché) no los manda, y no tiene
         # que borrarlos.
         imprenta = {}
-        for campo in ('color_marca_imprenta', 'color_marca_secundario_imprenta'):
+        for campo in ('color_marca_imprenta', 'color_marca_secundario_imprenta', 'color_marca_secundario_kinetic'):
             if campo in body:
                 valor = (body[campo] or '').strip()
                 if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
@@ -117,7 +116,8 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
                 imprenta[campo] = valor
         for campo, que_es in (('imprenta_tapa_producto', 'de tapa de Imprenta'), ('imprenta_destacado1', 'grande 1 de Imprenta'),
                               ('imprenta_destacado2', 'grande 2 de Imprenta'), ('imprenta_destacado3', 'grande 3 de Imprenta'),
-                              ('editorial_portada_producto', 'de la entrada de Atrio')):
+                              ('editorial_portada_producto', 'de la entrada de Atrio'),
+                              ('kinetic_portada_producto', 'que abre la portada de Ronda')):
             if campo in body:
                 producto = None
                 if body[campo]:
@@ -125,7 +125,7 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
                     if not producto:
                         return JsonResponse({'error': f'El producto {que_es} ya no está publicado.'}, status=400)
                 imprenta[campo] = producto
-        for campo in ('imprenta_revista_3d', 'editorial_recorrido_3d'):
+        for campo in ('imprenta_revista_3d', 'editorial_recorrido_3d', 'kinetic_giro_3d'):
             if campo in body:
                 imprenta[campo] = bool(body[campo])
 
@@ -160,7 +160,6 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
         config.color_marca_secundario_editorial = colores_por_plantilla['color_marca_secundario_editorial']
         config.color_fondo_bento              = colores_por_plantilla['color_fondo_bento']
         config.color_fondo_bento_oscuro       = colores_por_plantilla['color_fondo_bento_oscuro']
-        config.color_fondo_kinetic            = colores_por_plantilla['color_fondo_kinetic']
         config.kinetic_hero_stat1_titulo = (body.get('kinetic_hero_stat1_titulo') or '').strip()[:20]
         config.kinetic_hero_stat1_valor  = (body.get('kinetic_hero_stat1_valor') or '').strip()[:40]
         config.kinetic_hero_stat2_titulo = (body.get('kinetic_hero_stat2_titulo') or '').strip()[:20]
@@ -367,7 +366,7 @@ class CatalogoConfigTonosAjax(LoginRequiredMixin, View):
     def get(self, request):
         if not chequear_permiso(request.user, 'editar_catalogo'):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
-        tonos = {PlantillaCatalogo.LUMINA: frente, PlantillaCatalogo.EDITORIAL: muros}.get(request.GET.get('plantilla'), tintas)
+        tonos = {PlantillaCatalogo.LUMINA: frente, PlantillaCatalogo.EDITORIAL: muros, PlantillaCatalogo.KINETIC: mesa}.get(request.GET.get('plantilla'), tintas)
         return JsonResponse(tonos(request.GET.get('principal'), request.GET.get('secundario')))
 
 
@@ -409,7 +408,7 @@ class CatalogoConfigCtaFinalImagenAjax(LoginRequiredMixin, View):
 
 
 class CatalogoKineticHeroFondoAjax(LoginRequiredMixin, View):
-    """POST (FormData, campo 'imagen') = subir/reemplazar el fondo del hero de "Kinetic". DELETE = quitarlo."""
+    """POST (FormData, campo 'imagen') = subir/reemplazar la foto de fondo de la portada de Ronda. DELETE = quitarlo."""
 
     def post(self, request):
         if not chequear_permiso(request.user, 'editar_catalogo'):

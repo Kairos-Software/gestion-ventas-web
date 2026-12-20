@@ -1,198 +1,369 @@
-/* Galería del detalle de producto — clic en una miniatura (o en las flechas
-   prev/next sobre la imagen grande) cambia la imagen principal. Mismo
-   patrón base que catalogo.js/bento.js (cada plantilla tiene su propia
-   copia), con el agregado de las flechas — acá las miniaturas van al
-   costado en vez de debajo, así que la navegación por flechas ayuda a no
-   depender solo de apuntar a una miniatura chica. */
+/* Plantilla Ronda: los platos, la mesa giratoria de la portada, el buscador y el resumen del pedido. */
 (function () {
-    var imgActual = document.getElementById('kcGaleriaImgActual');
-    var thumbs = document.querySelectorAll('.k-thumb');
-    var btnPrev = document.getElementById('kcGaleriaPrev');
-    var btnNext = document.getElementById('kcGaleriaNext');
-    if (!imgActual || !thumbs.length) return;
+    'use strict';
 
-    function activar(indice) {
-        var thumb = thumbs[indice];
-        if (!thumb) return;
-        imgActual.src = thumb.dataset.src;
-        thumbs.forEach(function (t) { t.classList.remove('k-thumb--activo'); });
-        thumb.classList.add('k-thumb--activo');
+    var raiz = document.documentElement, viga = document.getElementById('rdViga');
+    var quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ── Platos ─────────────────────────────────────────────────────────
+       Foto con fondo claro: se funde con el plato. Con fondo propio va en una
+       bandeja de esquinas redondas, que no le recorta nada importante. */
+    var LADO = 60;
+    function fondoClaro(img) {
+        var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+        c.width = c.height = LADO;
+        x.fillStyle = '#fff';
+        x.fillRect(0, 0, LADO, LADO);
+        x.drawImage(img, 0, 0, LADO, LADO);
+        var p = x.getImageData(0, 0, LADO, LADO).data, u = LADO - 1, claros = 0;
+        function claro(i, j) {
+            var k = (j * LADO + i) * 4, menor = Math.min(p[k], p[k + 1], p[k + 2]);
+            return menor > 234 && Math.max(p[k], p[k + 1], p[k + 2]) - menor < 14;
+        }
+        for (var i = 0; i < LADO; i++) claros += claro(i, 0) + claro(i, u) + claro(0, i) + claro(u, i);
+        // El producto puede tocar un borde: mandan las esquinas.
+        return claro(0, 0) + claro(u, 0) + claro(0, u) + claro(u, u) > 2 && claros / LADO / 4 > 0.35;
     }
-
-    function indiceActual() {
-        var i = -1;
-        thumbs.forEach(function (t, idx) { if (t.classList.contains('k-thumb--activo')) i = idx; });
-        return i;
-    }
-
-    thumbs.forEach(function (thumb, indice) {
-        thumb.addEventListener('click', function () { activar(indice); });
+    document.querySelectorAll('[data-plato] img, [data-puesto] img').forEach(function (img) {
+        function lista() {
+            try { if (!fondoClaro(img)) img.closest('[data-plato], [data-puesto]').classList.add('rd-con-fondo'); } catch (e) { /* foto de otro dominio */ }
+        }
+        if (img.complete && img.naturalWidth) lista();
+        else img.addEventListener('load', lista, { once: true });
     });
 
-    if (btnPrev) btnPrev.addEventListener('click', function () {
-        activar((indiceActual() - 1 + thumbs.length) % thumbs.length);
-    });
-    if (btnNext) btnNext.addEventListener('click', function () {
-        activar((indiceActual() + 1) % thumbs.length);
-    });
-})();
+    // Con un nombre y enlaces muy largos el encabezado crece: lo que se mide contra él tiene que saberlo
+    new ResizeObserver(function () {
+        if (!viga.matches('.rd-abre, .rd-busca')) document.body.style.setProperty('--viga', viga.offsetHeight + 'px');
+    }).observe(viga);
 
-/* Panel de filtros (solo existe en home.html) — mismo mecanismo de
-   abrir/cerrar que ya usan el carrito y el buscador mobile en esta
-   plantilla (clase "kc-abierto", click afuera, Escape). */
-(function () {
-    var panel = document.getElementById('kcFiltrosPanel');
-    var overlay = document.getElementById('kcFiltrosOverlay');
-    var toggle = document.getElementById('kcFiltrosToggle');
-    var cerrar = document.getElementById('kcFiltrosCerrar');
-    if (!panel || !overlay || !toggle) return;
+    /* ── La mesa giratoria ──────────────────────────────────────────────
+       Anda sin 3D: el plato se ve desde arriba y las flechas cambian el producto.
+       El 3D se carga después; al bajar, la cámara sube hasta mirar la mesa desde
+       arriba, con todos los productos alrededor. */
+    (function () {
+        var portada = document.querySelector('.rd-portada');
+        if (!portada) return;
+        var fijo = portada.firstElementChild, mesa = portada.querySelector('.rd-mesa'), titular = portada.querySelector('.rd-titular'), cartel = portada.querySelector('.rd-cartel'), centro = portada.querySelector('.rd-centro');
+        var puestos = Array.prototype.map.call(portada.querySelectorAll('[data-puesto]'), function (el) { return { el: el, foto: el.querySelector('img') }; });
+        var carteles = portada.querySelectorAll('[data-cartel]'), pausa = document.getElementById('rdPausa'), borde = portada.querySelector('.rd-borde');
+        var n = puestos.length, actual = 0, escena = null;
+        var giro = 0, meta = 0, alto = 0, metaAlto = 0, alba = 1, inicio = 0, lado = 0, puntero = 0, pedida = false, antes = 0, lentos = 0, agarre = null, vueltas = 0, reloj = 0;
 
-    function abrir() {
-        panel.classList.add('kc-abierto');
-        overlay.classList.add('kc-abierto');
-        document.body.style.overflow = 'hidden';
-    }
-    function cerrarPanel() {
-        panel.classList.remove('kc-abierto');
-        overlay.classList.remove('kc-abierto');
-        document.body.style.overflow = '';
-    }
+        function mostrar(i) {
+            actual = (i % n + n) % n;
+            carteles.forEach(function (c, k) { c.hidden = k !== actual; });
+            if (!escena) puestos.forEach(function (p, k) { p.el.hidden = k !== actual; });
+        }
+        // Al girar hacia un producto, el camino más corto (con dos productos hay un lugar vacío en la mesa)
+        function girarA(i) {
+            var L = escena ? escena.lugares : n, d = ((i - meta) % L + L) % L;
+            if (d > L / 2) d -= L;
+            meta = Math.round(meta + d);
+            mostrar(i);
+            borde.style.rotate = -meta * 360 / L + 'deg';
+            pedir();
+        }
+        function pasar(d) { girarA(((actual + d) % n + n) % n); }
 
-    toggle.addEventListener('click', abrir);
-    if (cerrar) cerrar.addEventListener('click', cerrarPanel);
-    overlay.addEventListener('click', cerrarPanel);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarPanel(); });
-})();
-
-/* Desplegable de sugerencias en vivo del buscador del header — mismo
-   patrón/endpoint que catalogo.js (Almacén) y bento.js (Bento), cada
-   plantilla con su propia copia porque los nombres de clase/ids del
-   buscador son propios de cada una. */
-(function () {
-    var form = document.getElementById('kcSearchForm');
-    var input = form ? form.querySelector('input[name="q"]') : null;
-    var dropdown = document.getElementById('kcSearchDropdown');
-    if (!form || !input || !dropdown || !window.KC_URLS || !window.KC_URLS.buscarSugerencias) return;
-
-    var timer = null;
-
-    function urlResultados() {
-        var base = form.action.split('#')[0].split('?')[0];
-        return base + '?q=' + encodeURIComponent(input.value.trim()) + '#kcCatalogo';
-    }
-
-    function ocultar() {
-        dropdown.classList.remove('k-search-dropdown--abierto');
-        dropdown.innerHTML = '';
-    }
-
-    function escapeHtml(s) {
-        var div = document.createElement('div');
-        div.textContent = s;
-        return div.innerHTML;
-    }
-
-    function render(resultados) {
-        if (!resultados.length) { ocultar(); return; }
-        var destino = urlResultados();
-        var html = resultados.map(function (r) {
-            return '<a class="k-search-dropdown-item" href="' + r.url + '">' +
-                '<span class="k-search-dropdown-img">' + (r.imagen ? '<img src="' + r.imagen + '" alt="">' : '') + '</span>' +
-                '<span class="k-search-dropdown-info">' +
-                    '<span class="k-search-dropdown-nombre">' + escapeHtml(r.nombre) + '</span>' +
-                    '<span class="k-search-dropdown-precio">' + escapeHtml(r.precio) + '</span>' +
-                '</span>' +
-            '</a>';
-        }).join('');
-        html += '<a class="k-search-dropdown-vertodos" href="' + destino + '">Ver todos los resultados →</a>';
-        dropdown.innerHTML = html;
-        dropdown.classList.add('k-search-dropdown--abierto');
-    }
-
-    input.addEventListener('input', function () {
-        clearTimeout(timer);
-        var q = input.value.trim();
-        if (q.length < 2) { ocultar(); return; }
-        timer = setTimeout(function () {
-            fetch(window.KC_URLS.buscarSugerencias + '?q=' + encodeURIComponent(q))
-                .then(function (r) { return r.json(); })
-                .then(function (data) { render(data.resultados || []); })
-                .catch(function () { ocultar(); });
-        }, 250);
-    });
-
-    document.addEventListener('click', function (e) {
-        if (!form.contains(e.target)) ocultar();
-    });
-    input.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') ocultar();
-    });
-})();
-
-/* Ticker de la barra de estado — crossfade entre los mensajes cargados
-   (ver ConfiguracionCatalogo.ticker_mensajes_kinetic). Togglear una clase
-   por JS en vez de animar por CSS puro evita huecos vacíos entre turnos
-   cuando hay menos de 4 mensajes cargados. */
-(function () {
-    var ticker = document.getElementById('kcStatusTicker');
-    if (!ticker) return;
-    var msgs = ticker.querySelectorAll('.k-status-ticker-msg');
-    if (msgs.length < 2) return;
-
-    var indice = 0;
-    setInterval(function () {
-        msgs[indice].classList.remove('k-status-ticker-msg--activa');
-        indice = (indice + 1) % msgs.length;
-        msgs[indice].classList.add('k-status-ticker-msg--activa');
-    }, 3500);
-})();
-
-/* El nav de escritorio conserva exactamente su comportamiento. En tablet y
-   mobile, donde antes se ocultaba sin reemplazo, se abre este panel compacto. */
-(function () {
-    var toggle = document.getElementById('kcMenuToggle');
-    var panel = document.getElementById('kcMobileNav');
-    var overlay = document.getElementById('kcMobileNavOverlay');
-    var cerrarBtn = document.getElementById('kcMobileNavCerrar');
-    if (!toggle || !panel || !overlay) return;
-
-    function abrir() {
-        panel.classList.add('kc-abierto');
-        overlay.classList.add('kc-abierto');
-        toggle.setAttribute('aria-expanded', 'true');
-        document.body.style.overflow = 'hidden';
-    }
-    function cerrar() {
-        panel.classList.remove('kc-abierto');
-        overlay.classList.remove('kc-abierto');
-        toggle.setAttribute('aria-expanded', 'false');
-        document.body.style.overflow = '';
-    }
-
-    toggle.addEventListener('click', abrir);
-    overlay.addEventListener('click', cerrar);
-    if (cerrarBtn) cerrarBtn.addEventListener('click', cerrar);
-    panel.querySelectorAll('a').forEach(function (link) { link.addEventListener('click', cerrar); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar(); });
-})();
-
-/* Base de consultas Kinetic: conserva una sola respuesta abierta para que la
-   sección siga siendo compacta incluso cuando se cargan las ocho permitidas. */
-(function () {
-    var botones = document.querySelectorAll('.k-support-question');
-    if (!botones.length) return;
-    botones.forEach(function (boton) {
-        boton.addEventListener('click', function () {
-            var item = boton.closest('.k-support-item');
-            var estabaAbierto = item.classList.contains('k-support-item--abierto');
-            botones.forEach(function (otro) {
-                otro.setAttribute('aria-expanded', 'false');
-                otro.closest('.k-support-item').classList.remove('k-support-item--abierto');
-            });
-            if (!estabaAbierto) {
-                item.classList.add('k-support-item--abierto');
-                boton.setAttribute('aria-expanded', 'true');
+        function pedir() { if (!pedida && escena) { pedida = true; requestAnimationFrame(cuadro); } }
+        function cuadro(t) {
+            pedida = false;
+            if (!escena) return;
+            var cuanto = antes ? t - antes : 16, dt = Math.min(0.05, cuanto / 1000), sigue = false;
+            if (Math.abs(meta - giro) > 0.0006) { if (!agarre) giro += (meta - giro) * (1 - Math.exp(-dt * 4.2)); sigue = true; } else giro = meta;
+            if (Math.abs(metaAlto - alto) > 0.0006) { alto += (metaAlto - alto) * (1 - Math.exp(-dt * 9)); sigue = true; } else alto = metaAlto;
+            if (Math.abs(puntero - lado) > 0.004) { lado += (puntero - lado) * (1 - Math.exp(-dt * 3)); sigue = true; }
+            if (alba < 1) { inicio = inicio || t; alba = Math.min(1, (t - inicio) / 2300); sigue = true; }
+            if (portada.getBoundingClientRect().bottom > 0) {
+                if (antes && alba === 1) {       // equipo lento: menos detalle y, si no alcanza, queda el plato sin 3D
+                    lentos = cuanto > 42 ? lentos + 1 : Math.max(0, lentos - 0.5);
+                    if (lentos > 14) { lentos = 0; if (!escena.aliviar()) { apagar(); return; } }
+                }
+                // La entrada: el plato llega girando y frena. Y al subir la cámara, da un cuarto de vuelta.
+                escena.dibujar(giro - Math.pow(1 - alba, 3) * 1.6 + alto * escena.lugares * 0.16, alto, alba, lado);
+                acomodar();
             }
+            antes = sigue ? t : 0;
+            if (sigue) pedir();
+        }
+        function acomodar() {
+            puestos.forEach(function (p, i) {
+                var r = escena.lugar(i), e = p.el.style;
+                e.transform = 'translate(' + r.x.toFixed(1) + 'px,' + r.y.toFixed(1) + 'px)';
+                e.width = r.w.toFixed(1) + 'px';
+                e.height = r.h.toFixed(1) + 'px';
+                e.zIndex = Math.round(10 + r.frente * 10);
+            });
+            fijo.style.setProperty('--alto', alto.toFixed(3));
+            fijo.classList.toggle('rd-desde-arriba', alto > 0.55);
+        }
+        function medir() {
+            if (!escena) return;
+            var f = fijo.getBoundingClientRect(), m = mesa.getBoundingClientRect();
+            escena.encuadrar({ x: m.left - f.left, y: m.top - f.top, w: m.width, h: m.height });
+            fijo.style.setProperty('--radio-centro', Math.min(f.width * (f.width < 700 ? 0.47 : 0.44), f.height * 0.45).toFixed(0) + 'px');
+            subir();
+            pedir();
+        }
+        function subir() {
+            var largo = portada.offsetHeight - fijo.offsetHeight;
+            metaAlto = largo > 40 ? Math.max(0, Math.min(1, (window.scrollY - portada.offsetTop + viga.offsetHeight) / largo * 1.12 - 0.04)) : 0;
+        }
+        function apagar() {
+            if (escena) escena.soltar();
+            escena = null;
+            raiz.classList.remove('rd-tres', 'rd-sube', 'rd-luz');
+            fijo.style.removeProperty('--alto');
+            puestos.forEach(function (p) { p.el.removeAttribute('style'); });
+            parar();
+            if (n) mostrar(actual);
+        }
+        function script(url) {
+            return new Promise(function (bien, mal) { var s = document.createElement('script'); s.src = url; s.onload = bien; s.onerror = mal; document.head.appendChild(s); });
+        }
+        function encender() {
+            puestos.forEach(function (p) { p.foto.loading = 'eager'; });
+            Promise.all([script(portada.dataset.tres).then(function () { return script(portada.dataset.escena); }), script(portada.dataset.recorte), document.fonts.load('500 40px Unbounded')].concat(puestos.map(function (p) {
+                return p.foto.decode().catch(function () { p.el.remove(); p.foto = null; });
+            }))).then(function () {
+                if (puestos.some(function (p) { return !p.foto; })) throw new Error('foto');
+                escena = window.RondaEscena(fijo, puestos, mesa.dataset.borde);
+                fijo.insertBefore(escena.lienzo, titular);
+                escena.lienzo.addEventListener('webglcontextlost', apagar);
+                raiz.classList.add('rd-luz');
+                puestos.forEach(function (p) { p.el.hidden = false; });
+                alba = window.scrollY > 80 ? 1 : 0;
+                medir();
+                alto = metaAlto;
+                arrancar();
+            }).catch(apagar);      // sin 3D (o foto de otro dominio): queda el plato visto desde arriba
+        }
+
+        /* Gira sola hasta completar una vuelta; para con el primer gesto o con el botón */
+        function arrancar() {
+            if (n < 2 || !pausa) return;
+            pausa.hidden = false;
+            vueltas = 0;
+            clearInterval(reloj);
+            reloj = setInterval(function () {
+                if (document.hidden || alto > 0.1 || fijo.matches(':hover, :focus-within') && !pausa.matches(':focus')) return;
+                pasar(1);
+                if (++vueltas >= n) parar();
+            }, 4600);
+            rotular();
+        }
+        function parar() { clearInterval(reloj); reloj = 0; rotular(); }
+        function rotular() {
+            if (!pausa) return;
+            pausa.classList.toggle('rd-parado', !reloj);
+            pausa.setAttribute('aria-label', reloj ? 'Detener el giro' : 'Que gire sola');
+            if (!escena) pausa.hidden = true;
+        }
+        if (pausa) pausa.addEventListener('click', function () { if (reloj) parar(); else { arrancar(); pasar(1); } });
+        portada.querySelectorAll('[data-girar]').forEach(function (b) { b.addEventListener('click', function () { parar(); pasar(Number(b.dataset.girar)); }); });
+
+        /* Con el dedo o el mouse: se agarra la mesa y se la hace girar */
+        fijo.addEventListener('pointerdown', function (e) {
+            if (!escena || n < 2 || alto > 0.3 || e.button || e.target.closest('.rd-cartel, .rd-titular')) return;
+            agarre = { x: e.clientX, y: e.clientY, giro: giro, movio: false, v: 0, t: e.timeStamp, id: e.pointerId };
         });
+        window.addEventListener('pointermove', function (e) {
+            if (e.pointerType === 'mouse' && escena) { puntero = e.clientX / window.innerWidth * 2 - 1; if (alto < 1) pedir(); }
+            if (!agarre || e.pointerId !== agarre.id) return;
+            var d = e.clientX - agarre.x;
+            if (!agarre.movio) {
+                if (Math.abs(d) < 8) return;
+                agarre.movio = true;
+                parar();
+                fijo.classList.add('rd-agarrada');
+            }
+            var nuevo = agarre.giro - d / escena.radio() * escena.lugares / (Math.PI * 2) * 1.5;
+            agarre.v = (nuevo - giro) / Math.max(1, e.timeStamp - agarre.t);
+            agarre.t = e.timeStamp;
+            giro = nuevo;
+            meta = giro + 0.001;
+            pedir();
+        }, { passive: true });
+        function soltar(e) {
+            if (!agarre || e.pointerId !== agarre.id) return;
+            var a = agarre;
+            agarre = null;
+            fijo.classList.remove('rd-agarrada');
+            if (!a.movio) return;
+            var L = escena.lugares, destino = Math.round(giro + a.v * 260);
+            while (((destino % L) + L) % L >= n) destino += a.v < 0 ? -1 : 1;       // el lugar vacío se saltea
+            meta = destino;
+            mostrar(((destino % L) + L) % L);
+            pedir();
+            window.addEventListener('click', frenar, { capture: true, once: true });
+            setTimeout(function () { window.removeEventListener('click', frenar, true); }, 50);
+        }
+        function frenar(e) { e.preventDefault(); e.stopPropagation(); }              // arrastrar no es tocar un producto
+        window.addEventListener('pointerup', soltar);
+        window.addEventListener('pointercancel', soltar);
+        puestos.forEach(function (p, i) {
+            p.el.addEventListener('click', function (e) {
+                if (!escena || i === actual || alto > 0.55) return;                  // el de adelante, o mirando desde arriba: a su página
+                e.preventDefault();
+                parar();
+                girarA(i);
+            });
+            // Con teclado o control remoto, la mesa trae adelante el producto en foco
+            p.el.addEventListener('focus', function () { if (escena && i !== actual && p.el.matches(':focus-visible')) { parar(); girarA(i); } });
+        });
+
+        if (raiz.classList.contains('rd-tres')) {
+            window.addEventListener('scroll', function () { if (escena) { subir(); if (Math.abs(metaAlto - alto) > 0.0006) pedir(); } }, { passive: true });
+            var demora;
+            new ResizeObserver(function () { clearTimeout(demora); demora = setTimeout(medir, 120); }).observe(mesa);
+            window.addEventListener('catalogo:tonos', function () { if (escena) { escena.pintar(); pedir(); } });
+            if (document.readyState === 'complete') encender(); else window.addEventListener('load', encender);
+        }
+    })();
+
+    var menu = document.getElementById('rdMenu');
+    menu.addEventListener('click', function () { menu.setAttribute('aria-expanded', String(viga.classList.toggle('rd-abre'))); });
+
+    /* ── Ofertas y fotos del negocio ──────────────────────────────────── */
+    document.querySelectorAll('[data-carrusel]').forEach(function (caja) {
+        var pista = caja.querySelector('[data-pista]'), botones = caja.querySelectorAll('[data-mover]');
+        function estado() {
+            var sobra = pista.scrollWidth > pista.clientWidth + 8;
+            botones.forEach(function (b) {
+                b.hidden = !sobra;
+                b.disabled = Number(b.dataset.mover) < 0 ? pista.scrollLeft < 8 : pista.scrollLeft + pista.clientWidth > pista.scrollWidth - 8;
+            });
+        }
+        botones.forEach(function (b) {
+            b.addEventListener('click', function () {
+                var paso = pista.children[0].getBoundingClientRect().width;
+                pista.scrollBy({ left: Number(b.dataset.mover) * paso * Math.max(1, Math.floor(pista.clientWidth / paso) - 1), behavior: quieto ? 'auto' : 'smooth' });
+            });
+        });
+        pista.addEventListener('focusin', function (e) {      // con el teclado o el control remoto, la pieza enfocada queda entera a la vista
+            var pieza = Array.prototype.find.call(pista.children, function (x) { return x.contains(e.target); });
+            if (!pieza || !e.target.matches(':focus-visible')) return;
+            var q = pieza.getBoundingClientRect(), z = pista.getBoundingClientRect();
+            if (q.left < z.left - 1 || q.right > z.right + 1) pieza.scrollIntoView({ block: 'nearest', inline: 'start', behavior: quieto ? 'auto' : 'smooth' });
+        });
+        pista.addEventListener('scroll', estado, { passive: true });
+        window.addEventListener('resize', estado);
+        window.addEventListener('load', estado);
+        estado();
+    });
+
+    /* ── Ficha de producto ────────────────────────────────────────────── */
+    document.querySelectorAll('[data-galeria]').forEach(function (escena) {
+        var pista = escena.querySelector('[data-pista]'), minis = escena.querySelectorAll('[data-foto]');
+        if (!minis.length) return;
+        minis.forEach(function (b) {
+            b.addEventListener('click', function () { pista.scrollTo({ left: Number(b.dataset.foto) * pista.clientWidth, behavior: quieto ? 'auto' : 'smooth' }); });
+        });
+        pista.addEventListener('scroll', function () {
+            var n = Math.round(pista.scrollLeft / pista.clientWidth);
+            minis.forEach(function (b, i) { if (i === n) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+        }, { passive: true });
+    });
+    // variantes.js marca la opción elegida con una clase; acá se avisa también al lector de pantalla.
+    document.querySelectorAll('[data-variante-tipo]').forEach(function (grupo) {
+        grupo.addEventListener('click', function () {
+            grupo.querySelectorAll('[data-variante-opcion]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.classList.contains('kc-variante-activa'))); });
+        });
+    });
+
+    /* ── Buscador ─────────────────────────────────────────────────────── */
+    var form = document.getElementById('rdBuscar'), campo = document.getElementById('rdBuscarCampo');
+    var lista = document.getElementById('rdSugerencias'), lupa = document.getElementById('rdLupa');
+    var turnoBusqueda = 0, demora;
+    function abrirLista(si) {
+        lista.hidden = !si;
+        campo.setAttribute('aria-expanded', String(si));
+        if (!si) campo.removeAttribute('aria-activedescendant');
+    }
+    function mostrar(resultados) {
+        lista.textContent = '';
+        resultados.forEach(function (r, i) {
+            var a = document.createElement('a'), nombre = document.createElement('span'), valor = document.createElement('b');
+            a.href = r.url;
+            a.id = 'rdSug' + i;
+            a.setAttribute('role', 'option');
+            a.tabIndex = -1;
+            if (r.imagen) { var im = document.createElement('img'); im.src = r.imagen; im.alt = ''; a.appendChild(im); } else a.appendChild(document.createElement('i'));
+            nombre.textContent = r.nombre;
+            valor.textContent = r.precio;
+            a.appendChild(nombre);
+            a.appendChild(valor);
+            lista.appendChild(a);
+        });
+        abrirLista(resultados.length > 0);
+    }
+    campo.addEventListener('input', function () {
+        clearTimeout(demora);
+        var q = campo.value.trim(), turno = ++turnoBusqueda;
+        if (q.length < 2) { abrirLista(false); return; }
+        demora = setTimeout(function () {
+            fetch(window.KC_URLS.buscarSugerencias + '?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+                if (turno === turnoBusqueda) mostrar(j.resultados || []);
+            }).catch(function () { abrirLista(false); });
+        }, 180);
+    });
+    campo.addEventListener('keydown', function (e) {
+        var ops = Array.prototype.slice.call(lista.children), i = ops.findIndex(function (o) { return o.getAttribute('aria-selected') === 'true'; });
+        if (e.key === 'Escape') { abrirLista(false); if (viga.classList.contains('rd-busca')) { cerrarLupa(); lupa.focus(); } return; }
+        if (lista.hidden) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (ops[i]) ops[i].removeAttribute('aria-selected');
+            i = (i + (e.key === 'ArrowDown' ? 1 : -1) + ops.length + (i < 0 && e.key === 'ArrowUp' ? 1 : 0)) % ops.length;
+            ops[i].setAttribute('aria-selected', 'true');
+            ops[i].scrollIntoView({ block: 'nearest' });
+            campo.setAttribute('aria-activedescendant', ops[i].id);
+        } else if (e.key === 'Enter' && ops[i]) { e.preventDefault(); window.location.href = ops[i].href; }
+    });
+    form.addEventListener('focusout', function (e) { if (!form.contains(e.relatedTarget)) setTimeout(function () { abrirLista(false); }, 150); });
+    function cerrarLupa() { viga.classList.remove('rd-busca'); lupa.setAttribute('aria-expanded', 'false'); }
+    lupa.addEventListener('click', function () {
+        var si = viga.classList.toggle('rd-busca');
+        lupa.setAttribute('aria-expanded', String(si));
+        if (si) campo.focus();
+    });
+    document.addEventListener('click', function (e) {
+        document.querySelectorAll('.rd-filtros[open]').forEach(function (f) { if (!f.contains(e.target)) f.open = false; });
+    });
+
+    /* ── Resumen ────────────────────────────────────────────────────── */
+    var resumen = document.getElementById('rdResumen'), aviso = document.getElementById('rdAviso');
+    var badge = document.getElementById('kcCarritoBadge');
+    function actualizarResumen() {
+        var n = badge.hidden ? 0 : Number(badge.textContent) || 0;
+        resumen.hidden = n === 0;
+        raiz.classList.toggle('rd-con-resumen', n > 0);
+        document.getElementById('rdResumenCuenta').textContent = n + (n === 1 ? ' producto' : ' productos');
+        var filaTotal = document.getElementById('kcDrawerTotalRow');
+        document.getElementById('rdResumenTotal').textContent = document.getElementById(filaTotal.hidden ? 'kcDrawerSubtotal' : 'kcDrawerTotal').textContent;
+        avisarUmbral();
+    }
+    // Cuánto falta para el próximo descuento por monto (mismo criterio que carrito.js).
+    function avisarUmbral() {
+        var datos = document.getElementById('kcDrawerSubtotal').dataset, logrado = 0, proximo = null;
+        var escalas = (window.KC_OFERTAS_UMBRAL || []).map(function (o) {
+            return { pct: parseFloat(o.porcentaje) || 0, falta: (parseFloat(o.monto_minimo) || 0) - Number(o.base_calculo === 'bruto' ? datos.lista : datos.monto) };
+        });
+        escalas.forEach(function (e) { if (e.falta <= 0) logrado = Math.max(logrado, e.pct); });
+        escalas.forEach(function (e) { if (e.falta > 0 && e.pct > logrado && (!proximo || e.falta < proximo.falta)) proximo = e; });
+        var texto = !proximo ? '' : 'Te faltan $' + Math.ceil(proximo.falta).toLocaleString('es-AR') + ' para el ' + proximo.pct.toLocaleString('es-AR') + '% menos';
+        document.querySelectorAll('.rd-falta').forEach(function (el) {
+            if (el.textContent === texto && el.hidden === !texto) return;   // está dentro de lo que se observa: sin esto se llama solo, sin fin
+            el.textContent = texto;
+            el.hidden = !texto;
+        });
+    }
+    new MutationObserver(actualizarResumen).observe(badge, { childList: true, attributes: true, characterData: true });
+    new MutationObserver(actualizarResumen).observe(document.getElementById('kcDrawerFootCarrito'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    document.getElementById('rdResumenVer').addEventListener('click', function () { document.getElementById('kcBtnCarrito').click(); });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-carrito-agregar]');
+        if (b) aviso.textContent = 'Agregado: ' + b.dataset.nombre + (b.dataset.varianteLabel ? ' (' + b.dataset.varianteLabel + ')' : '');
     });
 })();

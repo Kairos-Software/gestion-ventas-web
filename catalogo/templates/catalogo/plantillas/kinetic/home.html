@@ -1,292 +1,114 @@
 {% extends 'catalogo/plantillas/kinetic/base.html' %}
-{% load catalogo_formato %}
+{% load static catalogo_atrio catalogo_formato catalogo_ronda catalogo_vidriera kai_formato %}
+
+{% block mesa %}{% if mostrar_vidriera and ronda and config_catalogo.kinetic_giro_3d %} data-mesa{% endif %}{% endblock %}
 
 {% block content %}
-
-    <!-- id/clase usados por catalogo_online.js (vista previa en vivo) — no renombrar sin actualizar ese archivo -->
-    <section class="k-hero{% if config_catalogo.kinetic_hero_fondo %} k-hero--con-fondo{% endif %}" id="kcHero"
-        {% if config_catalogo.kinetic_hero_fondo %}style="--k-hero-fondo-url: url('{{ config_catalogo.kinetic_hero_fondo.url }}');"{% endif %}>
-        <div class="k-hero-copy">
-            <span class="k-hero-eyebrow">
-                {% if ofertas_umbral %}
-                    {% for oferta in ofertas_umbral %}{{ oferta.porcentaje|floatformat:"-0" }}% OFF DESDE ${{ oferta.monto_minimo|precio }}{% if not forloop.last %} · {% endif %}{% endfor %}
-                {% else %}
-                    CATÁLOGO EN LÍNEA
-                {% endif %}
-            </span>
-            <!-- ids usados por catalogo_online.js (vista previa en vivo) — no renombrar sin actualizar ese archivo -->
-            <h1 id="kcHeroTitulo">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>
-            <p id="kcHeroSubtitulo">{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo }}</p>
-            <div class="k-hero-ctas">
-                <a href="#kcCatalogo" class="k-hero-cta k-hero-cta--primary">Ver catálogo completo →</a>
-                <a href="?seccion=ofertas#kcCatalogo" class="k-hero-cta k-hero-cta--secondary">Ofertas de hoy →</a>
-            </div>
+<main>
+    {% if mostrar_vidriera %}
+    <!-- La mesa giratoria. Sin 3D se ve el plato desde arriba, con el producto que abre; el 3D lo
+         dibuja kinetic-ronda.js por detrás, y los enlaces de cada producto quedan encima. -->
+    <section class="rd-portada" id="kcHero" data-tres="{% static 'catalogo/vendor/three-revista-0.170.0.min.js' %}" data-recorte="{% static 'catalogo/js/recorte.js' %}" data-escena="{% static 'catalogo/js/kinetic-ronda.js' %}"><div class="rd-fijo">
+        <div class="rd-fondo"{% if config_catalogo.kinetic_hero_fondo %} style="--foto:url('{{ config_catalogo.kinetic_hero_fondo.url }}')"{% endif %}></div>
+        <div class="rd-titular">
+            <h1 id="kcHeroTitulo"{% if config_catalogo.hero_titulo|length > 34 %} class="rd-largo"{% endif %} style="--largo:{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial|palabra_larga }}">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>
+            <p id="kcHeroSubtitulo"{% if config_catalogo.hero_subtitulo|length > 120 %} class="rd-largo"{% endif %}>{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo }}</p>
         </div>
-
-        <div class="k-erp-card k-erp-card--vivo">
-            <div class="k-erp-row">
-                <span>{{ config_catalogo.kinetic_hero_stat1_titulo|default:default_kinetic_hero_stat1_titulo }}:</span>
-                <span class="k-erp-value">{% if config_catalogo.kinetic_hero_stat1_valor %}{{ config_catalogo.kinetic_hero_stat1_valor }}{% else %}{{ total_catalogo }} PRODUCTO{{ total_catalogo|pluralize }}{% endif %}</span>
-            </div>
-            <div class="k-erp-row">
-                <span>{{ config_catalogo.kinetic_hero_stat2_titulo|default:default_kinetic_hero_stat2_titulo }}:</span>
-                <span class="k-erp-value k-erp-value--accent">{{ config_catalogo.kinetic_hero_stat2_valor|default:default_kinetic_hero_stat2_valor }}</span>
-            </div>
-            <div class="k-erp-row">
-                <span>{{ config_catalogo.kinetic_hero_stat3_titulo|default:default_kinetic_hero_stat3_titulo }}:</span>
-                <span class="k-erp-value">{% if config_catalogo.kinetic_hero_stat3_valor %}{{ config_catalogo.kinetic_hero_stat3_valor }}{% elif whatsapp_url %}COORDINADOS POR WHATSAPP{% else %}A CONSULTAR{% endif %}</span>
-            </div>
+        {% texto_del_borde ticker_mensajes_kinetic empresa.nombre_comercial as texto %}
+        <div class="rd-mesa" data-borde="{{ texto }}"><div class="rd-plato rd-plato--escrito">{% borde texto %}{% for p in ronda %}<a href="{% url 'catalogo:producto_detalle' p.pk %}" class="rd-puesto" data-puesto aria-label="{{ p.nombre }}" draggable="false"{% if not forloop.first %} hidden{% endif %}><img src="{{ p.imagenes.all.0.imagen.url }}" alt="" decoding="async" draggable="false"{% if not forloop.first %} loading="lazy"{% endif %}></a>{% endfor %}</div></div>
+        <a href="#kcCatalogo" class="rd-centro" tabindex="-1" aria-hidden="true"><b>{{ total_catalogo }}</b> producto{{ total_catalogo|pluralize }}<span>Ver todo</span></a>
+        <div class="rd-cartel">
+            <div class="rd-cartel-fichas">{% for p in ronda %}<div data-cartel{% if not forloop.first %} hidden{% endif %}><p class="rd-cartel-nombre"><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></p>{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div>{% endfor %}</div>
+            {% if ronda|length > 1 %}<div class="rd-mandos" role="group" aria-label="Girar la mesa"><button type="button" class="rd-icono" data-girar="-1" aria-label="Producto anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button><button type="button" class="rd-icono rd-pausa" id="rdPausa" aria-label="Detener el giro" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path class="rd-ico-pausa" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/><path class="rd-ico-sigue" d="M8 5v14l11-7z"/></svg></button><button type="button" class="rd-icono" data-girar="1" aria-label="Producto siguiente"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h15m-6-7 7 7-7 7"/></svg></button></div>{% endif %}
+            <a href="#kcCatalogo" class="rd-boton rd-boton--grande rd-bajar">{% if total_catalogo > 1 %}Ver los {{ total_catalogo }} productos{% else %}Ver el catálogo{% endif %}</a>
         </div>
-    </section>
+    </div></section>
+    {% else %}
+    <h1 class="rd-oculto">{{ empresa.nombre_comercial }}: catálogo</h1>
+    {% endif %}
 
-    {% if mostrar_vidriera and ofertas_destacadas %}
-    <section class="k-ticker-sec">
-        <span class="k-mono-eyebrow"><span class="k-status-dot" style="background:var(--k-primary); box-shadow:0 0 8px var(--k-primary);"></span> OFERTAS ACTIVAS · EN VIVO</span>
-        <div class="k-ticker-table">
-            {% for p in ofertas_destacadas %}
-            <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="k-ticker-row">
-                <span class="k-ticker-name">{{ p.nombre }}</span>
-                <span class="k-ticker-price">${{ p.oferta_info.precio_final|precio }}{% if p.oferta_info.precio_final != p.precio_venta %}<s>${{ p.precio_venta|precio }}</s>{% endif %}</span>
-                <span class="k-ticker-off">{{ p.oferta_info.badge }}</span>
-                <span class="k-ticker-arrow">→</span>
-            </a>
-            {% endfor %}
-        </div>
+    {% if mostrar_vidriera and ticker_mensajes_kinetic %}<ul class="rd-avisos" aria-label="Avisos">{% for a in ticker_mensajes_kinetic %}<li>{{ a.texto }}</li>{% endfor %}</ul>{% endif %}
+
+    {% if mostrar_vidriera and ofertas_destacadas_amplio and not orden_activo %}
+    <section class="rd-ofertas" data-carrusel>
+        <header class="rd-titulo"><h2>En oferta</h2>{% for o in ofertas_umbral %}<p>Desde ${{ o.monto_minimo|precio }} tenés {{ o.porcentaje|cantidad }}% menos en todo el pedido.</p>{% endfor %}{% include 'catalogo/plantillas/kinetic/_flechas.html' with que='ofertas' %}</header>
+        <div class="rd-pista" data-pista tabindex="-1">{% for p in ofertas_destacadas_amplio %}<article class="rd-pieza rd-oferta">
+            <div class="rd-plato rd-plato--escrito" data-plato>{% borde p.oferta_info.badge 6 %}{% with f=p.imagenes.all.0 %}{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span aria-hidden="true" style="--largo:{{ p.nombre|palabra_larga }}">{{ p.nombre }}</span>{% endif %}{% endwith %}</div>
+            <div class="rd-pieza-datos"><p class="rd-oferta-cual">{{ p.oferta_info.badge }}</p><h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+            <div class="rd-cobro">{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div></div>
+        </article>{% endfor %}</div>
     </section>
     {% endif %}
 
-    {% if marcas %}
-    <section class="k-marquee" aria-label="Marcas disponibles en el catálogo">
-        <div class="k-marquee-track">
-            {% for m in marcas %}<span class="k-marquee-item">{{ m.nombre }}</span><span class="k-marquee-dot">•</span>{% endfor %}
-            {% for m in marcas %}<span class="k-marquee-item" aria-hidden="true">{{ m.nombre }}</span><span class="k-marquee-dot" aria-hidden="true">•</span>{% endfor %}
-        </div>
+    <section class="rd-catalogo" id="kcCatalogo">
+        <header class="rd-titulo">
+            <h2>{% if total_productos == 0 %}Sin resultados{% elif filtros_activos %}{% with n=total_sin_combos|default:total_productos %}{{ n }} resultado{{ n|pluralize }}{% endwith %}{% elif seccion_activa == 'ofertas' %}En oferta{% elif seccion_activa == 'paquetes' %}Combos{% else %}Todo el catálogo{% endif %}</h2>
+            {% if mostrar_productos and productos %}<form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="rd-orden">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}{% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}{% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                <label for="ordenSelect">Ordenar por</label><select name="orden" id="ordenSelect" onchange="this.form.submit()"><option value="">Relevancia</option><option value="precio_asc" {% if orden_activo == 'precio_asc' %}selected{% endif %}>Menor precio</option><option value="precio_desc" {% if orden_activo == 'precio_desc' %}selected{% endif %}>Mayor precio</option><option value="nuevos" {% if orden_activo == 'nuevos' %}selected{% endif %}>Más nuevos</option></select></form>{% endif %}
+            {% if filtros_activos %}<p class="rd-activos">{% for f in filtros_activos %}<a href="?{{ f.quitar }}" aria-label="Quitar filtro {{ f.etiqueta }}">{{ f.etiqueta }} <span aria-hidden="true">×</span></a>{% endfor %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="rd-limpiar">Quitar todo</a></p>{% endif %}
+        </header>
+
+        {% if categorias or marcas %}<div class="rd-barra">
+            {% if categorias %}<nav class="rd-indice" aria-label="Categorías"><a href="{% url 'catalogo:home' %}#kcCatalogo"{% if not filtros_activos and seccion_activa == 'todos' %} aria-current="true"{% endif %}>Todo</a>{% for cat in categorias %}<a href="{{ cat.url }}"{% if cat.activa %} aria-current="true"{% endif %}>{{ cat.nombre }} <small>{{ cat.cantidad }}</small></a>{% endfor %}</nav>{% endif %}
+            {% if total_catalogo > 8 and total_productos %}<details class="rd-filtros"><summary>Filtros{% if marca_activa or tipo_activo or precio_min or precio_max %} <span class="rd-oculto">(hay filtros puestos)</span><i aria-hidden="true"></i>{% endif %}</summary><div>
+                {% if tipos %}<h3>Tipo</h3><p>{% for t in tipos %}<a href="{{ t.url }}"{% if t.activa %} aria-current="true"{% endif %}>{{ t.nombre }}</a>{% endfor %}</p>{% endif %}
+                {% if marcas %}<h3>Marca</h3><p>{% for m in marcas %}<a href="{{ m.url }}"{% if m.activa %} aria-current="true"{% endif %}>{{ m.nombre }}</a>{% endfor %}</p>{% endif %}
+                <h3>Precio</h3><form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="rd-precios">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}{% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+                    <input type="number" name="precio_min" min="0" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" value="{{ request.GET.precio_min }}"><input type="number" name="precio_max" min="0" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" value="{{ request.GET.precio_max }}"><button class="rd-boton">Aplicar</button></form></div></details>{% endif %}
+        </div>{% endif %}
+
+        {% if total_productos == 0 %}<p class="rd-vacio">{% if filtros_activos %}No hay productos con esa búsqueda. Probá con otra palabra{% elif seccion_activa == 'ofertas' %}Hoy no hay ofertas. Mirá <a href="{% url 'catalogo:home' %}#kcCatalogo">todo el catálogo</a>{% elif seccion_activa == 'paquetes' %}Todavía no hay combos. Mirá <a href="{% url 'catalogo:home' %}#kcCatalogo">todo el catálogo</a>{% else %}Todavía no hay productos publicados. Volvé a pasar en unos días{% endif %}{% if whatsapp_url %} o <a href="{{ whatsapp_url }}" target="_blank" rel="noopener">preguntanos por WhatsApp</a>{% endif %}.</p>{% endif %}
+
+        {% if mostrar_productos and productos %}
+        {% if filtros_activos or orden_activo or seccion_activa != 'todos' %}{% estantes productos True as lugares %}{% else %}{% mesas productos as lugares %}{% endif %}
+        <div class="rd-piezas" style="--formato:{% formato_fotos productos %}">{% for lugar in lugares %}{% include 'catalogo/plantillas/kinetic/_pieza.html' %}{% endfor %}</div>
+        {% if paginas|length > 1 %}<nav class="rd-paginas" aria-label="Páginas">{% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" class="rd-boton rd-boton--hueco">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ paginas|length }}</span>{% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" class="rd-boton">Página siguiente</a>{% endif %}</nav>{% endif %}
+        {% endif %}
+
+        {% if similares %}<h2 class="rd-subtitulo">También puede interesarte</h2>{% estantes similares True as parecidos %}<div class="rd-piezas" style="--formato:{% formato_fotos similares %}">{% for lugar in parecidos %}{% include 'catalogo/plantillas/kinetic/_pieza.html' %}{% endfor %}</div>{% endif %}
     </section>
-    {% endif %}
-
-    {% if mostrar_vidriera and categorias %}
-    <section class="k-dir-sec">
-        <span class="k-mono-eyebrow">/ CATEGORÍAS</span>
-        <div class="k-dir-grid">
-            {% for cat in categorias %}
-            <a href="{{ cat.url }}" class="k-dir-item">
-                <span class="k-dir-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></span>
-                <span class="k-dir-info"><span class="k-dir-name">{{ cat.nombre|lower }}/</span><span class="k-dir-count">{{ cat.cantidad }} producto{{ cat.cantidad|pluralize }}</span></span>
-            </a>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    <section class="k-toolbar" id="kcCatalogo">
-        <div class="k-toolbar-actions">
-            <button type="button" class="k-btn-filtros" id="kcFiltrosToggle">
-                <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5H15M5.5 9H12.5M7.5 13H10.5" stroke-linecap="round"/></svg>
-                FILTROS
-                {% if filtros_activos %}<span class="k-filtros-count">{{ filtros_activos|length }}</span>{% endif %}
-            </button>
-            <form method="get" class="k-orden-form" id="kcFormOrden" action="{% url 'catalogo:home' %}#kcCatalogo">
-                {% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}
-                {% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}
-                {% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}
-                {% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}
-                {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
-                <label for="kcOrdenSelect">Ordenar</label>
-                <select name="orden" id="kcOrdenSelect" onchange="document.getElementById('kcFormOrden').submit()">
-                    <option value="" {% if not orden_activo %}selected{% endif %}>Relevancia</option>
-                    <option value="precio_asc" {% if orden_activo == 'precio_asc' %}selected{% endif %}>Menor precio</option>
-                    <option value="precio_desc" {% if orden_activo == 'precio_desc' %}selected{% endif %}>Mayor precio</option>
-                    <option value="nuevos" {% if orden_activo == 'nuevos' %}selected{% endif %}>Más nuevos</option>
-                </select>
-            </form>
-        </div>
-    </section>
-
-    {% if filtros_activos %}
-    <div class="k-filtros-activos">
-        <span>Filtrando por:</span>
-        {% for f in filtros_activos %}
-            <a href="?{{ f.quitar }}" class="k-chip-filtro">{{ f.etiqueta }}
-                <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M1 1L9 9M9 1L1 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-            </a>
-        {% endfor %}
-        <a href="{% url 'catalogo:home' %}#kcCatalogo" class="k-limpiar-filtros">Limpiar todo</a>
-    </div>
-    {% endif %}
-
-    {% if total_productos == 0 %}
-        <p class="k-vacio">No hay resultados para mostrar con estos filtros.</p>
-    {% endif %}
-
-    {% if mostrar_productos and productos %}
-    <main class="k-catalog-grid">
-        {% for p in productos %}
-            {% include 'catalogo/plantillas/kinetic/_product_card.html' with p=p %}
-        {% endfor %}
-    </main>
-
-    {% if paginas|length > 1 %}
-    <nav class="k-paginacion" aria-label="Paginación">
-        {% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" class="k-pagina-flecha" aria-label="Página anterior">‹</a>{% endif %}
-        {% for p in paginas %}
-            <a href="{{ p.url }}" class="{% if p.activa %}k-pagina-activa{% endif %}">{{ p.numero }}</a>
-        {% endfor %}
-        {% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" class="k-pagina-flecha" aria-label="Página siguiente">›</a>{% endif %}
-    </nav>
-    {% endif %}
-    {% endif %}
-
-    {% if banners_kinetic %}
-    <section class="k-banner-destacado-sec">
-        <span class="k-mono-eyebrow">/ MENSAJES DESTACADOS</span>
-        <div class="k-banner-rail k-banner-rail--{{ banners_kinetic|length }}">
-            {% for banner in banners_kinetic %}
-            <article class="k-banner-destacado" {% if banner.imagen %}style="--k-banner-url:url('{{ banner.imagen.url }}');"{% elif banner.color_fondo %}style="background-color:{{ banner.color_fondo }};"{% endif %}>
-                <div class="k-banner-destacado-overlay">
-                    <span class="k-banner-indice">0{{ forloop.counter }} / 0{{ banners_kinetic|length }}</span>
-                    {% if banner.titulo %}<h2>{{ banner.titulo }}</h2>{% endif %}
-                    {% if banner.texto %}<p>{{ banner.texto }}</p>{% endif %}
-                    {% if banner.muestra_cta %}<a href="{{ banner.cta_url }}" class="k-hero-cta k-hero-cta--primary">{{ banner.cta_texto }} →</a>{% endif %}
-                </div>
-            </article>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if mostrar_vidriera and bitacora_kinetic %}
-    <section class="k-updates-sec">
-        <div class="k-updates-head">
-            <span class="k-mono-eyebrow"><span class="k-status-dot"></span> NOVEDADES DEL SISTEMA</span>
-            <span class="k-updates-count">{{ bitacora_kinetic|length|stringformat:"02d" }} REGISTROS</span>
-        </div>
-        <div class="k-updates-grid">
-            {% for entrada in bitacora_kinetic %}
-            <article class="k-update-card">
-                <div class="k-update-meta"><span>{{ forloop.counter|stringformat:"02d" }}</span><strong>{{ entrada.codigo|default:"INFO" }}</strong></div>
-                <h3>{{ entrada.titulo }}</h3>
-                {% if entrada.texto %}<p>{{ entrada.texto }}</p>{% endif %}
-                {% if entrada.muestra_enlace %}<a href="{{ entrada.url }}">{{ entrada.enlace_texto }} →</a>{% endif %}
-            </article>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if mostrar_vidriera and destacados %}
-    <section class="k-destacados-sec">
-        <span class="k-mono-eyebrow">📌 FIJADOS POR EL EQUIPO</span>
-        <div class="k-rail-scroll">
-            {% for p in destacados %}
-                {% include 'catalogo/plantillas/kinetic/_product_card.html' with p=p %}
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
 
     {% if mostrar_paquetes and paquetes %}
-    <section class="k-combos">
-        <div class="k-sec-head"><h2>Combos y paquetes</h2></div>
-        <div class="k-catalog-grid">
-            {% for pq in paquetes %}
-                {% include 'catalogo/plantillas/kinetic/_combo_card.html' with pq=pq %}
-            {% endfor %}
-        </div>
+    <section class="rd-combos" id="rdCombos">
+        {% if seccion_activa != 'paquetes' %}<header class="rd-titulo"><h2>Combos</h2></header>{% endif %}
+        <div class="rd-conjuntos">{% for p in paquetes %}<article class="rd-conjunto">
+            <!-- Una fuente larga con lo que trae el combo -->
+            <div class="rd-fuente" aria-hidden="true">{% with f=p.imagenes.all.0 %}{% if f %}<div data-plato><img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async"></div>{% else %}{% for c in p.componentes.all|slice:":3" %}{% with g=c.producto.imagenes.all.0 %}<div data-plato>{% if g %}<img src="{{ g.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span>{{ c.producto.nombre }}</span>{% endif %}{% if c.cantidad > 1 %}<i>×{{ c.cantidad|cantidad }}</i>{% endif %}</div>{% endwith %}{% endfor %}{% endif %}{% endwith %}</div>
+            <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3>
+            <p class="rd-detalle">{% for c in p.componentes.all %}{{ c.cantidad|cantidad }}× {{ c.producto.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+            {% if p.ahorro %}<p class="rd-ahorro">Ahorrás ${{ p.ahorro.ahorro|precio }} en el combo</p>{% endif %}
+            <div class="rd-cobro">{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div>
+        </article>{% endfor %}</div>
     </section>
     {% endif %}
 
-    {% if mostrar_vidriera and consultas_kinetic %}
-    <section class="k-support-sec">
-        <div class="k-support-heading">
-            <span class="k-mono-eyebrow">/ AYUDA RÁPIDA</span>
-            <h2>Antes de pedir</h2>
-            <p>Respuestas breves a las consultas más comunes.</p>
-        </div>
-        <div class="k-support-list">
-            {% for consulta in consultas_kinetic %}
-            <article class="k-support-item">
-                <button type="button" class="k-support-question" aria-expanded="false" aria-controls="kSupportAnswer{{ consulta.pk }}">
-                    <span class="k-support-number">Q{{ forloop.counter|stringformat:"02d" }}</span>
-                    <span>{{ consulta.pregunta }}</span>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h12M10 4v12"/></svg>
-                </button>
-                <div class="k-support-answer" id="kSupportAnswer{{ consulta.pk }}"><p>{{ consulta.respuesta|linebreaksbr }}</p></div>
-            </article>
-            {% endfor %}
-        </div>
+    {% if mostrar_vidriera %}
+    {% if banners_kinetic %}<section class="rd-anuncios" aria-label="Anuncios">{% for b in banners_kinetic %}<article class="rd-anuncio"{% if b.color_fondo %} style="{% sobre_color b.color_fondo %}"{% endif %}>
+        {% if b.imagen %}<img src="{{ b.imagen.url }}" alt="" loading="lazy" decoding="async">{% endif %}
+        {% if b.titulo or b.texto or b.muestra_cta %}<div>{% if b.titulo %}<h2>{{ b.titulo }}</h2>{% endif %}{% if b.texto %}<p>{{ b.texto }}</p>{% endif %}{% if b.muestra_cta %}<a href="{{ b.cta_url }}" class="rd-boton rd-boton--grande rd-boton--hueco">{{ b.cta_texto }}</a>{% endif %}</div>{% endif %}
+    </article>{% endfor %}</section>{% endif %}
+
+    <section class="rd-nosotros" id="nosotros">
+        {# Sin historia propia no se muestra un texto de relleno; tampoco un dato sin valor #}{% if config_catalogo.sobre_nosotros %}<div class="rd-historia"><h2>Quiénes somos</h2><p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros }}</p><a href="{% url 'catalogo:institucional' %}" class="rd-boton rd-boton--hueco">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>{% endif %}
+        <div class="rd-pasos"><h2>Cómo se compra</h2><ol><li><b>Armá tu pedido</b>Agregá lo que te interese y revisá las cantidades.</li><li><b>Dejá tu WhatsApp</b>Sin cuenta ni contraseña.</li><li><b>Coordinamos</b>Te escribimos para acordar el pago y la entrega.</li></ol></div>
+        {% include 'catalogo/plantillas/kinetic/_datos.html' %}
     </section>
+
+    {% if bitacora_kinetic %}<section class="rd-novedades">
+        <header class="rd-titulo"><h2>Novedades</h2></header>
+        <div>{% for n in bitacora_kinetic %}<article>{% if n.codigo %}<p class="rd-detalle">{{ n.codigo }}</p>{% endif %}<h3>{{ n.titulo }}</h3>{% if n.texto %}<p>{{ n.texto }}</p>{% endif %}{% if n.muestra_enlace %}<a href="{{ n.url }}">{{ n.enlace_texto }}</a>{% endif %}</article>{% endfor %}</div>
+    </section>{% endif %}
+
+    {% if consultas_kinetic %}<section class="rd-consultas">
+        <h2>Preguntas frecuentes</h2>
+        <div>{% for c in consultas_kinetic %}<details><summary>{{ c.pregunta }}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></summary><p>{{ c.respuesta|linebreaksbr }}</p></details>{% endfor %}</div>
+    </section>{% endif %}
+
+    {% if config_catalogo.cta_final_titulo %}<section class="rd-cierre">
+        {% if config_catalogo.cta_final_imagen %}<img src="{{ config_catalogo.cta_final_imagen.url }}" alt="" loading="lazy" decoding="async">{% endif %}
+        <div><h2>{{ config_catalogo.cta_final_titulo }}</h2>{% if config_catalogo.cta_final_texto %}<p>{{ config_catalogo.cta_final_texto }}</p>{% endif %}
+        {% if config_catalogo.cta_final_boton_texto and config_catalogo.cta_final_boton_url %}<a href="{{ config_catalogo.cta_final_boton_url }}" class="rd-boton rd-boton--grande">{{ config_catalogo.cta_final_boton_texto }}</a>{% endif %}</div>
+    </section>{% endif %}
     {% endif %}
-
-    {% if mostrar_vidriera and config_catalogo.cta_final_titulo %}
-    <section class="k-cta-final {% if config_catalogo.cta_final_imagen %}k-cta-final--con-imagen{% endif %}" {% if config_catalogo.cta_final_imagen %}style="--k-cta-final-url:url('{{ config_catalogo.cta_final_imagen.url }}');"{% endif %}>
-        <div class="k-cta-final-inner">
-            <span class="k-mono-eyebrow">/ SERVICIO</span>
-            <h2>{{ config_catalogo.cta_final_titulo }}</h2>
-            {% if config_catalogo.cta_final_texto %}<p>{{ config_catalogo.cta_final_texto }}</p>{% endif %}
-            {% if config_catalogo.cta_final_boton_texto and config_catalogo.cta_final_boton_url %}
-                <a href="{{ config_catalogo.cta_final_boton_url }}" class="k-hero-cta k-hero-cta--primary">{{ config_catalogo.cta_final_boton_texto }} →</a>
-            {% endif %}
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- Panel de filtros -->
-    <div class="k-overlay" id="kcFiltrosOverlay"></div>
-    <aside class="k-filtros-panel" id="kcFiltrosPanel" aria-label="Filtros">
-        <div class="k-drawer-head">
-            <h3>Filtros</h3>
-            <button type="button" class="k-drawer-cerrar" id="kcFiltrosCerrar" aria-label="Cerrar filtros">
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 1L13 13M13 1L1 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            </button>
-        </div>
-        <div class="k-filtros-body">
-            <div class="k-filtro-grupo">
-                <h4>Categoría</h4>
-                <nav class="k-filtro-lista">
-                    <a href="{{ url_todas_categorias }}" class="{% if not categoria_activa %}k-filtro-activo{% endif %}">Todas</a>
-                    {% for cat in categorias %}
-                        <a href="{{ cat.url }}" class="{% if cat.activa %}k-filtro-activo{% endif %}">{{ cat.nombre }} <span>{{ cat.cantidad }}</span></a>
-                    {% endfor %}
-                </nav>
-            </div>
-
-            {% if tipos %}
-            <div class="k-filtro-grupo">
-                <h4>Tipo</h4>
-                <nav class="k-filtro-lista">
-                    <a href="{{ url_todos_tipos }}" class="{% if not tipo_activo %}k-filtro-activo{% endif %}">Todos</a>
-                    {% for t in tipos %}
-                        <a href="{{ t.url }}" class="{% if t.activa %}k-filtro-activo{% endif %}">{{ t.nombre }} <span>{{ t.cantidad }}</span></a>
-                    {% endfor %}
-                </nav>
-            </div>
-            {% endif %}
-
-            {% if marcas %}
-            <div class="k-filtro-grupo">
-                <h4>Marca</h4>
-                <nav class="k-filtro-lista">
-                    {% for m in marcas %}
-                        <a href="{{ m.url }}" class="{% if m.activa %}k-filtro-activo{% endif %}">{{ m.nombre }}</a>
-                    {% endfor %}
-                </nav>
-            </div>
-            {% endif %}
-
-            <form class="k-filtro-grupo" method="get" id="kcFormPrecio" action="{% url 'catalogo:home' %}#kcCatalogo">
-                <h4>Precio</h4>
-                {% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}
-                {% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}
-                {% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}
-                {% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}
-                <div class="k-precio-inputs">
-                    <input type="number" name="precio_min" placeholder="Mín" value="{{ precio_min|default_if_none:'' }}" min="0">
-                    <span>—</span>
-                    <input type="number" name="precio_max" placeholder="Máx" value="{{ precio_max|default_if_none:'' }}" min="0">
-                </div>
-                <button type="submit" class="k-btn-checkout k-btn-checkout--activo">Aplicar</button>
-            </form>
-        </div>
-    </aside>
-
+</main>
 {% endblock %}

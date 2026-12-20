@@ -158,7 +158,7 @@
         }
         function encender() {
             tramos.forEach(function (t) { if (t.foto) t.foto.loading = 'eager'; });
-            Promise.all([script(rec.dataset.tres).then(function () { return script(rec.dataset.escena); }), document.fonts.ready].concat(tramos.map(function (t) {
+            Promise.all([script(rec.dataset.tres).then(function () { return script(rec.dataset.escena); }), script(rec.dataset.recorte), document.fonts.ready].concat(tramos.map(function (t) {
                 return t.foto && t.foto.decode().catch(function () { t.foto = null; });
             }))).then(function () {
                 escena = window.AtrioEscena(fijo, tramos);
@@ -206,6 +206,12 @@
                 var paso = pista.children[0].getBoundingClientRect().width;
                 pista.scrollBy({ left: Number(b.dataset.mover) * paso * Math.max(1, Math.floor(pista.clientWidth / paso) - 1), behavior: quieto ? 'auto' : 'smooth' });
             });
+        });
+        pista.addEventListener('focusin', function (e) {      // con el teclado o el control remoto, la pieza enfocada queda entera a la vista
+            var pieza = Array.prototype.find.call(pista.children, function (x) { return x.contains(e.target); });
+            if (!pieza || !e.target.matches(':focus-visible')) return;
+            var q = pieza.getBoundingClientRect(), z = pista.getBoundingClientRect();
+            if (q.left < z.left - 1 || q.right > z.right + 1) pieza.scrollIntoView({ block: 'nearest', inline: 'start', behavior: quieto ? 'auto' : 'smooth' });
         });
         pista.addEventListener('scroll', estado, { passive: true });
         window.addEventListener('resize', estado);

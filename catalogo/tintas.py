@@ -1,7 +1,7 @@
 """
-Los colores de Imprenta (tintas), de Vidriera (frente) y de Atrio (muros): los
-tonos que salen de los dos colores del negocio y las paletas ya armadas que
-ofrece el panel.
+Los colores de Imprenta (tintas), de Vidriera (frente), de Atrio (muros) y de
+Ronda (mesa): los tonos que salen de los dos colores del negocio y las paletas
+ya armadas que ofrece el panel.
 """
 
 PAPEL = '#F4F5F1'
@@ -43,6 +43,19 @@ PALETAS_ATRIO = (
     ('Blanco y negro',     '#F1F1EE', '#141414'),
 )
 COLOR_MURO, COLOR_ACENTO = PALETAS_ATRIO[0][1:]
+
+# Ronda: el principal es la mesa y el fondo; el secundario, la cerámica del plato giratorio.
+PALETAS_RONDA = (
+    ('Oliva y cielo',       '#4A5320', '#D3E3F3'),
+    ('Berenjena y manteca', '#3B1B33', '#F6E7A8'),
+    ('Cobalto y blanco',    '#1E3F8F', '#FFFFFF'),
+    ('Negro y rojo',        '#17181B', '#D3202B'),
+    ('Botella y lila',      '#12372A', '#D9C7F2'),
+    ('Dorado',              '#F0C75E', '#4D3A08'),
+    ('Durazno y bordó',     '#F3B9A8', '#6B1424'),
+    ('Grafito y plata',     '#2B3036', '#DCE1E6'),
+)
+COLOR_MESA, COLOR_PLATO = PALETAS_RONDA[0][1:]
 
 
 def a_rgb(color, respaldo):
@@ -197,6 +210,43 @@ def muros(principal='', secundario=''):
     }
 
 
+def mesa(principal='', secundario=''):
+    """
+    Ronda: los tonos de la mesa servida a partir de los dos colores del
+    negocio. Igual que en `tintas`, cualquier par que se elija tiene que
+    poder leerse.
+    """
+    blanco, negro = (255, 255, 255), (0, 0, 0)
+    fondo, plato = a_rgb(principal, COLOR_MESA), a_rgb(secundario, COLOR_PLATO)
+    # El texto sobre la mesa toma el color del plato si se lee bien; si no, blanco o negro.
+    sobre = plato if contraste(plato, fondo) >= 6 else _el_que_mas_se_lee(fondo, blanco, negro)
+    mantel = tuple(round(c) for c in _mezcla(blanco, min(fondo, plato, key=_luz), 0.035))
+    # Los platos donde va cada producto son siempre claros: la foto se funde con
+    # ellos y tiene que conservar sus colores. Uno blanco no se vería en la página.
+    # De un color fuerte queda apenas un matiz: un rojo aclarado sería rosa.
+    loza = _mezcla(blanco, _mezcla(plato, fondo, 0.5), 0.13) if _luz(plato) < 0.5 else _mezcla(plato, blanco, 0.3)
+    loza = _hasta_contrastar(loza, mantel, _mezcla(min(fondo, plato, key=_luz), negro, 0.3), 1.13)
+    texto = _hasta_contrastar(min(fondo, plato, key=_luz), loza, negro, 10)
+    boton = next((c for c in (fondo, plato) if contraste(c, mantel) >= 4.5), texto)
+    cta = plato if contraste(plato, fondo) >= 2 else sobre
+    return {
+        'fondo': _hex(fondo),
+        'sobre': _hex(sobre),                                             # texto sobre la mesa
+        'mezcla': 'multiply' if _luz(sobre) > _luz(fondo) else 'screen',   # la foto de fondo solo puede ayudar a leer el texto
+        'plato': _hex(plato),
+        'letra': _hex(fondo if contraste(fondo, plato) >= 4.5 else _el_que_mas_se_lee(plato, blanco, negro)),   # lo escrito en el borde
+        'cta': _hex(cta),                                                 # botón sobre la mesa
+        'cta_texto': _hex(fondo if contraste(fondo, cta) >= 4.5 else _el_que_mas_se_lee(cta, blanco, negro)),
+        'mantel': _hex(mantel),                                           # la página
+        'loza': _hex(loza),
+        'loza_sombra': _hex(_mezcla(loza, texto, 0.2)),
+        'texto': _hex(texto),
+        'suave': _hex(_hasta_contrastar(_mezcla(texto, blanco, 0.4), loza, texto, 4.6)),
+        'boton': _hex(boton),
+        'boton_texto': _hex(sobre if boton == fondo else _el_que_mas_se_lee(boton, blanco, negro)),
+    }
+
+
 def paletas():
     """Las paletas del panel, cada una con los tonos que va a mostrar el catálogo."""
     return [{'nombre': n, 'principal': p, 'secundario': s, 'tintas': tintas(p, s)} for n, p, s in PALETAS]
@@ -208,3 +258,7 @@ def paletas_vidriera():
 
 def paletas_atrio():
     return [{'nombre': n, 'principal': p, 'secundario': s, 'muros': muros(p, s)} for n, p, s in PALETAS_ATRIO]
+
+
+def paletas_ronda():
+    return [{'nombre': n, 'principal': p, 'secundario': s, 'mesa': mesa(p, s)} for n, p, s in PALETAS_RONDA]

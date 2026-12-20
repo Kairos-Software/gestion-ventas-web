@@ -14,14 +14,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ── Default de color por plantilla — cada plantilla tiene su propia
     //    identidad (naranja/navy en "almacen", verde lima/índigo en "bento",
-    //    rosa/verde neón en "kinetic" —fija, no editable—, bordó/dorado en
-    //    "lumina", que el dueño ve como Vidriera). ──
+    //    oliva/celeste en "kinetic", que el dueño ve como Ronda, y
+    //    bordó/dorado en "lumina", que ve como Vidriera). ──
     function colorDefaultPara(plantilla, campo) {
         if (plantilla === 'bento') {
             return campo === 'marca' ? (defaults.colorMarcaBento || '#6fa525') : (defaults.colorMarcaSecundarioBento || '#262b52');
         }
         if (plantilla === 'kinetic') {
-            return campo === 'marca' ? (defaults.colorMarcaKinetic || '#ff3366') : (defaults.colorMarcaSecundarioKinetic || '#00e699');
+            return campo === 'marca' ? (defaults.colorMarcaKinetic || '#4A5320') : (defaults.colorMarcaSecundarioKinetic || '#D3E3F3');
         }
         if (plantilla === 'lumina') {
             return campo === 'marca' ? (defaults.colorMarcaLumina || '#6E1423') : (defaults.colorMarcaSecundarioLumina || '#F4B942');
@@ -39,8 +39,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ── Colores por plantilla — las 4 tienen cada una su propio campo en
-    //    el modelo (Kinetic solo el principal, el secundario sigue fijo)
-    //    pero el panel solo muestra un par de inputs a la vez; acá se
+    //    el modelo, pero el panel solo muestra un par de inputs a la vez; acá se
     //    guarda en memoria el color de cada plantilla para no perderlo ni
     //    mezclarlo con el de otra al cambiar de plantilla sin haber
     //    guardado todavía. ──
@@ -93,9 +92,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // guardar/cargar al cambiar de tab, solo el tracking de "tocado".
     let colorFondoTocado = !!(coloresGuardados.bento && coloresGuardados.bento.fondo);
     let colorFondoOscuroTocado = !!(coloresGuardados.bento && coloresGuardados.bento.fondoOscuro);
-    // Fondo de Kinetic — mismo criterio que el de Bento arriba, pero un
-    // solo valor (Kinetic no tiene modo claro/oscuro).
-    let colorFondoKineticTocado = !!(coloresGuardados.kinetic && coloresGuardados.kinetic.fondo);
 
     // ── Escalado del iframe de la vista previa (truco "device preview") ──
     // Mide scrollHeight real + ResizeObserver —
@@ -167,32 +163,25 @@ document.addEventListener('DOMContentLoaded', function () {
             if (visual) visual.innerHTML = `<img src="${heroObjectUrl}" alt="">`;
         }
         if (instImagenObjectUrl) {
-            const portada = doc.querySelector('.k-store-hero-media, .kc-inst-portada');
+            const portada = doc.querySelector('.kc-inst-portada');
             if (portada) {
-                const esPortadaNueva = portada.matches('.k-store-hero-media');
-                let img = esPortadaNueva
-                    ? portada.querySelector(':scope > img')
-                    : portada.querySelector('.kc-inst-portada-img');
+                let img = portada.querySelector('.kc-inst-portada-img');
                 if (!img) {
                     img = document.createElement('img');
-                    if (!esPortadaNueva) img.className = 'kc-inst-portada-img';
+                    img.className = 'kc-inst-portada-img';
                     portada.prepend(img);
-                    if (!esPortadaNueva && !portada.querySelector('.kc-inst-portada-overlay')) {
+                    if (!portada.querySelector('.kc-inst-portada-overlay')) {
                         const overlay = document.createElement('div');
                         overlay.className = 'kc-inst-portada-overlay';
                         img.after(overlay);
                     }
                 }
-                portada.classList.remove('k-store-hero-media--empty');
                 img.src = instImagenObjectUrl;
             }
         }
         if (kineticFondoObjectUrl) {
-            const hero = doc.getElementById('kcHero');
-            if (hero) {
-                hero.classList.add('k-hero--con-fondo');
-                hero.style.setProperty('--k-hero-fondo-url', `url("${kineticFondoObjectUrl}")`);
-            }
+            const fondo = doc.querySelector('.rd-fondo');
+            if (fondo) fondo.style.setProperty('--foto', `url("${kineticFondoObjectUrl}")`);
         }
         const navCatalogo = doc.getElementById('kcNavCatalogo');
         if (navCatalogo) navCatalogo.textContent = document.getElementById('idCatalogoNavCatalogo').value || defaults.navCatalogo || '';
@@ -216,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const color = document.getElementById('idCatalogoColorMarca').value || colorDefaultActual('marca');
         const colorSecundario = document.getElementById('idCatalogoColorMarcaSecundario')?.value || colorDefaultActual('secundario');
-        if (doc.body && doc.body.matches('.kc-imprenta, .kc-vidriera, .kc-atrio')) pintarTonos(doc, color, colorSecundario);
+        if (doc.body && doc.body.matches('.kc-imprenta, .kc-vidriera, .kc-atrio, .kc-ronda')) pintarTonos(doc, color, colorSecundario);
         if (doc.documentElement) {
             doc.documentElement.style.setProperty('--primary', color);
             doc.documentElement.style.setProperty('--primary-dark', `color-mix(in srgb, ${color} 80%, black)`);
@@ -230,17 +219,6 @@ document.addEventListener('DOMContentLoaded', function () {
             doc.documentElement.style.setProperty('--lime-soft', `color-mix(in srgb, ${color} 12%, white)`);
             doc.documentElement.style.setProperty('--indigo', colorSecundario);
             doc.documentElement.style.setProperty('--indigo-2', `color-mix(in srgb, ${colorSecundario} 82%, black)`);
-            // Variable de Kinetic — --k-primary-glow/--k-primary-dark se
-            // recalculan solas porque están definidas con color-mix(var(--k-primary))
-            // en kinetic.css; no hace falta pisarlas acá también. Kinetic no
-            // tiene un color secundario propio editable (ver base.html).
-            doc.documentElement.style.setProperty('--k-primary', color);
-            // Fondo de Kinetic — un solo setProperty alcanza (a diferencia del
-            // de Bento más abajo): --k-surface/--k-surface-card/--k-border
-            // quedan fijos, solo cambia el color de fondo de la página en sí
-            // (mismo criterio que --paper en Bento, ver kinetic.css).
-            const colorFondoKinetic = document.getElementById('idCatalogoColorFondoKinetic')?.value || defaults.colorFondoKinetic || '#0d0d0f';
-            doc.documentElement.style.setProperty('--k-bg', colorFondoKinetic);
 
             // Fondo de Bento — 2 valores (claro/oscuro) que un solo setProperty
             // no puede expresar (el oscuro solo vale bajo html[data-theme="dark"]),
@@ -264,7 +242,7 @@ document.addEventListener('DOMContentLoaded', function () {
     //    leen. La cuenta vive en el servidor (catalogo/tintas.py); acá solo se aplica. ──
     let tonosPedidos = '';
     function pintarTonos(doc, principal, secundario) {
-        const plantilla = doc.body.matches('.kc-atrio') ? 'editorial' : doc.body.matches('.kc-vidriera') ? 'lumina' : 'imprenta';
+        const plantilla = doc.body.matches('.kc-atrio') ? 'editorial' : doc.body.matches('.kc-vidriera') ? 'lumina' : doc.body.matches('.kc-ronda') ? 'kinetic' : 'imprenta';
         const consulta = new URLSearchParams({ plantilla: plantilla, principal: principal, secundario: secundario }).toString();
         if (doc.documentElement.dataset.tonos === consulta) return;
         doc.documentElement.dataset.tonos = tonosPedidos = consulta;
@@ -320,7 +298,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     [
         'idCatalogoHeroTitulo', 'idCatalogoHeroSubtitulo', 'idCatalogoSobreNosotros', 'idCatalogoContactoTexto',
-        'idCatalogoColorMarca', 'idCatalogoColorMarcaSecundario', 'idCatalogoColorFondo', 'idCatalogoColorFondoOscuro', 'idCatalogoColorFondoKinetic', 'idCatalogoNavCatalogo', 'idCatalogoNavOfertas', 'idCatalogoNavCombos', 'idCatalogoNavTienda',
+        'idCatalogoColorMarca', 'idCatalogoColorMarcaSecundario', 'idCatalogoColorFondo', 'idCatalogoColorFondoOscuro', 'idCatalogoNavCatalogo', 'idCatalogoNavOfertas', 'idCatalogoNavCombos', 'idCatalogoNavTienda',
         'idCatalogoInstTitulo', 'idCatalogoInstBajada',
         'idCatalogoDestacado1Titulo', 'idCatalogoDestacado1Texto',
         'idCatalogoDestacado2Titulo', 'idCatalogoDestacado2Texto',
@@ -334,7 +312,6 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('idCatalogoColorMarcaSecundario')?.addEventListener('input', function () { colorMarcaSecundarioTocado = true; });
     document.getElementById('idCatalogoColorFondo')?.addEventListener('input', function () { colorFondoTocado = true; });
     document.getElementById('idCatalogoColorFondoOscuro')?.addEventListener('input', function () { colorFondoOscuroTocado = true; });
-    document.getElementById('idCatalogoColorFondoKinetic')?.addEventListener('input', function () { colorFondoKineticTocado = true; });
 
     document.getElementById('btnResetColorMarca')?.addEventListener('click', function () {
         document.getElementById('idCatalogoColorMarca').value = colorDefaultActual('marca');
@@ -364,11 +341,6 @@ document.addEventListener('DOMContentLoaded', function () {
         aplicarValoresAlPreview();
     });
 
-    document.getElementById('btnResetColorFondoKinetic')?.addEventListener('click', function () {
-        document.getElementById('idCatalogoColorFondoKinetic').value = defaults.colorFondoKinetic || '#0d0d0f';
-        colorFondoKineticTocado = false;
-        aplicarValoresAlPreview();
-    });
 
     // ── Tabs: la columna izquierda muestra un solo panel a la vez; los
     //    botones viven arriba de la vista previa (columna derecha) a
@@ -529,6 +501,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 color_marca_lumina:     valorColorGuardado('lumina', 'marca'),
                 color_marca_secundario_lumina: valorColorGuardado('lumina', 'secundario'),
                 color_marca_kinetic:    valorColorGuardado('kinetic', 'marca'),
+                color_marca_secundario_kinetic: valorColorGuardado('kinetic', 'secundario'),
                 color_marca_editorial:  valorColorGuardado('editorial', 'marca'),
                 color_marca_secundario_editorial: valorColorGuardado('editorial', 'secundario'),
                 color_marca_imprenta:  valorColorGuardado('imprenta', 'marca'),
@@ -542,7 +515,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 editorial_recorrido_3d:     document.getElementById('idCatalogoEditorialRecorrido3d').checked,
                 color_fondo_bento:        colorFondoTocado ? document.getElementById('idCatalogoColorFondo').value : '',
                 color_fondo_bento_oscuro: colorFondoOscuroTocado ? document.getElementById('idCatalogoColorFondoOscuro').value : '',
-                color_fondo_kinetic:      colorFondoKineticTocado ? document.getElementById('idCatalogoColorFondoKinetic').value : '',
+                kinetic_portada_producto:  document.getElementById('idCatalogoKineticPortadaProducto').value,
+                kinetic_giro_3d:           document.getElementById('idCatalogoKineticGiro3d').checked,
                 kinetic_hero_stat1_titulo: document.getElementById('idCatalogoKineticStat1Titulo')?.value || '',
                 kinetic_hero_stat1_valor:  document.getElementById('idCatalogoKineticStat1Valor')?.value || '',
                 kinetic_hero_stat2_titulo: document.getElementById('idCatalogoKineticStat2Titulo')?.value || '',
@@ -1626,7 +1600,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ── Mensajes de la barra de estado (opcional, hasta 4, plantilla "Kinetic") ──
+    // ── Mensajes de el borde del plato (opcional, hasta 4, plantilla "Ronda") ──
     const formTickerKinetic = document.getElementById('formTickerKinetic');
     if (formTickerKinetic) {
         const csrfTickerKinetic = () => formTickerKinetic.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -1706,12 +1680,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const colorFondoKineticBannerDefault = document.getElementById('bannerKineticColorFondo').value;
         let bannerKineticImagenFile = null;
         let bannerKineticTieneImagenGuardada = false;
+        let bannerKineticColorElegido = false;          // sin elegir, el banner usa los colores de marca
+        document.getElementById('bannerKineticColorFondo').addEventListener('input', function () { bannerKineticColorElegido = true; });
 
         function limpiarFormBannerKinetic() {
             document.getElementById('bannerKineticPk').value = '';
             document.getElementById('bannerKineticTitulo').value = '';
             document.getElementById('bannerKineticTexto').value = '';
             document.getElementById('bannerKineticColorFondo').value = colorFondoKineticBannerDefault;
+            bannerKineticColorElegido = false;
             document.getElementById('bannerKineticCtaTexto').value = '';
             document.getElementById('bannerKineticCtaUrl').value = '';
             document.getElementById('bannerKineticImagenPreviewBox').innerHTML =
@@ -1736,6 +1713,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('bannerKineticTitulo').value = row.dataset.titulo;
                 document.getElementById('bannerKineticTexto').value = row.dataset.texto;
                 document.getElementById('bannerKineticColorFondo').value = row.dataset.colorFondo || colorFondoKineticBannerDefault;
+                bannerKineticColorElegido = !!row.dataset.colorFondo;
                 document.getElementById('bannerKineticCtaTexto').value = row.dataset.ctaTexto;
                 document.getElementById('bannerKineticCtaUrl').value = row.dataset.ctaUrl;
                 const imgActual = row.querySelector('.config-logo-box img');
@@ -1780,6 +1758,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         document.getElementById('btnResetBannerKineticColor')?.addEventListener('click', function () {
             document.getElementById('bannerKineticColorFondo').value = colorFondoKineticBannerDefault;
+            bannerKineticColorElegido = false;
         });
 
         document.querySelectorAll('.btn-eliminar-banner-kinetic').forEach(function (btn) {
@@ -1811,7 +1790,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     pk: pk,
                     titulo: document.getElementById('bannerKineticTitulo').value,
                     texto: document.getElementById('bannerKineticTexto').value,
-                    color_fondo: document.getElementById('bannerKineticColorFondo').value,
+                    color_fondo: bannerKineticColorElegido ? document.getElementById('bannerKineticColorFondo').value : '',
                     cta_texto: document.getElementById('bannerKineticCtaTexto').value,
                     cta_url: document.getElementById('bannerKineticCtaUrl').value,
                 }),

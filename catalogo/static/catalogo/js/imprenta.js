@@ -451,6 +451,12 @@
                 pista.scrollBy({ left: Number(b.dataset.mover) * paso * Math.max(1, Math.floor(pista.clientWidth / paso) - 1), behavior: quieto ? 'auto' : 'smooth' });
             });
         });
+        pista.addEventListener('focusin', function (e) {      // con el teclado o el control remoto, la pieza enfocada queda entera a la vista
+            var pieza = Array.prototype.find.call(pista.children, function (x) { return x.contains(e.target); });
+            if (!pieza || !e.target.matches(':focus-visible')) return;
+            var q = pieza.getBoundingClientRect(), z = pista.getBoundingClientRect();
+            if (q.left < z.left - 1 || q.right > z.right + 1) pieza.scrollIntoView({ block: 'nearest', inline: 'start', behavior: quieto ? 'auto' : 'smooth' });
+        });
         pista.addEventListener('scroll', estado, { passive: true });
         window.addEventListener('resize', estado);
         estado();

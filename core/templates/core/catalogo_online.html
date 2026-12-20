@@ -57,19 +57,20 @@
                     </div>
                 </div>
 
-                <!-- ── Panel: Hero — propio de la plantilla "Almacén"; Imprenta, Vidriera y Atrio usan solo el título ── -->
-                <div class="co-panel" data-panel="hero" data-plantilla="almacen,imprenta,lumina,editorial" style="display:none;">
+                <!-- ── Panel: Hero — propio de la plantilla "Almacén"; Imprenta, Vidriera, Atrio y Ronda usan solo el título ── -->
+                <div class="co-panel" data-panel="hero" data-plantilla="almacen,imprenta,lumina,editorial,kinetic" style="display:none;">
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
                                 <h2>Hero del catálogo</h2>
-                                <p data-plantilla-oculta="imprenta,lumina,editorial">Título, bajada e imagen de la home</p>
-                                <p data-plantilla-oculta="almacen,lumina,editorial">Las palabras más grandes de la portada</p>
-                                <p data-plantilla-oculta="almacen,imprenta,lumina">Lo que se lee en el muro de entrada. Vacío = el nombre del negocio</p>
-                                <p data-plantilla-oculta="almacen,imprenta,editorial">Lo que se lee pintado en la persiana. Cuanto más corto, más grande sale</p>
+                                <p data-plantilla-oculta="imprenta,lumina,editorial,kinetic">Título, bajada e imagen de la home</p>
+                                <p data-plantilla-oculta="almacen,lumina,editorial,kinetic">Las palabras más grandes de la portada</p>
+                                <p data-plantilla-oculta="almacen,imprenta,lumina,editorial">Lo que se lee arriba de la mesa. Vacío = el nombre del negocio</p>
+                                <p data-plantilla-oculta="almacen,imprenta,lumina,kinetic">Lo que se lee en el muro de entrada. Vacío = el nombre del negocio</p>
+                                <p data-plantilla-oculta="almacen,imprenta,editorial,kinetic">Lo que se lee pintado en la persiana. Cuanto más corto, más grande sale</p>
                             </div>
                         </div>
-                        <div class="config-row" data-plantilla-oculta="imprenta,lumina,editorial" style="flex-direction:column; align-items:flex-start; gap:0.6rem;">
+                        <div class="config-row" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="flex-direction:column; align-items:flex-start; gap:0.6rem;">
                             <span class="config-row-label">Imagen del hero</span>
                             <div style="display:flex; align-items:center; gap:1rem;">
                                 <div class="config-logo-box" id="catalogoHeroPreviewBox">
@@ -85,16 +86,16 @@
                             </div>
                             <span class="config-row-desc">Opcional — si no se carga, el hero se muestra sin foto.</span>
                         </div>
-                        <div class="config-row" data-plantilla-oculta="imprenta,lumina,editorial" style="gap:0.6rem;">
+                        <div class="config-row" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="gap:0.6rem;">
                             <input type="checkbox" id="idCatalogoHeroSinFondo" {% if configuracion_catalogo.hero_imagen_sin_fondo %}checked{% endif %} style="width:auto; margin:0;">
                             <label class="config-row-label" for="idCatalogoHeroSinFondo" style="margin:0;">La imagen ya tiene el fondo transparente (PNG recortado)</label>
                         </div>
-                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial" style="padding:0 1.375rem 0.5rem;">Activalo para mostrarla flotando, sin la tarjeta de fondo detrás — vale también para la foto del producto destacado, si no subiste una imagen de hero propia.</span>
+                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="padding:0 1.375rem 0.5rem;">Activalo para mostrarla flotando, sin la tarjeta de fondo detrás — vale también para la foto del producto destacado, si no subiste una imagen de hero propia.</span>
                         <div class="config-row" style="flex-direction:column; align-items:flex-start;">
                             <label class="config-row-label" for="idCatalogoHeroTitulo">Título principal</label>
                             <input class="form-control" id="idCatalogoHeroTitulo" value="{{ configuracion_catalogo.hero_titulo }}" placeholder="Vacío = usa el nombre comercial de la empresa">
                         </div>
-                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial" style="padding:0 1.375rem 0.5rem;">La bajada, los colores y el producto destacado se editan desde la pestaña "Apariencia".</span>
+                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="padding:0 1.375rem 0.5rem;">La bajada, los colores y el producto destacado se editan desde la pestaña "Apariencia".</span>
                         <span class="config-row-desc" data-plantilla-oculta="almacen" style="padding:0 1.375rem 0.5rem;">La bajada y los colores se editan desde la pestaña "Apariencia".</span>
                     </div>
 
@@ -155,15 +156,23 @@
                     </div>
                 </div>
 
-                <!-- ── Panel: Fondo del hero — propio de la plantilla "Kinetic" ── -->
-                <div class="co-panel" data-panel="fondo" data-plantilla="kinetic" style="display:none;">
+                <!-- ── Panel: Portada — propio de la plantilla "Ronda" (kinetic en la base) ── -->
+                <div class="co-panel" data-panel="hero" data-plantilla="kinetic" style="display:none;">
                     <div class="config-section">
-                        <div class="config-section-header">
-                            <div>
-                                <h2>Fondo del hero</h2>
-                                <p>Una imagen oscurecida y difuminada detrás del título</p>
-                            </div>
+                        <div class="config-section-header"><div><h2>La mesa</h2><p>Un plato giratorio con hasta 7 productos tuyos. Se ve al guardar</p></div></div>
+                        <div class="config-row" style="flex-direction:column; align-items:stretch;">
+                            <label class="config-row-label" for="idCatalogoKineticPortadaProducto">Producto que va adelante</label>
+                            <select class="form-control" id="idCatalogoKineticPortadaProducto" data-opciones-de="idCatalogoHeroProducto" data-elegido="{{ configuracion_catalogo.kinetic_portada_producto_id|default:'' }}"><option value="">Automático (el primero en oferta o destacado)</option></select>
+                            <span class="config-row-desc">Lo acompañan tus ofertas y destacados con foto. Con fondo blanco, el producto se recorta solo y queda parado sobre el plato.</span>
                         </div>
+                        <div class="config-row" style="gap:0.6rem; justify-content:flex-start; flex-wrap:nowrap;">
+                            <input type="checkbox" id="idCatalogoKineticGiro3d" {% if configuracion_catalogo.kinetic_giro_3d %}checked{% endif %} style="width:auto; margin:0;">
+                            <label class="config-row-label" for="idCatalogoKineticGiro3d" style="margin:0;">La mesa gira en 3D</label>
+                        </div>
+                        <span class="config-row-desc" style="display:block; padding:0 1.1rem 0.65rem;">Sin tildar, el plato se ve desde arriba y los productos pasan con las flechas. En la vista previa de acá la mesa gira pero no sube al bajar: para verlo completo, guardá y tocá "Ver catálogo".</span>
+                    </div>
+                    <div class="config-section">
+                        <div class="config-section-header"><div><h2>Foto de fondo (opcional)</h2><p>Detrás de la mesa, teñida con tu color principal</p></div></div>
                         <div class="config-row" style="flex-direction:column; align-items:flex-start; gap:0.6rem;">
                             <span class="config-row-label">Imagen de fondo</span>
                             <div style="display:flex; align-items:center; gap:1rem;">
@@ -178,45 +187,45 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('inputCatalogoKineticFondo').click()">Subir / cambiar</button>
                                 <button type="button" id="btnEliminarCatalogoKineticFondo" class="btn btn-sm btn-outline-danger" {% if not configuracion_catalogo.kinetic_hero_fondo %}style="display:none;"{% endif %}>Eliminar</button>
                             </div>
-                            <span class="config-row-desc">Opcional — si no se carga, el hero se ve igual que ahora, sin fondo.</span>
+                            <span class="config-row-desc">Sin foto, queda el color liso. Van mejor las imágenes tranquilas: una pared, una tela, una textura.</span>
                         </div>
                     </div>
 
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
-                                <h2>Tarjeta "En vivo" del hero</h2>
-                                <p>Las 3 filas al costado del título — editá etiqueta y valor, o dejalas vacías para el comportamiento de siempre</p>
+                                <h2>Datos del negocio (opcional)</h2>
+                                <p>Hasta 3 datos cortos al lado de "Quiénes somos". Por ejemplo: "Desde" y "1994". Un dato sin valor no se muestra</p>
                             </div>
                         </div>
                         <div class="config-row co-row-grid2">
                             <div class="co-campo-corto">
                                 <label class="config-row-label" for="idCatalogoKineticStat1Titulo">Etiqueta 1</label>
-                                <input class="form-control" id="idCatalogoKineticStat1Titulo" value="{{ configuracion_catalogo.kinetic_hero_stat1_titulo }}" maxlength="20" placeholder="{{ default_kinetic_hero_stat1_titulo }}">
+                                <input class="form-control" id="idCatalogoKineticStat1Titulo" value="{{ configuracion_catalogo.kinetic_hero_stat1_titulo }}" maxlength="20" placeholder="Ej: Desde">
                             </div>
                             <div class="co-campo-corto">
                                 <label class="config-row-label" for="idCatalogoKineticStat1Valor">Valor 1</label>
-                                <input class="form-control" id="idCatalogoKineticStat1Valor" value="{{ configuracion_catalogo.kinetic_hero_stat1_valor }}" maxlength="40" placeholder="Vacío = cantidad real de productos">
+                                <input class="form-control" id="idCatalogoKineticStat1Valor" value="{{ configuracion_catalogo.kinetic_hero_stat1_valor }}" maxlength="40" placeholder="Ej: 1994">
                             </div>
                         </div>
                         <div class="config-row co-row-grid2">
                             <div class="co-campo-corto">
                                 <label class="config-row-label" for="idCatalogoKineticStat2Titulo">Etiqueta 2</label>
-                                <input class="form-control" id="idCatalogoKineticStat2Titulo" value="{{ configuracion_catalogo.kinetic_hero_stat2_titulo }}" maxlength="20" placeholder="{{ default_kinetic_hero_stat2_titulo }}">
+                                <input class="form-control" id="idCatalogoKineticStat2Titulo" value="{{ configuracion_catalogo.kinetic_hero_stat2_titulo }}" maxlength="20" placeholder="Ej: Envíos">
                             </div>
                             <div class="co-campo-corto">
                                 <label class="config-row-label" for="idCatalogoKineticStat2Valor">Valor 2</label>
-                                <input class="form-control" id="idCatalogoKineticStat2Valor" value="{{ configuracion_catalogo.kinetic_hero_stat2_valor }}" maxlength="40" placeholder="{{ default_kinetic_hero_stat2_valor }}">
+                                <input class="form-control" id="idCatalogoKineticStat2Valor" value="{{ configuracion_catalogo.kinetic_hero_stat2_valor }}" maxlength="40" placeholder="Ej: A toda la provincia">
                             </div>
                         </div>
                         <div class="config-row co-row-grid2">
                             <div class="co-campo-corto">
                                 <label class="config-row-label" for="idCatalogoKineticStat3Titulo">Etiqueta 3</label>
-                                <input class="form-control" id="idCatalogoKineticStat3Titulo" value="{{ configuracion_catalogo.kinetic_hero_stat3_titulo }}" maxlength="20" placeholder="{{ default_kinetic_hero_stat3_titulo }}">
+                                <input class="form-control" id="idCatalogoKineticStat3Titulo" value="{{ configuracion_catalogo.kinetic_hero_stat3_titulo }}" maxlength="20" placeholder="Ej: Cuotas">
                             </div>
                             <div class="co-campo-corto">
                                 <label class="config-row-label" for="idCatalogoKineticStat3Valor">Valor 3</label>
-                                <input class="form-control" id="idCatalogoKineticStat3Valor" value="{{ configuracion_catalogo.kinetic_hero_stat3_valor }}" maxlength="40" placeholder="Vacío = según tengas WhatsApp cargado">
+                                <input class="form-control" id="idCatalogoKineticStat3Valor" value="{{ configuracion_catalogo.kinetic_hero_stat3_valor }}" maxlength="40" placeholder="Ej: 6 sin interés">
                             </div>
                         </div>
                     </div>
@@ -224,13 +233,13 @@
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
-                                <h2>Barra de anuncios (opcional)</h2>
-                                <p>Hasta 4 mensajes cortos, rotan solos en la barra de estado de arriba de todo</p>
+                                <h2>Avisos en el borde del plato (opcional)</h2>
+                                <p>Hasta 4 mensajes cortos, escritos alrededor de la mesa</p>
                             </div>
                             <button type="button" class="btn btn-sm" style="background:var(--brand-orange); color:white; margin-left:auto;" data-bs-toggle="modal" data-bs-target="#tickerKineticModal" id="btnNuevoTickerKinetic">+ Nuevo</button>
                         </div>
                         <div class="config-row" style="flex-direction:column; align-items:stretch;">
-                            <span class="config-row-desc" style="margin-bottom:0.6rem;">Sin ninguno cargado, sigue mostrando el texto fijo de siempre ("STOCK ACTUALIZADO EN TIEMPO REAL").</span>
+                            <span class="config-row-desc" style="margin-bottom:0.6rem;">Sin ninguno, en el borde va el nombre del negocio. Si entre todos pasan los 110 caracteres no entran en la vuelta: se leen debajo de la portada.</span>
                             <div id="listaTickerKinetic">
                                 {% for m in configuracion_catalogo.ticker_mensajes_kinetic.all %}
                                 <div class="config-row ticker-kinetic-row" data-pk="{{ m.pk }}" data-texto="{{ m.texto }}">
@@ -251,7 +260,7 @@
                         <div class="config-section-header">
                             <div>
                                 <h2>Mensajes destacados (opcional)</h2>
-                                <p>Hasta 3 banners propios de Kinetic, mostrados juntos en una misma sección</p>
+                                <p>Hasta 3 banners, mostrados juntos en una misma sección</p>
                             </div>
                             <button type="button" class="btn btn-sm" style="background:var(--brand-orange); color:white; margin-left:auto;" data-bs-toggle="modal" data-bs-target="#bannerKineticModal" id="btnNuevoBannerKinetic">+ Nuevo banner</button>
                         </div>
@@ -293,8 +302,8 @@
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
-                                <h2>Bitacora operativa (opcional)</h2>
-                                <p>Hasta 6 novedades, ingresos o avisos presentados como registros propios de Kinetic</p>
+                                <h2>Novedades (opcional)</h2>
+                                <p>Hasta 6 ingresos, avisos o noticias del negocio</p>
                             </div>
                             <button type="button" class="btn btn-sm" style="background:var(--brand-orange); color:white; margin-left:auto;" data-bs-toggle="modal" data-bs-target="#bitacoraKineticModal" id="btnNuevaBitacoraKinetic">+ Nueva entrada</button>
                         </div>
@@ -326,13 +335,13 @@
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
-                                <h2>Base de consultas (opcional)</h2>
-                                <p>Hasta 8 preguntas desplegables con la estética de una consola de soporte</p>
+                                <h2>Preguntas frecuentes (opcional)</h2>
+                                <p>Hasta 8 preguntas que se abren al tocarlas</p>
                             </div>
                             <button type="button" class="btn btn-sm" style="background:var(--brand-orange); color:white; margin-left:auto;" data-bs-toggle="modal" data-bs-target="#consultaKineticModal" id="btnNuevaConsultaKinetic">+ Nueva consulta</button>
                         </div>
                         <div class="config-row" style="flex-direction:column; align-items:stretch;">
-                            <span class="config-row-desc" style="margin-bottom:0.6rem;">Sirve para envíos, pagos, cambios, mayoristas o cualquier duda habitual. Es exclusiva de Kinetic.</span>
+                            <span class="config-row-desc" style="margin-bottom:0.6rem;">Sirve para envíos, pagos, cambios, mayoristas o cualquier duda habitual.</span>
                             <div id="listaConsultasKinetic">
                                 {% for consulta in configuracion_catalogo.consultas_kinetic.all %}
                                 <div class="config-row consulta-kinetic-row"
@@ -845,22 +854,28 @@
                                 <p>Los colores que arman la paleta del catálogo</p>
                             </div>
                         </div>
-                        <div class="config-row" data-plantilla-oculta="almacen,bento,kinetic" style="flex-flow:column nowrap; align-items:stretch; gap:0.5rem;">
+                        <div class="config-row" data-plantilla-oculta="almacen,bento" style="flex-flow:column nowrap; align-items:stretch; gap:0.5rem;">
                             <span class="config-row-label" id="coPaletasTitulo">Paletas listas</span>
                             <span class="config-row-desc">Tocá una y se ve al instante en la vista previa. Si querés otra, ajustá los dos colores de abajo.</span>
-                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="imprenta,lumina">
+                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="imprenta,lumina,editorial">
+                                {% for p in paletas_ronda %}<button type="button" class="co-paleta co-paleta--ronda" data-principal="{{ p.principal }}" data-secundario="{{ p.secundario }}" aria-pressed="false" style="--fondo:{{ p.mesa.fondo }};--plato:{{ p.mesa.plato }};--letra:{{ p.mesa.letra }};--mantel:{{ p.mesa.mantel }};--texto:{{ p.mesa.texto }}">
+                                    <span class="co-paleta-muestra" aria-hidden="true"><b>Nuevo</b><i>$880</i></span>
+                                    <span class="co-paleta-nombre">{{ p.nombre }}</span>
+                                </button>{% endfor %}
+                            </div>
+                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="imprenta,lumina,kinetic">
                                 {% for p in paletas_atrio %}<button type="button" class="co-paleta co-paleta--atrio" data-principal="{{ p.principal }}" data-secundario="{{ p.secundario }}" aria-pressed="false" style="--muro:{{ p.muros.muro }};--sombra:{{ p.muros.muro_sombra }};--sobre:{{ p.muros.sobre }};--acento:{{ p.muros.acento }};--cal:{{ p.muros.cal }};--texto:{{ p.muros.texto }}">
                                     <span class="co-paleta-muestra" aria-hidden="true"><b>Nuevo</b><i>$880</i></span>
                                     <span class="co-paleta-nombre">{{ p.nombre }}</span>
                                 </button>{% endfor %}
                             </div>
-                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="imprenta,editorial">
+                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="imprenta,editorial,kinetic">
                                 {% for p in paletas_vidriera %}<button type="button" class="co-paleta co-paleta--vidriera" data-principal="{{ p.principal }}" data-secundario="{{ p.secundario }}" aria-pressed="false" style="--chapa:{{ p.frente.chapa }};--letra:{{ p.frente.letra }};--pared:{{ p.frente.pared }};--texto:{{ p.frente.texto }}">
                                     <span class="co-paleta-muestra" aria-hidden="true"><b>Abierto</b><i>$880</i></span>
                                     <span class="co-paleta-nombre">{{ p.nombre }}</span>
                                 </button>{% endfor %}
                             </div>
-                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="lumina,editorial">
+                            <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="lumina,editorial,kinetic">
                                 {% for p in paletas_imprenta %}<button type="button" class="co-paleta" data-principal="{{ p.principal }}" data-secundario="{{ p.secundario }}" aria-pressed="false" style="--papel:{{ p.tintas.papel }};--t1:{{ p.tintas.t1 }};--t2:{{ p.tintas.t2 }};--sobre:{{ p.tintas.sobre }}">
                                     <span class="co-paleta-muestra" aria-hidden="true"><b>-20%</b><i>$880</i></span>
                                     <span class="co-paleta-nombre">{{ p.nombre }}</span>
@@ -870,7 +885,8 @@
                         <div class="config-row co-row-grid2" style="align-items:flex-start;">
                             <div class="co-campo-color">
                                 <label class="config-row-label">Color principal</label>
-                                <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial">Botones, precios y detalles</span>
+                                <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic">Botones, precios y detalles</span>
+                                <span class="config-row-desc" data-plantilla-oculta="almacen,bento,lumina,editorial,imprenta">La mesa: portada, ofertas, botones y pie</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,imprenta">Los muros de la portada, los combos y el pie</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,editorial">Portada, ofertas y pie</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,editorial,imprenta">La persiana, los estantes y los botones</span>
@@ -879,9 +895,10 @@
                                     <button type="button" id="btnResetColorMarca" class="btn btn-sm btn-outline-secondary">Restablecer</button>
                                 </div>
                             </div>
-                            <div class="co-campo-color" data-plantilla-oculta="kinetic">
+                            <div class="co-campo-color">
                                 <label class="config-row-label">Color secundario</label>
-                                <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial">Hero, pie y superficies oscuras</span>
+                                <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic">Hero, pie y superficies oscuras</span>
+                                <span class="config-row-desc" data-plantilla-oculta="almacen,bento,lumina,editorial,imprenta">Los platos y lo que se lee sobre la mesa. Si no se llega a leer, se ajusta solo.</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,imprenta">Los tabiques, las ofertas y los botones. Si no se llega a leer, se ajusta solo.</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,editorial">Textos, precios y botones. Si no se llega a leer, se oscurece solo.</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,editorial,imprenta">Las letras pintadas, el toldo y los carteles de oferta. Si no se llega a leer, se ajusta solo.</span>
@@ -904,14 +921,6 @@
                                 <div class="co-color-control">
                                     <input type="color" id="idCatalogoColorFondoOscuro" value="{{ color_fondo_bento_oscuro_actual|default:default_color_fondo_bento_oscuro }}">
                                     <button type="button" id="btnResetColorFondoOscuro" class="btn btn-sm btn-outline-secondary">Restablecer</button>
-                                </div>
-                            </div>
-                            <div class="co-campo-color" data-plantilla-oculta="almacen,bento,lumina,editorial,imprenta">
-                                <label class="config-row-label">Fondo (Kinetic)</label>
-                                <span class="config-row-desc">El negro de fondo de toda la página</span>
-                                <div class="co-color-control">
-                                    <input type="color" id="idCatalogoColorFondoKinetic" value="{{ color_fondo_kinetic_actual|default:default_color_fondo_kinetic }}">
-                                    <button type="button" id="btnResetColorFondoKinetic" class="btn btn-sm btn-outline-secondary">Restablecer</button>
                                 </div>
                             </div>
                         </div>
@@ -948,7 +957,7 @@
                         <div class="config-section-header">
                             <div>
                                 <h2>Banda final (opcional)</h2>
-                                <p>Cierre de la home — un mensaje libre (envíos, empresas, lo que haga falta). Hoy se ve en Bento y Kinetic.</p>
+                                <p>Cierre de la home — un mensaje libre (envíos, empresas, lo que haga falta). Hoy se ve en Bento y Ronda.</p>
                             </div>
                         </div>
                         <div class="config-row" style="flex-direction:column; align-items:flex-start;">
@@ -1190,7 +1199,7 @@
                         <button type="button" class="co-tab co-tab--activa" data-tab="plantillas" data-preview="home">Plantillas</button>
                         <button type="button" class="co-tab" data-tab="hero" data-plantilla-tab="almacen" data-preview="home">Hero</button>
                         <button type="button" class="co-tab" data-tab="hero" data-plantilla-tab="imprenta" data-preview="home">Portada</button>
-                        <button type="button" class="co-tab" data-tab="fondo" data-plantilla-tab="kinetic" data-preview="home">Fondo</button>
+                        <button type="button" class="co-tab" data-tab="hero" data-plantilla-tab="kinetic" data-preview="home">Portada</button>
                         <button type="button" class="co-tab" data-tab="carrusel" data-plantilla-tab="bento" data-preview="home">Carrusel</button>
                         <button type="button" class="co-tab" data-tab="contenidohome" data-plantilla-tab="bento" data-preview="home">Contenido de home</button>
                         <button type="button" class="co-tab" data-tab="hero" data-plantilla-tab="lumina" data-preview="home">Portada</button>
@@ -1539,7 +1548,7 @@
                 <div class="modal-header">
                     <div>
                         <h5 class="modal-title" id="tickerKineticModalLabel">Nuevo mensaje</h5>
-                        <p class="modal-subtitle">Texto corto para la barra de estado de Kinetic</p>
+                        <p class="modal-subtitle">Texto corto para el borde del plato</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -1568,7 +1577,7 @@
                 <div class="modal-header">
                     <div>
                         <h5 class="modal-title" id="bannerKineticModalLabel">Nuevo banner</h5>
-                        <p class="modal-subtitle">Tarjeta del rail de banners de Kinetic — imagen o color sólido</p>
+                        <p class="modal-subtitle">Con imagen, con un color liso o con las dos cosas</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -1597,7 +1606,7 @@
                             <input class="form-control" id="bannerKineticTexto" maxlength="240" placeholder="Bajada corta">
                         </div>
                         <div class="config-row" style="flex-direction:column; align-items:flex-start; padding:0 0 0.85rem;">
-                            <label class="config-row-label">Color de fondo (solo si no tiene imagen)</label>
+                            <label class="config-row-label" for="bannerKineticColorFondo">Color de fondo (sin elegir, usa los colores de marca)</label>
                             <div class="co-color-control">
                                 <input type="color" id="bannerKineticColorFondo" value="#15161a">
                                 <button type="button" id="btnResetBannerKineticColor" class="btn btn-sm btn-outline-secondary">Restablecer</button>
@@ -1629,7 +1638,7 @@
         <div class="modal-dialog modal-dialog-centered co-modal-wide">
             <div class="modal-content">
                 <div class="modal-header">
-                    <div><h5 class="modal-title" id="bitacoraKineticModalLabel">Nueva entrada</h5><p class="modal-subtitle">Registro breve para la bitacora de la home Kinetic</p></div>
+                    <div><h5 class="modal-title" id="bitacoraKineticModalLabel">Nueva entrada</h5><p class="modal-subtitle">Una noticia corta para la portada</p></div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="formBitacoraKinetic">
@@ -1637,7 +1646,7 @@
                     <div class="modal-body">
                         <input type="hidden" id="bitacoraKineticPk">
                         <div class="config-row co-row-grid2">
-                            <div class="co-campo-corto"><label class="config-row-label" for="bitacoraKineticCodigo">Etiqueta</label><input class="form-control" id="bitacoraKineticCodigo" maxlength="20" placeholder="NUEVO / STOCK / INFO"></div>
+                            <div class="co-campo-corto"><label class="config-row-label" for="bitacoraKineticCodigo">Etiqueta</label><input class="form-control" id="bitacoraKineticCodigo" maxlength="20" placeholder="Ej: Nuevo"></div>
                             <div class="co-campo-corto"><label class="config-row-label" for="bitacoraKineticOrden">Orden</label><input class="form-control" id="bitacoraKineticOrden" type="number" min="0" value="0"></div>
                         </div>
                         <div class="config-row" style="flex-direction:column; align-items:flex-start;"><label class="config-row-label" for="bitacoraKineticTitulo">Título</label><input class="form-control" id="bitacoraKineticTitulo" maxlength="100" required placeholder="Ej: Ingresó nueva línea de herramientas"></div>
@@ -1658,7 +1667,7 @@
         <div class="modal-dialog modal-dialog-centered co-modal-wide">
             <div class="modal-content">
                 <div class="modal-header">
-                    <div><h5 class="modal-title" id="consultaKineticModalLabel">Nueva consulta</h5><p class="modal-subtitle">Pregunta desplegable para la base de soporte Kinetic</p></div>
+                    <div><h5 class="modal-title" id="consultaKineticModalLabel">Nueva consulta</h5><p class="modal-subtitle">Se lee la pregunta; la respuesta se abre al tocarla</p></div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="formConsultaKinetic">
@@ -1783,7 +1792,6 @@
         colorMarcaSecundarioBento: "{{ default_color_marca_secundario_bento|escapejs }}",
         colorFondoBento: "{{ default_color_fondo_bento|escapejs }}",
         colorFondoOscuroBento: "{{ default_color_fondo_bento_oscuro|escapejs }}",
-        colorFondoKinetic: "{{ default_color_fondo_kinetic|escapejs }}",
         colorMarcaKinetic: "{{ default_color_marca_kinetic|escapejs }}",
         colorMarcaSecundarioKinetic: "{{ default_color_marca_secundario_kinetic|escapejs }}",
         colorMarcaLumina: "{{ default_color_marca_lumina|escapejs }}",
@@ -1830,7 +1838,7 @@
         },
         kinetic: {
             marca: "{{ configuracion_catalogo.color_marca_kinetic|escapejs }}",
-            fondo: "{{ configuracion_catalogo.color_fondo_kinetic|escapejs }}",
+            secundario: "{{ configuracion_catalogo.color_marca_secundario_kinetic|escapejs }}",
         },
         editorial: {
             marca: "{{ configuracion_catalogo.color_marca_editorial|escapejs }}",

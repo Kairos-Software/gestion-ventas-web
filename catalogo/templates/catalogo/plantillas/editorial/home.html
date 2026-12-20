@@ -8,7 +8,7 @@
     {% if mostrar_vidriera %}
     <!-- El recorrido: cada espacio es un tramo de muro; al bajar se camina de uno a otro.
          El muro, la luz y las sombras los dibuja editorial-atrio.js; sin eso quedan los de CSS. -->
-    <section class="at-recorrido" id="kcHero" style="--espacios:{{ espacios|length }}" data-tres="{% static 'catalogo/vendor/three-revista-0.170.0.min.js' %}" data-escena="{% static 'catalogo/js/editorial-atrio.js' %}"><div class="at-fijo">
+    <section class="at-recorrido" id="kcHero" style="--espacios:{{ espacios|length }}" data-tres="{% static 'catalogo/vendor/three-revista-0.170.0.min.js' %}" data-recorte="{% static 'catalogo/js/recorte.js' %}" data-escena="{% static 'catalogo/js/editorial-atrio.js' %}"><div class="at-fijo">
         {% for e in espacios %}{% with p=e.p %}<div class="at-espacio{% cycle '' ' at-espacio--cal' %}{% if not e.imagen_url %} at-espacio--solo{% endif %}" data-espacio>
             <div class="at-rotulo">
                 {% if forloop.first %}<h1 id="kcHeroTitulo"{% if config_catalogo.hero_titulo|length > 34 %} class="at-largo"{% endif %} style="--largo:{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial|palabra_larga }}">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>

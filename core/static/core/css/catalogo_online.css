@@ -272,6 +272,10 @@
 .co-paleta--atrio .co-paleta-muestra { border-right: 0.8rem solid var(--acento); background: linear-gradient(62deg, var(--sombra) 34%, var(--muro) 34.5%); color: var(--sobre); }
 .co-paleta--atrio .co-paleta-muestra b { font-size: 1.35rem; font-weight: 600; }
 .co-paleta--atrio .co-paleta-muestra i { border: 0; background: var(--cal); color: var(--texto); font-weight: 650; }
+/* Ronda: el borde del plato asomando sobre la mesa y el precio en la página clara */
+.co-paleta--ronda .co-paleta-muestra { background: radial-gradient(circle at 50% 4.9rem, var(--plato) 4.1rem, transparent 4.16rem) 0 0 / 100% 2.75rem no-repeat, var(--fondo); color: var(--letra); text-align: center; }
+.co-paleta--ronda .co-paleta-muestra b { padding: 1.2rem 0.6rem 0.4rem; font-size: 1.15rem; font-weight: 600; }
+.co-paleta--ronda .co-paleta-muestra i { border: 0; background: var(--mantel); color: var(--texto); font-weight: 650; text-align: left; }
 .co-color-control input[type="color"] {
     width: 40px; height: 32px; padding: 0; border: 1px solid var(--border-color); border-radius: 0.4rem; flex-shrink: 0;
 }
