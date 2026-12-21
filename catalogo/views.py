@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, Q, When
+from django.db.models import Case, Count, OuterRef, Q, Subquery, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -13,14 +13,17 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import DetailView, TemplateView
 
 from core.models import DatosEmpresa
+from core.permisos import chequear_permiso
 from productos.models import (
-    AplicacionOferta, CategoriaProducto, EstadoProducto, Producto, TipoOferta, TipoProducto, ofertas_vigentes_hoy,
+    AplicacionOferta, CategoriaProducto, EstadoProducto, Producto, ProductoImagen, TipoOferta, TipoProducto,
+    ofertas_vigentes_hoy,
 )
 
 from .models import (
     ConfiguracionCatalogo, PlantillaCatalogo, PosicionBanner, PosicionBannerBento,
     TipoSeleccionEditorial, TipoTileDestacado,
 )
+from .personalizacion import BORRADOR, limpiar_plato, limpiar_revista, url_foto
 from .templatetags.catalogo_formato import precio
 from .tintas import frente, mesa, muros, tintas
 from .utils import google_maps_link, wa_link_ar
@@ -69,6 +72,16 @@ def _categorias_publicadas():
     )
 
 
+def _fotos_de_categorias():
+    """La foto de un producto publicado de cada categoría (primero los destacados), en una sola consulta."""
+    primera = ProductoImagen.objects.filter(
+        producto__categoria=OuterRef('pk'), producto__publicado=True, producto__es_paquete=False,
+        producto__estado__in=ESTADOS_VISIBLES_CATALOGO,
+    ).order_by('-producto__destacado', 'producto__nombre', *ProductoImagen._meta.ordering).values('imagen')[:1]
+    fotos = CategoriaProducto.objects.filter(activo=True).annotate(foto=Subquery(primera)).values_list('slug', 'foto')
+    return {slug: url_foto(foto) for slug, foto in fotos if foto}
+
+
 def _filtro_busqueda(q):
     """
     Filtro de búsqueda del catálogo público — no solo nombre, para que
@@ -96,6 +109,9 @@ def _contexto_base(request):
     """
     empresa = DatosEmpresa.get_solo()
     config = _config(request)
+    for campo, valor in (_borrador(request).get('empresa') or {}).items():
+        if campo in ('nombre_comercial', 'eslogan', 'domicilio', 'telefono', 'email'):
+            setattr(empresa, campo, str(valor).strip())      # solo para esta página: no se guarda
     ofertas = ofertas_vigentes_hoy()
     ctx = {
         'empresa': empresa,
@@ -122,6 +138,7 @@ def _contexto_base(request):
         'default_nav_tienda': ConfiguracionCatalogo.DEFAULT_NAV_TIENDA,
         'ofertas_umbral_json': _ofertas_umbral_automaticas_json(ofertas),
         'ofertas_nxm_json': _ofertas_nxm_automaticas_json(ofertas),
+        'hay_ofertas': bool(ofertas),
         # Franja de anuncios arriba del header — vale para las 3 vistas
         # públicas (no solo la home), mismo criterio que el header/footer
         # compartidos. Exclusiva de "bento" por ahora.
@@ -135,6 +152,11 @@ def _contexto_base(request):
     if plantilla in TONOS_POR_PLANTILLA:
         nombre, calcular = TONOS_POR_PLANTILLA[plantilla]
         ctx[nombre] = calcular(getattr(config, f'color_marca_{plantilla}'), getattr(config, f'color_marca_secundario_{plantilla}'))
+    # Lo que el negocio armó a su gusto en la revista o en el plato.
+    if plantilla == PlantillaCatalogo.IMPRENTA:
+        ctx['armado'] = limpiar_revista(config.imprenta_revista)
+    elif plantilla == PlantillaCatalogo.KINETIC:
+        ctx['armado'] = limpiar_plato(config.kinetic_plato)
     return ctx, ofertas
 
 
@@ -146,10 +168,26 @@ TONOS_POR_PLANTILLA = {
 }
 
 
+def _borrador(request):
+    """Lo que se está editando en el panel sin guardar. Solo en la vista previa (?borrador=1) de quien puede editar."""
+    if 'borrador' in request.GET and request.user.is_authenticated:
+        borrador = request.session.get(BORRADOR)
+        if isinstance(borrador, dict) and chequear_permiso(request.user, 'editar_catalogo'):
+            return borrador
+    return {}
+
+
 def _config(request):
     """La configuración del catálogo, leída una sola vez por visita."""
     if not hasattr(request, '_config_catalogo'):
-        request._config_catalogo = ConfiguracionCatalogo.get_solo()
+        config = request._config_catalogo = ConfiguracionCatalogo.get_solo()
+        borrador = _borrador(request)
+        if borrador:
+            from .views_config import DatoInvalido, aplicar_al_catalogo   # views_config importa de acá
+            try:
+                aplicar_al_catalogo(config, borrador)
+            except DatoInvalido:
+                pass     # un producto elegido se despublicó mientras tanto: queda lo que se llegó a aplicar
     return request._config_catalogo
 
 
@@ -496,11 +534,32 @@ def _espacios(config, ofertas, selecciones, *listas):
     return espacios
 
 
+def _elegidos(ofertas, ids):
+    """Los productos que eligió el negocio y siguen a la venta, por id. Una sola consulta, o ninguna."""
+    ids = {pk for pk in ids if pk}
+    elegidos = {p.pk: p for p in _productos_publicados_base().filter(pk__in=ids)} if ids else {}
+    for p in elegidos.values():
+        p.oferta_info = _info_oferta(p, ofertas)
+        p.disponible_compra = _disponible_compra(p)
+    return elegidos
+
+
 def _ronda(config, ofertas, *listas):
     """
-    Lo que va sobre la mesa giratoria de Ronda: hasta siete productos con
-    foto. Abre el elegido en el panel y siguen los de `listas`, en orden.
+    Lo que va sobre el plato giratorio de Ronda: lo que puso el negocio en el
+    panel, con su foto propia si la cargó o, si no puso nada, hasta siete
+    productos con foto, que abre el elegido y siguen los de `listas`.
     """
+    puestas = limpiar_plato(config.kinetic_plato)['piezas']
+    elegidos = _elegidos(ofertas, [pieza['producto'] for pieza in puestas])
+    armadas = []
+    for pieza in puestas:
+        p = elegidos.get(pieza['producto'])
+        foto = url_foto(pieza['foto']) or (p.imagenes.all()[0].imagen.url if p and p.imagenes.all() else '')
+        if foto:
+            armadas.append({'p': p, 'foto': foto})
+    if armadas:
+        return armadas
     piezas = {}
     if config.kinetic_portada_producto_id:
         elegido = _productos_publicados_base().filter(pk=config.kinetic_portada_producto_id).first()
@@ -511,7 +570,7 @@ def _ronda(config, ofertas, *listas):
     for lista in listas:
         for p in lista:
             piezas.setdefault(p.pk, p)
-    return [p for p in piezas.values() if p.imagenes.all()][:7]
+    return [{'p': p, 'foto': p.imagenes.all()[0].imagen.url} for p in piezas.values() if p.imagenes.all()][:7]
 
 
 def _disponible_compra(producto, combinacion=None):
@@ -790,6 +849,7 @@ class CatalogoHomeView(TemplateView):
                     '?' + _url_con(get, pagina=str(pagina.next_page_number())) + '#kcCatalogo' if pagina.has_next() else ''
                 )
 
+        hay_combos = bool(paquetes)
         if mostrar_paquetes:
             if seccion == 'ofertas':
                 paquetes = [pq for pq in paquetes if pq.oferta_info]
@@ -841,6 +901,10 @@ class CatalogoHomeView(TemplateView):
              'url': '?' + _url_toggle(get, 'categoria', c.slug) + '#kcCatalogo', 'cantidad': c.num_productos}
             for c in categorias_qs
         ]
+        if plantilla == PlantillaCatalogo.KINETIC:     # en Ronda cada categoría es un platito con un producto suyo
+            fotos = _fotos_de_categorias()
+            for c in categorias:
+                c['foto'] = fotos.get(c['slug'], '')
         tipos = [
             {'nombre': t.nombre, 'slug': t.slug, 'activa': t.slug in tipo_slugs,
              'url': '?' + _url_toggle(get, 'tipo', t.slug) + '#kcCatalogo', 'cantidad': t.num_productos,
@@ -924,6 +988,9 @@ class CatalogoHomeView(TemplateView):
             ctx['ronda'] = _ronda(config, ofertas, destacados_amplio, ofertas_destacadas_amplio, productos)
         if mostrar_vidriera and es_imprenta:
             ctx['colecciones_imprenta'] = _selecciones(config.colecciones_imprenta, 4)
+            paginas_revista = limpiar_revista(config.imprenta_revista)['paginas']
+            ctx['revista_elegidos'] = _elegidos(
+                ofertas, [pk for p in paginas_revista for pk in (p['producto'], *p['productos'])])
         # Categorías/marcas destacadas — accesos directos con imagen que
         # filtran el catálogo al click, exclusivos de "almacen" (en Bento
         # son redundantes: las categorías ya se navegan por el rail de
@@ -985,6 +1052,7 @@ class CatalogoHomeView(TemplateView):
             ctx['config_catalogo'].marcas_logo.filter(activo=True).exclude(logo='')
             if mostrar_vidriera else []
         )
+        ctx['hay_combos'] = hay_combos
         ctx['secciones'] = secciones
         ctx['seccion_activa'] = seccion
         ctx['mostrar_productos'] = mostrar_productos
@@ -1109,6 +1177,7 @@ class BuscarSugerenciasAjax(View):
 
 
 @method_decorator(ensure_csrf_cookie, name='dispatch')
+@method_decorator(xframe_options_sameorigin, name='dispatch')
 class ProductoDetalleView(DetailView):
     context_object_name = 'producto'
 

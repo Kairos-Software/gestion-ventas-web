@@ -24,6 +24,8 @@ from catalogo.models import (
     ConfiguracionCatalogo, PlantillaCatalogo, PosicionBanner,
     PosicionBannerBento, TipoTileDestacado,
 )
+from catalogo.personalizacion import BORRADOR, para_el_editor
+from catalogo.templatetags.catalogo_formato import precio
 from catalogo.tintas import paletas, paletas_atrio, paletas_ronda, paletas_vidriera
 
 
@@ -310,8 +312,11 @@ def catalogo_online(request):
         Producto.objects
         .filter(publicado=True, estado__in=[EstadoProducto.ACTIVO, EstadoProducto.AGOTADO])
         .order_by('es_paquete', 'nombre')
+        .prefetch_related('imagenes')
     )
     config_catalogo = ConfiguracionCatalogo.get_solo()
+    # Lo que quedó a medio editar en otra visita no tiene que aparecer en la vista previa.
+    request.session.pop(BORRADOR, None)
     # El color por default depende de la plantilla ACTIVA — si no, el
     # selector de color arranca mostrando naranja/navy (los de "almacen")
     # aunque el catálogo real esté en "bento"/"kinetic", y el preview en
@@ -438,6 +443,13 @@ def catalogo_online(request):
         'plantillas_catalogo':    PlantillaCatalogo.choices,
         'puede_editar_catalogo':  chequear_permiso(request.user, 'editar_catalogo'),
         'productos_para_hero':    productos_para_hero,
+        # Para elegir con la foto a la vista lo que va en el plato y en la revista.
+        'productos_para_elegir':  [{
+            'id': p.pk, 'nombre': p.nombre, 'combo': p.es_paquete,
+            'precio': f'${precio(p.precio_venta)}' if p.precio_venta is not None else '',
+            'foto': next((i.imagen.url for i in p.imagenes.all() if i.imagen), ''),
+        } for p in productos_para_hero],
+        'armado':                 para_el_editor(config_catalogo),
         'categorias_para_tiles':  CategoriaProducto.objects.filter(activo=True).order_by('orden', 'nombre'),
         'grupos_banners_almacen': grupos_banners_almacen,
         'grupos_tiles_almacen':   grupos_tiles_almacen,

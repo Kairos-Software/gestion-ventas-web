@@ -161,7 +161,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return `
                     <div class="notif-item ${!p.leido ? 'notif-item--no-leido' : ''} ${vendido ? 'notif-item--vendido' : ''} ${descartado ? 'notif-item--descartado' : ''}">
                         <div class="notif-item-top">
-                            <span class="notif-item-contacto">${p.contacto_nombre || p.contacto_telefono}</span>
+                            <span class="notif-item-contacto">${escapeHtml(p.contacto_nombre || p.contacto_telefono)}</span>
                             <span class="notif-item-fecha">${fmtFecha(p.fecha_alta)}</span>
                         </div>
                         <div class="notif-item-resumen">
@@ -179,8 +179,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
         }
 
-        let noLeidosPrevio = null; // null = todavía no hicimos el primer chequeo
-
         async function actualizarBadge() {
             try {
                 const res = await fetch(window.PEDIDOS_URLS.noLeidos);
@@ -189,18 +187,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 badge.textContent = data.no_leidos;
                 badge.hidden = !data.no_leidos;
 
-                // Avisa con un toast si aparecieron pedidos nuevos desde el
-                // último chequeo — así no hace falta refrescar la página ni
-                // abrir la campanita para enterarse. No en el primer chequeo
-                // (recién cargó la página, no es "nuevo").
-                if (noLeidosPrevio !== null && data.no_leidos > noLeidosPrevio && window.KaiToast) {
-                    const nuevos = data.no_leidos - noLeidosPrevio;
-                    KaiToast.show(
-                        nuevos === 1 ? 'Llegó un pedido nuevo del catálogo.' : `Llegaron ${nuevos} pedidos nuevos del catálogo.`,
-                        'info',
-                    );
-                }
-                noLeidosPrevio = data.no_leidos;
+                // El cartel y el sonido, que insisten mientras haya pedidos
+                // sin atender (ver aviso_pedidos.js).
+                if (window.KaiAvisoPedidos) KaiAvisoPedidos.actualizar(data);
 
                 // Si la campanita ya estaba abierta, refresca la lista sola
                 // en vez de dejar al usuario mirando algo desactualizado.
@@ -229,7 +218,16 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!isOpen) abrirLista();
         });
 
+        const verPedidos = document.getElementById('avisoPedidosVer');
+        if (verPedidos) verPedidos.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (!menu.classList.contains('open')) btn.click();
+            btn.focus();
+        });
+
         document.addEventListener('click', function (e) {
+            // La confirmación de Cancelar se abre encima: contestarla no es tocar afuera.
+            if (e.target.closest('.kai-confirm-overlay')) return;
             if (!btn.contains(e.target) && !menu.contains(e.target)) {
                 menu.classList.remove('open');
                 btn.setAttribute('aria-expanded', 'false');
@@ -290,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const data = await res.json();
                 if (data.ok) {
                     KaiToast.show(mensajeOk, 'success');
-                    abrirLista();
+                    actualizarBadge();   // también refresca la lista, que está abierta
                 } else {
                     KaiToast.show(data.error || 'No se pudo actualizar el pedido.', 'danger');
                 }

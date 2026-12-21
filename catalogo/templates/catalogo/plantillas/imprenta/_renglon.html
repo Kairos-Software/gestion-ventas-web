@@ -1,0 +1,8 @@
+{# Un renglón de la lista de precios: la letra lo une con su foto en la lámina #}{% with p=pieza.p f=pieza.p.imagenes.all.0 %}<li class="im-renglon{% if solo_lista %} im-renglon--estrella{% endif %}"{% if pieza.letra %} data-ref="{{ pieza.letra }}"{% endif %} data-carrito-slot>
+    {% if pieza.letra %}<b class="im-ref" aria-hidden="true">{{ pieza.letra }}</b>{% endif %}
+    <span class="im-mini im-foto" aria-hidden="true">{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
+    <div class="im-renglon-que"><h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>{% if p.oferta_info or pieza.nuevo or p.marca %}<p>{% if p.oferta_info %}<mark>{{ p.oferta_info.badge }}</mark> {% elif pieza.nuevo %}<mark>Nuevo</mark> {% endif %}{{ p.marca }}</p>{% endif %}</div>
+    <i class="im-guia" aria-hidden="true"></i>
+    {% include 'catalogo/plantillas/imprenta/_precio.html' %}
+    {% include 'catalogo/plantillas/imprenta/_comprar.html' with en_renglon=True %}
+</li>{% endwith %}

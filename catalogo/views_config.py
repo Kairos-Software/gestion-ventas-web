@@ -1,9 +1,13 @@
 import os
 import json
 import re
+import uuid
+from datetime import timedelta
 
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views import View
 from django.http import JsonResponse
 
@@ -19,6 +23,7 @@ from .models import (
     TickerMensajeKineticCatalogo, TileDestacadoCatalogo, TipoTileDestacado,
     TipoSeleccionEditorial,
 )
+from .personalizacion import BORRADOR, CARPETA_FOTOS, fotos_usadas, limpiar_plato, limpiar_revista, url_foto
 from .tintas import frente, mesa, muros, tintas
 from .views import _productos_publicados_base
 
@@ -43,6 +48,148 @@ MAX_SELECCIONES_EDITORIAL = 6
 MAX_COLECCIONES_IMPRENTA = 4
 
 
+class DatoInvalido(Exception):
+    """Algo de lo que mandó el panel no se puede guardar; el mensaje es para quien lo está editando."""
+
+
+def aplicar_al_catalogo(config, body):
+    """
+    Pasa a `config` lo que se editó en el panel, sin guardarlo. La usan las
+    dos puntas: guardar de verdad y la vista previa de lo que todavía no se
+    guardó, así lo que se prueba es exactamente lo que después se publica.
+    """
+    plantilla = body.get('plantilla') or PlantillaCatalogo.ALMACEN
+    if plantilla not in PlantillaCatalogo.values:
+        raise DatoInvalido('Plantilla inválida.')
+
+    color_marca = (body.get('color_marca') or '').strip()
+    if color_marca and not re.fullmatch(r'#[0-9a-fA-F]{6}', color_marca):
+        raise DatoInvalido('Color de marca inválido.')
+
+    color_marca_secundario = (body.get('color_marca_secundario') or '').strip()
+    if color_marca_secundario and not re.fullmatch(r'#[0-9a-fA-F]{6}', color_marca_secundario):
+        raise DatoInvalido('Color secundario inválido.')
+
+    colores_por_plantilla = {}
+    for campo in (
+        'color_marca_bento', 'color_marca_secundario_bento',
+        'color_marca_lumina', 'color_marca_secundario_lumina',
+        'color_marca_kinetic',
+        'color_marca_editorial', 'color_marca_secundario_editorial',
+        'color_fondo_bento', 'color_fondo_bento_oscuro',
+    ):
+        valor = (body.get(campo) or '').strip()
+        if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
+            raise DatoInvalido('Color inválido.')
+        colores_por_plantilla[campo] = valor
+
+    hero_producto_id = body.get('hero_producto') or None
+    hero_producto = None
+    if hero_producto_id:
+        hero_producto = _productos_publicados_base().filter(pk=hero_producto_id).first()
+        if not hero_producto:
+            raise DatoInvalido('Producto de hero inválido.')
+
+    hero_spot2_producto_id = body.get('hero_spot2_producto') or None
+    hero_spot2_producto = None
+    if hero_spot2_producto_id:
+        hero_spot2_producto = _productos_publicados_base().filter(pk=hero_spot2_producto_id).first()
+        if not hero_spot2_producto:
+            raise DatoInvalido('Producto de la tarjeta 2 del hero inválido.')
+
+    directo_hero_productos = {}
+    for numero in (1, 2, 3):
+        producto_id = body.get(f'directo_hero_producto{numero}') or None
+        producto = None
+        if producto_id:
+            producto = _productos_publicados_base().filter(pk=producto_id).first()
+            if not producto:
+                raise DatoInvalido(f'El producto {numero} de la vidriera ya no está publicado.')
+        directo_hero_productos[numero] = producto
+
+    # Imprenta, Atrio y Ronda: solo se tocan los datos que vienen en el pedido. Un
+    # panel que quedó abierto de antes (o en caché) no los manda, y no tiene
+    # que borrarlos.
+    imprenta = {}
+    for campo in ('color_marca_imprenta', 'color_marca_secundario_imprenta', 'color_marca_secundario_kinetic'):
+        if campo in body:
+            valor = (body[campo] or '').strip()
+            if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
+                raise DatoInvalido('Color inválido.')
+            imprenta[campo] = valor
+    for campo, que_es in (('imprenta_tapa_producto', 'de tapa de Imprenta'), ('imprenta_destacado1', 'grande 1 de Imprenta'),
+                          ('imprenta_destacado2', 'grande 2 de Imprenta'), ('imprenta_destacado3', 'grande 3 de Imprenta'),
+                          ('editorial_portada_producto', 'de la entrada de Atrio'),
+                          ('kinetic_portada_producto', 'que abre la portada de Ronda')):
+        if campo in body:
+            producto = None
+            if body[campo]:
+                producto = _productos_publicados_base().filter(pk=body[campo]).first()
+                if not producto:
+                    raise DatoInvalido(f'El producto {que_es} ya no está publicado.')
+            imprenta[campo] = producto
+    for campo in ('imprenta_revista_3d', 'editorial_recorrido_3d', 'kinetic_giro_3d'):
+        if campo in body:
+            imprenta[campo] = bool(body[campo])
+    for campo, limpiar in (('imprenta_revista', limpiar_revista), ('kinetic_plato', limpiar_plato)):
+        if campo in body:
+            imprenta[campo] = limpiar(body[campo])
+
+    for campo, valor in imprenta.items():
+        setattr(config, campo, valor)
+    config.plantilla          = plantilla
+    config.hero_titulo        = (body.get('hero_titulo') or '').strip()[:200]
+    config.hero_subtitulo     = (body.get('hero_subtitulo') or '').strip()
+    config.hero_producto      = hero_producto
+    config.hero_imagen_sin_fondo = bool(body.get('hero_imagen_sin_fondo'))
+    config.tiles_destacados_titulo = (body.get('tiles_destacados_titulo') or '').strip()[:100]
+    config.hero_spot2_producto = hero_spot2_producto
+    config.directo_hero_producto1 = directo_hero_productos[1]
+    config.directo_hero_producto2 = directo_hero_productos[2]
+    config.directo_hero_producto3 = directo_hero_productos[3]
+    config.sobre_nosotros     = (body.get('sobre_nosotros') or '').strip()
+    config.mostrar_historia_en_home = bool(body.get('mostrar_historia_en_home', True))
+    config.cta_final_titulo       = (body.get('cta_final_titulo') or '').strip()[:150]
+    config.cta_final_texto        = (body.get('cta_final_texto') or '').strip()[:250]
+    config.cta_final_boton_texto  = (body.get('cta_final_boton_texto') or '').strip()[:40]
+    config.cta_final_boton_url    = (body.get('cta_final_boton_url') or '').strip()[:300]
+    config.contacto_texto     = (body.get('contacto_texto') or '').strip()
+    config.color_marca        = color_marca
+    config.color_marca_secundario = color_marca_secundario
+    config.color_marca_bento              = colores_por_plantilla['color_marca_bento']
+    config.color_marca_secundario_bento   = colores_por_plantilla['color_marca_secundario_bento']
+    config.color_marca_lumina             = colores_por_plantilla['color_marca_lumina']
+    config.color_marca_secundario_lumina  = colores_por_plantilla['color_marca_secundario_lumina']
+    config.color_marca_kinetic            = colores_por_plantilla['color_marca_kinetic']
+    config.color_marca_editorial          = colores_por_plantilla['color_marca_editorial']
+    config.color_marca_secundario_editorial = colores_por_plantilla['color_marca_secundario_editorial']
+    config.color_fondo_bento              = colores_por_plantilla['color_fondo_bento']
+    config.color_fondo_bento_oscuro       = colores_por_plantilla['color_fondo_bento_oscuro']
+    config.kinetic_hero_stat1_titulo = (body.get('kinetic_hero_stat1_titulo') or '').strip()[:20]
+    config.kinetic_hero_stat1_valor  = (body.get('kinetic_hero_stat1_valor') or '').strip()[:40]
+    config.kinetic_hero_stat2_titulo = (body.get('kinetic_hero_stat2_titulo') or '').strip()[:20]
+    config.kinetic_hero_stat2_valor  = (body.get('kinetic_hero_stat2_valor') or '').strip()[:40]
+    config.kinetic_hero_stat3_titulo = (body.get('kinetic_hero_stat3_titulo') or '').strip()[:20]
+    config.kinetic_hero_stat3_valor  = (body.get('kinetic_hero_stat3_valor') or '').strip()[:40]
+    config.nav_catalogo_label = (body.get('nav_catalogo_label') or '').strip()[:30]
+    config.nav_ofertas_label  = (body.get('nav_ofertas_label') or '').strip()[:30]
+    config.nav_combos_label   = (body.get('nav_combos_label') or '').strip()[:30]
+    config.nav_tienda_label   = (body.get('nav_tienda_label') or '').strip()[:30]
+
+    config.institucional_titulo = (body.get('institucional_titulo') or '').strip()[:200]
+    config.institucional_bajada = (body.get('institucional_bajada') or '').strip()
+    config.destacado1_titulo = (body.get('destacado1_titulo') or '').strip()[:80]
+    config.destacado1_texto  = (body.get('destacado1_texto') or '').strip()[:200]
+    config.destacado2_titulo = (body.get('destacado2_titulo') or '').strip()[:80]
+    config.destacado2_texto  = (body.get('destacado2_texto') or '').strip()[:200]
+    config.destacado3_titulo = (body.get('destacado3_titulo') or '').strip()[:80]
+    config.destacado3_texto  = (body.get('destacado3_texto') or '').strip()[:200]
+    config.horarios_texto = (body.get('horarios_texto') or '').strip()
+    config.instagram_url  = (body.get('instagram_url') or '').strip()[:200]
+    config.facebook_url   = (body.get('facebook_url') or '').strip()[:200]
+    config.tiktok_url     = (body.get('tiktok_url') or '').strip()[:200]
+
+
 class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
     """POST JSON con los textos y la plantilla del catálogo público (crea o actualiza el único registro)."""
 
@@ -55,137 +202,70 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
         except json.JSONDecodeError:
             return JsonResponse({'error': 'JSON inválido.'}, status=400)
 
-        plantilla = body.get('plantilla') or PlantillaCatalogo.ALMACEN
-        if plantilla not in PlantillaCatalogo.values:
-            return JsonResponse({'error': 'Plantilla inválida.'}, status=400)
-
-        color_marca = (body.get('color_marca') or '').strip()
-        if color_marca and not re.fullmatch(r'#[0-9a-fA-F]{6}', color_marca):
-            return JsonResponse({'error': 'Color de marca inválido.'}, status=400)
-
-        color_marca_secundario = (body.get('color_marca_secundario') or '').strip()
-        if color_marca_secundario and not re.fullmatch(r'#[0-9a-fA-F]{6}', color_marca_secundario):
-            return JsonResponse({'error': 'Color secundario inválido.'}, status=400)
-
-        colores_por_plantilla = {}
-        for campo in (
-            'color_marca_bento', 'color_marca_secundario_bento',
-            'color_marca_lumina', 'color_marca_secundario_lumina',
-            'color_marca_kinetic',
-            'color_marca_editorial', 'color_marca_secundario_editorial',
-            'color_fondo_bento', 'color_fondo_bento_oscuro',
-        ):
-            valor = (body.get(campo) or '').strip()
-            if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
-                return JsonResponse({'error': 'Color inválido.'}, status=400)
-            colores_por_plantilla[campo] = valor
-
-        hero_producto_id = body.get('hero_producto') or None
-        hero_producto = None
-        if hero_producto_id:
-            hero_producto = _productos_publicados_base().filter(pk=hero_producto_id).first()
-            if not hero_producto:
-                return JsonResponse({'error': 'Producto de hero inválido.'}, status=400)
-
-        hero_spot2_producto_id = body.get('hero_spot2_producto') or None
-        hero_spot2_producto = None
-        if hero_spot2_producto_id:
-            hero_spot2_producto = _productos_publicados_base().filter(pk=hero_spot2_producto_id).first()
-            if not hero_spot2_producto:
-                return JsonResponse({'error': 'Producto de la tarjeta 2 del hero inválido.'}, status=400)
-
-        directo_hero_productos = {}
-        for numero in (1, 2, 3):
-            producto_id = body.get(f'directo_hero_producto{numero}') or None
-            producto = None
-            if producto_id:
-                producto = _productos_publicados_base().filter(pk=producto_id).first()
-                if not producto:
-                    return JsonResponse({'error': f'El producto {numero} de la vidriera ya no está publicado.'}, status=400)
-            directo_hero_productos[numero] = producto
-
-        # Imprenta, Atrio y Ronda: solo se tocan los datos que vienen en el pedido. Un
-        # panel que quedó abierto de antes (o en caché) no los manda, y no tiene
-        # que borrarlos.
-        imprenta = {}
-        for campo in ('color_marca_imprenta', 'color_marca_secundario_imprenta', 'color_marca_secundario_kinetic'):
-            if campo in body:
-                valor = (body[campo] or '').strip()
-                if valor and not re.fullmatch(r'#[0-9a-fA-F]{6}', valor):
-                    return JsonResponse({'error': 'Color inválido.'}, status=400)
-                imprenta[campo] = valor
-        for campo, que_es in (('imprenta_tapa_producto', 'de tapa de Imprenta'), ('imprenta_destacado1', 'grande 1 de Imprenta'),
-                              ('imprenta_destacado2', 'grande 2 de Imprenta'), ('imprenta_destacado3', 'grande 3 de Imprenta'),
-                              ('editorial_portada_producto', 'de la entrada de Atrio'),
-                              ('kinetic_portada_producto', 'que abre la portada de Ronda')):
-            if campo in body:
-                producto = None
-                if body[campo]:
-                    producto = _productos_publicados_base().filter(pk=body[campo]).first()
-                    if not producto:
-                        return JsonResponse({'error': f'El producto {que_es} ya no está publicado.'}, status=400)
-                imprenta[campo] = producto
-        for campo in ('imprenta_revista_3d', 'editorial_recorrido_3d', 'kinetic_giro_3d'):
-            if campo in body:
-                imprenta[campo] = bool(body[campo])
-
         config = ConfiguracionCatalogo.get_solo()
-        for campo, valor in imprenta.items():
-            setattr(config, campo, valor)
-        config.plantilla          = plantilla
-        config.hero_titulo        = (body.get('hero_titulo') or '').strip()
-        config.hero_subtitulo     = (body.get('hero_subtitulo') or '').strip()
-        config.hero_producto      = hero_producto
-        config.hero_imagen_sin_fondo = bool(body.get('hero_imagen_sin_fondo'))
-        config.tiles_destacados_titulo = (body.get('tiles_destacados_titulo') or '').strip()
-        config.hero_spot2_producto = hero_spot2_producto
-        config.directo_hero_producto1 = directo_hero_productos[1]
-        config.directo_hero_producto2 = directo_hero_productos[2]
-        config.directo_hero_producto3 = directo_hero_productos[3]
-        config.sobre_nosotros     = (body.get('sobre_nosotros') or '').strip()
-        config.mostrar_historia_en_home = bool(body.get('mostrar_historia_en_home', True))
-        config.cta_final_titulo       = (body.get('cta_final_titulo') or '').strip()[:150]
-        config.cta_final_texto        = (body.get('cta_final_texto') or '').strip()[:250]
-        config.cta_final_boton_texto  = (body.get('cta_final_boton_texto') or '').strip()[:40]
-        config.cta_final_boton_url    = (body.get('cta_final_boton_url') or '').strip()[:300]
-        config.contacto_texto     = (body.get('contacto_texto') or '').strip()
-        config.color_marca        = color_marca
-        config.color_marca_secundario = color_marca_secundario
-        config.color_marca_bento              = colores_por_plantilla['color_marca_bento']
-        config.color_marca_secundario_bento   = colores_por_plantilla['color_marca_secundario_bento']
-        config.color_marca_lumina             = colores_por_plantilla['color_marca_lumina']
-        config.color_marca_secundario_lumina  = colores_por_plantilla['color_marca_secundario_lumina']
-        config.color_marca_kinetic            = colores_por_plantilla['color_marca_kinetic']
-        config.color_marca_editorial          = colores_por_plantilla['color_marca_editorial']
-        config.color_marca_secundario_editorial = colores_por_plantilla['color_marca_secundario_editorial']
-        config.color_fondo_bento              = colores_por_plantilla['color_fondo_bento']
-        config.color_fondo_bento_oscuro       = colores_por_plantilla['color_fondo_bento_oscuro']
-        config.kinetic_hero_stat1_titulo = (body.get('kinetic_hero_stat1_titulo') or '').strip()[:20]
-        config.kinetic_hero_stat1_valor  = (body.get('kinetic_hero_stat1_valor') or '').strip()[:40]
-        config.kinetic_hero_stat2_titulo = (body.get('kinetic_hero_stat2_titulo') or '').strip()[:20]
-        config.kinetic_hero_stat2_valor  = (body.get('kinetic_hero_stat2_valor') or '').strip()[:40]
-        config.kinetic_hero_stat3_titulo = (body.get('kinetic_hero_stat3_titulo') or '').strip()[:20]
-        config.kinetic_hero_stat3_valor  = (body.get('kinetic_hero_stat3_valor') or '').strip()[:40]
-        config.nav_catalogo_label = (body.get('nav_catalogo_label') or '').strip()[:30]
-        config.nav_ofertas_label  = (body.get('nav_ofertas_label') or '').strip()[:30]
-        config.nav_combos_label   = (body.get('nav_combos_label') or '').strip()[:30]
-        config.nav_tienda_label   = (body.get('nav_tienda_label') or '').strip()[:30]
-
-        config.institucional_titulo = (body.get('institucional_titulo') or '').strip()
-        config.institucional_bajada = (body.get('institucional_bajada') or '').strip()
-        config.destacado1_titulo = (body.get('destacado1_titulo') or '').strip()[:80]
-        config.destacado1_texto  = (body.get('destacado1_texto') or '').strip()[:200]
-        config.destacado2_titulo = (body.get('destacado2_titulo') or '').strip()[:80]
-        config.destacado2_texto  = (body.get('destacado2_texto') or '').strip()[:200]
-        config.destacado3_titulo = (body.get('destacado3_titulo') or '').strip()[:80]
-        config.destacado3_texto  = (body.get('destacado3_texto') or '').strip()[:200]
-        config.horarios_texto = (body.get('horarios_texto') or '').strip()
-        config.instagram_url  = (body.get('instagram_url') or '').strip()[:200]
-        config.facebook_url   = (body.get('facebook_url') or '').strip()[:200]
-        config.tiktok_url     = (body.get('tiktok_url') or '').strip()[:200]
+        fotos_antes = fotos_usadas(config.imprenta_revista, config.kinetic_plato)
+        try:
+            aplicar_al_catalogo(config, body)
+        except DatoInvalido as e:
+            return JsonResponse({'error': str(e)}, status=400)
         config.save()
-
+        request.session.pop(BORRADOR, None)
+        _borrar_fotos_sueltas(fotos_antes, fotos_usadas(config.imprenta_revista, config.kinetic_plato))
         return JsonResponse({'ok': True})
+
+
+def _borrar_fotos_sueltas(antes, ahora):
+    """Las que se sacaron de la revista o del plato, y las que se subieron hace días y nunca se guardaron."""
+    sueltas = antes - ahora
+    if default_storage.exists(CARPETA_FOTOS):
+        ayer = timezone.now() - timedelta(days=1)
+        for nombre in default_storage.listdir(CARPETA_FOTOS)[1]:
+            ruta = CARPETA_FOTOS + nombre
+            if ruta not in ahora and default_storage.get_modified_time(ruta) < ayer:
+                sueltas.add(ruta)
+    for ruta in sueltas:
+        default_storage.delete(ruta)
+
+
+class CatalogoConfigBorradorAjax(LoginRequiredMixin, View):
+    """
+    POST JSON con lo mismo que Guardar: queda en la sesión de quien edita y
+    solo lo ve su vista previa (?borrador=1, ver _config en views.py). El
+    catálogo público no cambia.
+    """
+
+    def post(self, request):
+        if not chequear_permiso(request.user, 'editar_catalogo'):
+            return JsonResponse({'error': 'Sin permiso.'}, status=403)
+        try:
+            body = json.loads(request.body)
+            aplicar_al_catalogo(ConfiguracionCatalogo.get_solo(), body)
+        except json.JSONDecodeError:
+            return JsonResponse({'error': 'JSON inválido.'}, status=400)
+        except DatoInvalido as e:
+            return JsonResponse({'error': str(e)}, status=400)
+        request.session[BORRADOR] = body
+        return JsonResponse({'ok': True})
+
+
+class CatalogoConfigFotoAjax(LoginRequiredMixin, View):
+    """POST (FormData, campo 'imagen') = sube una foto para la revista o el plato. Queda usada recién al guardar."""
+
+    def post(self, request):
+        if not chequear_permiso(request.user, 'editar_catalogo'):
+            return JsonResponse({'error': 'Sin permiso.'}, status=403)
+        archivo = request.FILES.get('imagen')
+        if not archivo:
+            return JsonResponse({'error': 'No se recibió ningún archivo.'}, status=400)
+        if os.path.splitext(archivo.name)[1].lower() not in EXTENSIONES_PERMITIDAS:
+            return JsonResponse({'error': 'Usá JPG, PNG o WEBP.'}, status=400)
+        try:
+            archivo = comprimir_imagen_subida(archivo)
+        except OSError:      # no es una imagen o está cortada
+            return JsonResponse({'error': 'No se pudo leer esa imagen. Probá con otra.'}, status=400)
+        ext = os.path.splitext(archivo.name)[1].lower()
+        ruta = default_storage.save(f'{CARPETA_FOTOS}{uuid.uuid4().hex}{ext}', archivo)
+        return JsonResponse({'ok': True, 'foto': ruta, 'imagen_url': url_foto(ruta)})
 
 
 class CatalogoConfigHeroImagenAjax(LoginRequiredMixin, View):

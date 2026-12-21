@@ -1,24 +1,26 @@
 {% extends 'catalogo/plantillas/kinetic/base.html' %}
-{% load static catalogo_atrio catalogo_formato catalogo_ronda catalogo_vidriera kai_formato %}
+{% load estaticos catalogo_atrio catalogo_formato catalogo_ronda catalogo_vidriera kai_formato %}
 
-{% block mesa %}{% if mostrar_vidriera and ronda and config_catalogo.kinetic_giro_3d %} data-mesa{% endif %}{% endblock %}
+{% block mesa %}{% if mostrar_vidriera and ronda and config_catalogo.kinetic_giro_3d %} data-mesa="{{ armado.arriba|yesno:'arriba,sentada' }}"{% endif %}{% endblock %}
+{% block bandeja %}{% if total_productos or filtros_activos %}<button type="button" data-hoja="rdElegir"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h9m6 0h3M3 17h3m6 0h9"/><circle cx="15" cy="7" r="2.75"/><circle cx="9" cy="17" r="2.75"/></svg><span>Filtrar</span>{% if filtros_activos or orden_activo %}<i><span class="rd-oculto">(hay filtros puestos)</span></i>{% endif %}</button>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block hojas %}{% include 'catalogo/plantillas/kinetic/_elegir.html' %}{% endblock %}
 
 {% block content %}
 <main>
     {% if mostrar_vidriera %}
     <!-- La mesa giratoria. Sin 3D se ve el plato desde arriba, con el producto que abre; el 3D lo
          dibuja kinetic-ronda.js por detrás, y los enlaces de cada producto quedan encima. -->
-    <section class="rd-portada" id="kcHero" data-tres="{% static 'catalogo/vendor/three-revista-0.170.0.min.js' %}" data-recorte="{% static 'catalogo/js/recorte.js' %}" data-escena="{% static 'catalogo/js/kinetic-ronda.js' %}"><div class="rd-fijo">
+    <section class="rd-portada" id="kcHero" data-tres="{% estatico 'catalogo/vendor/three-revista-0.170.0.min.js' %}" data-recorte="{% estatico 'catalogo/js/recorte.js' %}" data-escena="{% estatico 'catalogo/js/kinetic-ronda.js' %}"><div class="rd-fijo">
         <div class="rd-fondo"{% if config_catalogo.kinetic_hero_fondo %} style="--foto:url('{{ config_catalogo.kinetic_hero_fondo.url }}')"{% endif %}></div>
         <div class="rd-titular">
             <h1 id="kcHeroTitulo"{% if config_catalogo.hero_titulo|length > 34 %} class="rd-largo"{% endif %} style="--largo:{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial|palabra_larga }}">{{ config_catalogo.hero_titulo|default:empresa.nombre_comercial }}</h1>
             <p id="kcHeroSubtitulo"{% if config_catalogo.hero_subtitulo|length > 120 %} class="rd-largo"{% endif %}>{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo }}</p>
         </div>
-        {% texto_del_borde ticker_mensajes_kinetic empresa.nombre_comercial as texto %}
-        <div class="rd-mesa" data-borde="{{ texto }}"><div class="rd-plato rd-plato--escrito">{% borde texto %}{% for p in ronda %}<a href="{% url 'catalogo:producto_detalle' p.pk %}" class="rd-puesto" data-puesto aria-label="{{ p.nombre }}" draggable="false"{% if not forloop.first %} hidden{% endif %}><img src="{{ p.imagenes.all.0.imagen.url }}" alt="" decoding="async" draggable="false"{% if not forloop.first %} loading="lazy"{% endif %}></a>{% endfor %}</div></div>
+        {% texto_del_borde armado.borde ticker_mensajes_kinetic empresa.nombre_comercial as texto %}
+        <div class="rd-mesa" data-borde="{{ texto }}" data-material="{{ armado.material }}" data-giro="{{ armado.giro }}"><div class="rd-plato rd-plato--escrito">{% borde texto %}{% for pieza in ronda %}{% if pieza.p %}<a href="{% url 'catalogo:producto_detalle' pieza.p.pk %}" class="rd-puesto" data-puesto aria-label="{{ pieza.p.nombre }}" draggable="false"{% if not forloop.first %} hidden{% endif %}><img src="{{ pieza.foto }}" alt="" decoding="async" draggable="false"{% if not forloop.first %} loading="lazy"{% endif %}></a>{% else %}<span class="rd-puesto" data-puesto{% if not forloop.first %} hidden{% endif %}><img src="{{ pieza.foto }}" alt="" decoding="async" draggable="false"{% if not forloop.first %} loading="lazy"{% endif %}></span>{% endif %}{% endfor %}</div></div>
         <a href="#kcCatalogo" class="rd-centro" tabindex="-1" aria-hidden="true"><b>{{ total_catalogo }}</b> producto{{ total_catalogo|pluralize }}<span>Ver todo</span></a>
         <div class="rd-cartel">
-            <div class="rd-cartel-fichas">{% for p in ronda %}<div data-cartel{% if not forloop.first %} hidden{% endif %}><p class="rd-cartel-nombre"><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></p>{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div>{% endfor %}</div>
+            <div class="rd-cartel-fichas">{% for pieza in ronda %}<div data-cartel{% if not forloop.first %} hidden{% endif %}>{% if pieza.p %}{% with p=pieza.p %}<p class="rd-cartel-nombre"><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></p>{% if armado.precio %}{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}{% endif %}{% endwith %}{% endif %}</div>{% endfor %}</div>
             {% if ronda|length > 1 %}<div class="rd-mandos" role="group" aria-label="Girar la mesa"><button type="button" class="rd-icono" data-girar="-1" aria-label="Producto anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button><button type="button" class="rd-icono rd-pausa" id="rdPausa" aria-label="Detener el giro" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path class="rd-ico-pausa" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/><path class="rd-ico-sigue" d="M8 5v14l11-7z"/></svg></button><button type="button" class="rd-icono" data-girar="1" aria-label="Producto siguiente"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h15m-6-7 7 7-7 7"/></svg></button></div>{% endif %}
             <a href="#kcCatalogo" class="rd-boton rd-boton--grande rd-bajar">{% if total_catalogo > 1 %}Ver los {{ total_catalogo }} productos{% else %}Ver el catálogo{% endif %}</a>
         </div>
@@ -29,55 +31,50 @@
 
     {% if mostrar_vidriera and ticker_mensajes_kinetic %}<ul class="rd-avisos" aria-label="Avisos">{% for a in ticker_mensajes_kinetic %}<li>{{ a.texto }}</li>{% endfor %}</ul>{% endif %}
 
-    {% if mostrar_vidriera and ofertas_destacadas_amplio and not orden_activo %}
-    <section class="rd-ofertas" data-carrusel>
-        <header class="rd-titulo"><h2>En oferta</h2>{% for o in ofertas_umbral %}<p>Desde ${{ o.monto_minimo|precio }} tenés {{ o.porcentaje|cantidad }}% menos en todo el pedido.</p>{% endfor %}{% include 'catalogo/plantillas/kinetic/_flechas.html' with que='ofertas' %}</header>
-        <div class="rd-pista" data-pista tabindex="-1">{% for p in ofertas_destacadas_amplio %}<article class="rd-pieza rd-oferta">
-            <div class="rd-plato rd-plato--escrito" data-plato>{% borde p.oferta_info.badge 6 %}{% with f=p.imagenes.all.0 %}{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span aria-hidden="true" style="--largo:{{ p.nombre|palabra_larga }}">{{ p.nombre }}</span>{% endif %}{% endwith %}</div>
-            <div class="rd-pieza-datos"><p class="rd-oferta-cual">{{ p.oferta_info.badge }}</p><h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
-            <div class="rd-cobro">{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div></div>
+    {% if mostrar_vidriera and ofertas_destacadas_amplio and not orden_activo and armado.secciones.ofertas.ver %}
+    <!-- Las ofertas pasan en una cinta, despacio. Se puede frenar, arrastrar o pasar con las flechas -->
+    <section class="rd-ofertas" data-cinta>
+        <header class="rd-titulo"><h2>{{ armado.secciones.ofertas.rotulo }}</h2>{% for o in ofertas_umbral %}<p>Desde ${{ o.monto_minimo|precio }} tenés {{ o.porcentaje|cantidad }}% menos en todo el pedido.</p>{% endfor %}</header>
+        <div class="rd-cinta" data-pista tabindex="-1">{% for p in ofertas_destacadas_amplio %}<article class="rd-pieza">
+            <div class="rd-apoyo">{% with f=p.imagenes.all.0 %}<div class="rd-plato rd-plato--escrito" data-plato>{% borde p.oferta_info.badge 6 %}{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span aria-hidden="true" style="--largo:{{ p.nombre|palabra_larga }}">{{ p.nombre }}</span>{% endif %}</div>{% endwith %}</div>
+            {% include 'catalogo/plantillas/kinetic/_servir.html' %}
+            <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+            <p class="rd-nota">{% if p.oferta_info.oferta.tipo == 'nxm' %}Llevás {{ p.oferta_info.oferta.cantidad_lleva }}, pagás {{ p.oferta_info.oferta.cantidad_paga }}{% elif p.oferta_info.precio_final and p.oferta_info.precio_final != p.precio_venta %}<b>{{ p.oferta_info.badge }}</b> Antes <s>${{ p.precio_venta|precio }}</s>{% else %}{{ p.oferta_info.badge }}{% endif %}</p>
         </article>{% endfor %}</div>
+        <div class="rd-mandos" role="group" aria-label="Mover las ofertas" hidden><button type="button" class="rd-icono" data-mover="-1" aria-label="Ver ofertas anteriores"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button><button type="button" class="rd-icono rd-pausa" data-pausa aria-label="Detener la cinta" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path class="rd-ico-pausa" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/><path class="rd-ico-sigue" d="M8 5v14l11-7z"/></svg></button><button type="button" class="rd-icono" data-mover="1" aria-label="Ver más ofertas"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h15m-6-7 7 7-7 7"/></svg></button></div>
     </section>
     {% endif %}
 
     <section class="rd-catalogo" id="kcCatalogo">
+        <div class="rd-orilla" aria-hidden="true"></div>
+        {% if categorias %}{% include 'catalogo/plantillas/kinetic/_platitos.html' %}{% endif %}
         <header class="rd-titulo">
-            <h2>{% if total_productos == 0 %}Sin resultados{% elif filtros_activos %}{% with n=total_sin_combos|default:total_productos %}{{ n }} resultado{{ n|pluralize }}{% endwith %}{% elif seccion_activa == 'ofertas' %}En oferta{% elif seccion_activa == 'paquetes' %}Combos{% else %}Todo el catálogo{% endif %}</h2>
-            {% if mostrar_productos and productos %}<form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="rd-orden">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}{% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}{% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
-                <label for="ordenSelect">Ordenar por</label><select name="orden" id="ordenSelect" onchange="this.form.submit()"><option value="">Relevancia</option><option value="precio_asc" {% if orden_activo == 'precio_asc' %}selected{% endif %}>Menor precio</option><option value="precio_desc" {% if orden_activo == 'precio_desc' %}selected{% endif %}>Mayor precio</option><option value="nuevos" {% if orden_activo == 'nuevos' %}selected{% endif %}>Más nuevos</option></select></form>{% endif %}
-            {% if filtros_activos %}<p class="rd-activos">{% for f in filtros_activos %}<a href="?{{ f.quitar }}" aria-label="Quitar filtro {{ f.etiqueta }}">{{ f.etiqueta }} <span aria-hidden="true">×</span></a>{% endfor %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="rd-limpiar">Quitar todo</a></p>{% endif %}
+            <h2>{% if total_productos == 0 %}Sin resultados{% elif filtros_activos %}{% with n=total_sin_combos|default:total_productos %}{{ n }} resultado{{ n|pluralize }}{% endwith %}{% elif seccion_activa == 'ofertas' %}{{ armado.secciones.ofertas.rotulo }}{% elif seccion_activa == 'paquetes' %}{{ armado.secciones.combos.rotulo }}{% else %}{{ armado.secciones.productos.rotulo }}{% endif %}</h2>
+            {% if filtros_activos %}<p class="rd-fichas">{% for f in filtros_activos %}<a href="?{{ f.quitar }}" aria-label="Quitar filtro {{ f.etiqueta }}">{{ f.etiqueta }} <span aria-hidden="true">×</span></a>{% endfor %}</p>{% endif %}
+            {% if mostrar_productos and productos and total_catalogo > 4 %}<button type="button" class="rd-boton rd-boton--hueco" data-hoja="rdElegir">Ordenar y filtrar</button>{% endif %}
         </header>
-
-        {% if categorias or marcas %}<div class="rd-barra">
-            {% if categorias %}<nav class="rd-indice" aria-label="Categorías"><a href="{% url 'catalogo:home' %}#kcCatalogo"{% if not filtros_activos and seccion_activa == 'todos' %} aria-current="true"{% endif %}>Todo</a>{% for cat in categorias %}<a href="{{ cat.url }}"{% if cat.activa %} aria-current="true"{% endif %}>{{ cat.nombre }} <small>{{ cat.cantidad }}</small></a>{% endfor %}</nav>{% endif %}
-            {% if total_catalogo > 8 and total_productos %}<details class="rd-filtros"><summary>Filtros{% if marca_activa or tipo_activo or precio_min or precio_max %} <span class="rd-oculto">(hay filtros puestos)</span><i aria-hidden="true"></i>{% endif %}</summary><div>
-                {% if tipos %}<h3>Tipo</h3><p>{% for t in tipos %}<a href="{{ t.url }}"{% if t.activa %} aria-current="true"{% endif %}>{{ t.nombre }}</a>{% endfor %}</p>{% endif %}
-                {% if marcas %}<h3>Marca</h3><p>{% for m in marcas %}<a href="{{ m.url }}"{% if m.activa %} aria-current="true"{% endif %}>{{ m.nombre }}</a>{% endfor %}</p>{% endif %}
-                <h3>Precio</h3><form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="rd-precios">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}{% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
-                    <input type="number" name="precio_min" min="0" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" value="{{ request.GET.precio_min }}"><input type="number" name="precio_max" min="0" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" value="{{ request.GET.precio_max }}"><button class="rd-boton">Aplicar</button></form></div></details>{% endif %}
-        </div>{% endif %}
 
         {% if total_productos == 0 %}<p class="rd-vacio">{% if filtros_activos %}No hay productos con esa búsqueda. Probá con otra palabra{% elif seccion_activa == 'ofertas' %}Hoy no hay ofertas. Mirá <a href="{% url 'catalogo:home' %}#kcCatalogo">todo el catálogo</a>{% elif seccion_activa == 'paquetes' %}Todavía no hay combos. Mirá <a href="{% url 'catalogo:home' %}#kcCatalogo">todo el catálogo</a>{% else %}Todavía no hay productos publicados. Volvé a pasar en unos días{% endif %}{% if whatsapp_url %} o <a href="{{ whatsapp_url }}" target="_blank" rel="noopener">preguntanos por WhatsApp</a>{% endif %}.</p>{% endif %}
 
         {% if mostrar_productos and productos %}
-        {% if filtros_activos or orden_activo or seccion_activa != 'todos' %}{% estantes productos True as lugares %}{% else %}{% mesas productos as lugares %}{% endif %}
-        <div class="rd-piezas" style="--formato:{% formato_fotos productos %}">{% for lugar in lugares %}{% include 'catalogo/plantillas/kinetic/_pieza.html' %}{% endfor %}</div>
+        {% if filtros_activos or orden_activo or seccion_activa != 'todos' %}{% mesas productos True as tandas %}{% else %}{% mesas productos as tandas %}{% endif %}
+        {% include 'catalogo/plantillas/kinetic/_mesas.html' %}
         {% if paginas|length > 1 %}<nav class="rd-paginas" aria-label="Páginas">{% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" class="rd-boton rd-boton--hueco">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ paginas|length }}</span>{% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" class="rd-boton">Página siguiente</a>{% endif %}</nav>{% endif %}
         {% endif %}
 
-        {% if similares %}<h2 class="rd-subtitulo">También puede interesarte</h2>{% estantes similares True as parecidos %}<div class="rd-piezas" style="--formato:{% formato_fotos similares %}">{% for lugar in parecidos %}{% include 'catalogo/plantillas/kinetic/_pieza.html' %}{% endfor %}</div>{% endif %}
+        {% if similares %}<header class="rd-titulo"><h2>También puede interesarte</h2></header>{% mesas similares True as tandas %}{% include 'catalogo/plantillas/kinetic/_mesas.html' %}{% endif %}
     </section>
 
-    {% if mostrar_paquetes and paquetes %}
+    {% if mostrar_paquetes and paquetes and armado.secciones.combos.ver %}
     <section class="rd-combos" id="rdCombos">
-        {% if seccion_activa != 'paquetes' %}<header class="rd-titulo"><h2>Combos</h2></header>{% endif %}
+        {% if seccion_activa != 'paquetes' %}<header class="rd-titulo"><h2>{{ armado.secciones.combos.rotulo }}</h2></header>{% endif %}
         <div class="rd-conjuntos">{% for p in paquetes %}<article class="rd-conjunto">
             <!-- Una fuente larga con lo que trae el combo -->
             <div class="rd-fuente" aria-hidden="true">{% with f=p.imagenes.all.0 %}{% if f %}<div data-plato><img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async"></div>{% else %}{% for c in p.componentes.all|slice:":3" %}{% with g=c.producto.imagenes.all.0 %}<div data-plato>{% if g %}<img src="{{ g.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span>{{ c.producto.nombre }}</span>{% endif %}{% if c.cantidad > 1 %}<i>×{{ c.cantidad|cantidad }}</i>{% endif %}</div>{% endwith %}{% endfor %}{% endif %}{% endwith %}</div>
+            {% include 'catalogo/plantillas/kinetic/_servir.html' %}
             <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3>
-            <p class="rd-detalle">{% for c in p.componentes.all %}{{ c.cantidad|cantidad }}× {{ c.producto.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-            {% if p.ahorro %}<p class="rd-ahorro">Ahorrás ${{ p.ahorro.ahorro|precio }} en el combo</p>{% endif %}
-            <div class="rd-cobro">{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div>
+            <p class="rd-nota">{% for c in p.componentes.all %}{{ c.cantidad|cantidad }}× {{ c.producto.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+            {% if p.ahorro %}<p class="rd-nota"><b>Ahorrás ${{ p.ahorro.ahorro|precio }}</b></p>{% endif %}
         </article>{% endfor %}</div>
     </section>
     {% endif %}
@@ -88,11 +85,10 @@
         {% if b.titulo or b.texto or b.muestra_cta %}<div>{% if b.titulo %}<h2>{{ b.titulo }}</h2>{% endif %}{% if b.texto %}<p>{{ b.texto }}</p>{% endif %}{% if b.muestra_cta %}<a href="{{ b.cta_url }}" class="rd-boton rd-boton--grande rd-boton--hueco">{{ b.cta_texto }}</a>{% endif %}</div>{% endif %}
     </article>{% endfor %}</section>{% endif %}
 
-    <section class="rd-nosotros" id="nosotros">
-        {# Sin historia propia no se muestra un texto de relleno; tampoco un dato sin valor #}{% if config_catalogo.sobre_nosotros %}<div class="rd-historia"><h2>Quiénes somos</h2><p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros }}</p><a href="{% url 'catalogo:institucional' %}" class="rd-boton rd-boton--hueco">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>{% endif %}
-        <div class="rd-pasos"><h2>Cómo se compra</h2><ol><li><b>Armá tu pedido</b>Agregá lo que te interese y revisá las cantidades.</li><li><b>Dejá tu WhatsApp</b>Sin cuenta ni contraseña.</li><li><b>Coordinamos</b>Te escribimos para acordar el pago y la entrega.</li></ol></div>
-        {% include 'catalogo/plantillas/kinetic/_datos.html' %}
-    </section>
+    {# Sin historia propia no se muestra un texto de relleno #}{% if config_catalogo.sobre_nosotros and armado.secciones.historia.ver %}<section class="rd-historia" id="nosotros"><h2>{{ armado.secciones.historia.rotulo }}</h2><p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros }}</p>{% include 'catalogo/plantillas/kinetic/_datos.html' %}<a href="{% url 'catalogo:institucional' %}" class="rd-boton rd-boton--hueco">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></section>{% else %}{% include 'catalogo/plantillas/kinetic/_datos.html' %}{% endif %}
+
+    {% if armado.secciones.pedido.ver %}<section class="rd-pasos"><h2>{{ armado.secciones.pedido.rotulo }}</h2>
+        <ol><li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="24" cy="24" r="15"/><circle cx="24" cy="24" r="9"/><path d="M20 24h8m-4-4v8"/></svg><b>Armá tu pedido</b><span>Agregá lo que te interese y revisá las cantidades.</span></li><li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M8 37l2.6-7.4A15 15 0 1 1 17 36.200z"/><path d="M18 21h12m-12 6h8"/></svg><b>Dejá tu WhatsApp</b><span>Sin cuenta ni contraseña.</span></li><li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="24" cy="24" r="15"/><path d="m17 24.500 5 5 9.500-10.500"/></svg><b>Coordinamos</b><span>Te escribimos para acordar el pago y la entrega.</span></li></ol></section>{% endif %}
 
     {% if bitacora_kinetic %}<section class="rd-novedades">
         <header class="rd-titulo"><h2>Novedades</h2></header>

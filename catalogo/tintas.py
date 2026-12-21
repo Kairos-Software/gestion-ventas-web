@@ -132,6 +132,8 @@ def tintas(principal='', secundario=''):
         'boton_texto': _hex(boton_texto),
         't2_t1': _hex(t2_t1),                                        # tinta 2 como texto en tinta 1
         't2_claro': _hex(t2_claro),                                  # fondo de algunas fotos
+        # Borde de un botón en tinta 2 apoyado en el papel: si la tinta 2 es clara y se pierde, lo marca la tinta 1.
+        't2_borde': _hex(t2 if contraste(t2, papel) >= 3 else t1),
     }
 
 

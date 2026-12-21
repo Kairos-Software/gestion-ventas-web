@@ -1,10 +1,12 @@
 import json
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlsplit
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, Count, Max, Q, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -62,6 +64,11 @@ class CrearPedidoAjax(View):
     """
 
     def post(self, request):
+        # La vista previa del panel (?borrador=1) es el catálogo de verdad: se puede
+        # probar entera, pero el pedido no tiene que llegarle a nadie.
+        if 'borrador=' in urlsplit(request.META.get('HTTP_REFERER', '')).query:
+            return JsonResponse({'ok': False, 'error': 'Esto es la vista previa: el pedido no se envía.'}, status=400)
+
         try:
             body = json.loads(request.body)
         except json.JSONDecodeError:
@@ -172,9 +179,22 @@ def _serializar_pedido(p):
     }
 
 
+# El timbre insiste por los pedidos de los últimos días. Los más viejos que
+# nadie marcó siguen en el historial, pero no hacen sonar el sistema para siempre.
+DIAS_AVISO_PEDIDO = 4
+
+
+def _por_atender():
+    """Los que nadie aceptó (Vender les arma una venta) ni rechazó (Cancelar)."""
+    return Q(
+        estado=EstadoPedido.PENDIENTE, venta=None,
+        fecha_alta__gte=timezone.now() - timedelta(days=DIAS_AVISO_PEDIDO),
+    )
+
+
 class PedidosListaAjax(LoginRequiredMixin, View):
     """
-    GET → últimos pedidos (para la campanita). Abrir la lista marca como
+    GET → últimos pedidos (para la campanita), con los que esperan primero. Abrir la lista marca como
     leídos los que en ese momento estaban pendientes de leer — mismo
     criterio que Instagram/Facebook: no hace falta tocar cada uno.
     """
@@ -183,7 +203,10 @@ class PedidosListaAjax(LoginRequiredMixin, View):
         if not chequear_permiso(request.user, 'ver_pedidos'):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
 
-        pedidos = list(Pedido.objects.prefetch_related('items')[:20])
+        pedidos = list(
+            Pedido.objects.prefetch_related('items')
+            .order_by(Case(When(_por_atender(), then=0), default=1), '-fecha_alta')[:20]
+        )
         no_leidos_ids = [p.pk for p in pedidos if not p.leido]
         if no_leidos_ids:
             Pedido.objects.filter(pk__in=no_leidos_ids).update(leido=True)
@@ -198,12 +221,17 @@ class PedidosListaAjax(LoginRequiredMixin, View):
 
 
 class PedidosNoLeidosAjax(LoginRequiredMixin, View):
-    """GET liviano → solo el contador, para pintar el badge sin marcar nada como leído."""
+    """GET liviano → los contadores del badge y del timbre, sin marcar nada como leído."""
 
     def get(self, request):
         if not chequear_permiso(request.user, 'ver_pedidos'):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
-        return JsonResponse({'no_leidos': Pedido.objects.filter(leido=False).count()})
+        por_atender = Pedido.objects.filter(_por_atender()).order_by().aggregate(cuantos=Count('pk'), ultimo=Max('pk'))
+        return JsonResponse({
+            'no_leidos': Pedido.objects.filter(leido=False).count(),
+            'por_atender': por_atender['cuantos'],
+            'ultimo_pedido': por_atender['ultimo'] or 0,
+        })
 
 
 class PedidoVenderAjax(LoginRequiredMixin, View):

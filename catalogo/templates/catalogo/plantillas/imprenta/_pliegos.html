@@ -1,0 +1,22 @@
+{# Las hojas del catálogo, de a dos: un producto que se lleva la página y una lámina con referencias #}
+<div class="im-pliegos" data-vista="{{ vista }}">{% for pliego in pliegos %}
+    <div class="im-pliego{% if pliego|length == 1 %} im-pliego--suelto{% elif forloop.counter|divisibleby:2 %} im-pliego--vuelta{% endif %}">{% for hoja in pliego %}
+        {% if hoja.tipo == 'estrella' %}{% with p=hoja.pieza.p f=hoja.pieza.p.imagenes.all.0 %}
+        <article class="im-hoja im-estrella{% if not f %} im-estrella--letra{% endif %}" data-folio="{{ hoja.folio }}">
+            {% if p.oferta_info %}<b class="im-estrella-sello">{{ p.oferta_info.badge }}</b>{% elif hoja.pieza.nuevo %}<b class="im-estrella-sello">Nuevo</b>{% endif %}
+            <div class="im-foto im-sobretinta">{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span aria-hidden="true" style="--largo: {{ hoja.pieza.largo }}">{{ p.nombre }}</span>{% endif %}</div>
+            <div class="im-estrella-datos">
+                <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3>
+                {% if p.descripcion_publica %}<p class="im-detalle">{{ p.descripcion_publica|truncatewords:20 }}</p>{% elif p.marca %}<p class="im-detalle">{{ p.marca }}</p>{% endif %}
+                {% include 'catalogo/plantillas/imprenta/_precio.html' %}
+                {% include 'catalogo/plantillas/imprenta/_comprar.html' %}
+            </div>
+        </article>{% endwith %}
+        {% else %}
+        <section class="im-hoja im-lamina" data-folio="{{ hoja.folio }}">
+            {% if hoja.cortes %}<div class="im-lamina-fotos" data-cuantas="{{ hoja.cortes|length }}" aria-hidden="true">{% for pieza in hoja.cortes %}<a href="{% url 'catalogo:producto_detalle' pieza.p.pk %}" class="im-corte im-foto im-sobretinta" tabindex="-1" data-ref="{{ pieza.letra }}"><img src="{{ pieza.p.imagenes.all.0.imagen.url }}" alt="" loading="lazy" decoding="async"><b class="im-ref">{{ pieza.letra }}</b></a>{% endfor %}</div>{% endif %}
+            <ul class="im-renglones">{% if hoja.estrella %}{% include 'catalogo/plantillas/imprenta/_renglon.html' with pieza=hoja.estrella solo_lista=True %}{% endif %}{% for pieza in hoja.piezas %}{% include 'catalogo/plantillas/imprenta/_renglon.html' with solo_lista=False %}{% endfor %}</ul>
+        </section>
+        {% endif %}{% endfor %}
+    </div>{% endfor %}
+</div>

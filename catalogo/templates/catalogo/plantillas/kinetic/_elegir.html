@@ -1,0 +1,14 @@
+{# La hoja para ordenar y filtrar. Se abre desde la bandeja o desde el título #}
+<dialog class="rd-hoja" id="rdElegir" aria-labelledby="rdElegirTitulo"><div>
+    <header><h2 id="rdElegirTitulo">Ordenar y filtrar</h2><button type="button" class="rd-icono" data-cerrar aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1 1 13" stroke="currentColor" stroke-width="1.5"/></svg></button></header>
+    <form method="get" action="{% url 'catalogo:home' %}#kcCatalogo">
+        {% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}{% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}{% if seccion_activa != 'todos' %}<input type="hidden" name="seccion" value="{{ seccion_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+        <fieldset><legend>Orden</legend><div class="rd-fichas"><label><input type="radio" name="orden" value=""{% if not orden_activo %} checked{% endif %}><span>Relevancia</span></label><label><input type="radio" name="orden" value="precio_asc"{% if orden_activo == 'precio_asc' %} checked{% endif %}><span>Menor precio</span></label><label><input type="radio" name="orden" value="precio_desc"{% if orden_activo == 'precio_desc' %} checked{% endif %}><span>Mayor precio</span></label><label><input type="radio" name="orden" value="nuevos"{% if orden_activo == 'nuevos' %} checked{% endif %}><span>Más nuevos</span></label></div></fieldset>
+        <fieldset><legend>Precio</legend><div class="rd-precios"><input type="number" name="precio_min" min="0" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" value="{{ request.GET.precio_min }}"><input type="number" name="precio_max" min="0" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" value="{{ request.GET.precio_max }}"></div></fieldset>
+        <button class="rd-boton rd-boton--grande">Ver los productos</button>
+    </form>
+    {% if categorias %}<h3>Categoría</h3><p class="rd-fichas">{% for c in categorias %}<a href="{{ c.url }}"{% if c.activa %} aria-current="true"{% endif %}>{{ c.nombre }} <small>{{ c.cantidad }}</small></a>{% endfor %}</p>{% endif %}
+    {% if tipos %}<h3>Tipo</h3><p class="rd-fichas">{% for t in tipos %}<a href="{{ t.url }}"{% if t.activa %} aria-current="true"{% endif %}>{{ t.nombre }}</a>{% endfor %}</p>{% endif %}
+    {% if marcas %}<h3>Marca</h3><p class="rd-fichas">{% for m in marcas %}<a href="{{ m.url }}"{% if m.activa %} aria-current="true"{% endif %}>{{ m.nombre }}</a>{% endfor %}</p>{% endif %}
+    {% if filtros_activos or orden_activo %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="rd-limpiar">Quitar todo</a>{% endif %}
+</div></dialog>

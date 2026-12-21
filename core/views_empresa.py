@@ -40,24 +40,23 @@ class EmpresaGuardarAjax(LoginRequiredMixin, View):
         if condicion_iva and condicion_iva not in CondicionIVA.values:
             return JsonResponse({'error': 'Condición frente al IVA inválida.'}, status=400)
 
-        fecha_inicio_actividades = (body.get('fecha_inicio_actividades') or '').strip()
-        if fecha_inicio_actividades:
+        empresa = DatosEmpresa.get_solo()
+        # El editor del catálogo guarda la empresa sin estos dos datos (no los
+        # muestra): lo que no viene en el pedido queda como estaba.
+        if 'fecha_inicio_actividades' in body:
+            fecha_inicio_actividades = (body['fecha_inicio_actividades'] or '').strip()
             try:
-                fecha_inicio_actividades = date.fromisoformat(fecha_inicio_actividades)
+                empresa.fecha_inicio_actividades = date.fromisoformat(fecha_inicio_actividades) if fecha_inicio_actividades else None
             except ValueError:
                 return JsonResponse({'error': 'Fecha de inicio de actividades inválida.'}, status=400)
-        else:
-            fecha_inicio_actividades = None
-
-        empresa = DatosEmpresa.get_solo()
+        if 'ingresos_brutos' in body:
+            empresa.ingresos_brutos = (body['ingresos_brutos'] or '').strip()
         empresa.nombre_comercial = nombre_comercial
         empresa.eslogan          = (body.get('eslogan') or '').strip()
         empresa.razon_social     = (body.get('razon_social') or '').strip()
         empresa.cuit             = (body.get('cuit') or '').strip()
         empresa.condicion_iva    = condicion_iva
         empresa.domicilio        = (body.get('domicilio') or '').strip()
-        empresa.ingresos_brutos  = (body.get('ingresos_brutos') or '').strip()
-        empresa.fecha_inicio_actividades = fecha_inicio_actividades
         empresa.telefono         = (body.get('telefono') or '').strip()
         empresa.email            = (body.get('email') or '').strip()
         empresa.save()

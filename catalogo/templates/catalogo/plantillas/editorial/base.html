@@ -1,4 +1,4 @@
-{% load static catalogo_vidriera %}<!DOCTYPE html>
+{% load estaticos static catalogo_vidriera %}<!DOCTYPE html>
 <html lang="es" style="--muro:{{ muros.muro }};--sobre:{{ muros.sobre }};--muro-sombra:{{ muros.muro_sombra }};--acento:{{ muros.acento }};--sobre-acento:{{ muros.sobre_acento }};--cta:{{ muros.cta }};--cta-texto:{{ muros.cta_texto }};--cal:{{ muros.cal }};--nicho:{{ muros.nicho }};--reborde:{{ muros.reborde }};--texto:{{ muros.texto }};--suave:{{ muros.suave }};--boton:{{ muros.boton }};--boton-texto:{{ muros.boton_texto }}"{% block camina %}{% endblock %}>
 <head>
     <meta charset="UTF-8">
@@ -11,9 +11,9 @@
     <meta property="og:description" content="{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}">
     {% block og_imagen %}{% if espacios.0.imagen_url %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ espacios.0.imagen_url }}">{% endif %}{% endblock %}
     <link rel="icon" type="image/png" href="{% if empresa.logo %}{{ empresa.logo.url }}{% else %}{% static 'core/img/kai-cart-icono.png' %}{% endif %}">
-    <link rel="preload" href="{% static 'catalogo/fonts/instrument-sans-latin-standard.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <style>@font-face { font-family: "Instrument Sans"; src: url("{% static 'catalogo/fonts/instrument-sans-latin-standard.woff2' %}") format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; }</style>
-    <link rel="stylesheet" href="{% static 'catalogo/css/editorial.css' %}">
+    <link rel="preload" href="{% estatico 'catalogo/fonts/instrument-sans-latin-standard.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <style>@font-face { font-family: "Instrument Sans"; src: url("{% estatico 'catalogo/fonts/instrument-sans-latin-standard.woff2' %}") format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; }</style>
+    <link rel="stylesheet" href="{% estatico 'catalogo/css/editorial.css' %}">
     <script>
         // Se decide antes de dibujar, para que la página no salte: ¿la portada se recorre o va quieta?
         (function (r) {
@@ -110,8 +110,8 @@
         window.KC_OFERTAS_UMBRAL = JSON.parse(document.getElementById('kcOfertasUmbral').textContent) || [];
         window.KC_OFERTAS_NXM = JSON.parse(document.getElementById('kcOfertasNxm').textContent) || [];
     </script>
-    <script src="{% static 'catalogo/js/carrito.js' %}"></script>
-    <script src="{% static 'catalogo/js/variantes.js' %}"></script>
-    <script src="{% static 'catalogo/js/editorial.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/carrito.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/variantes.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/editorial.js' %}"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Plantilla Imprenta: letra de afiche, tapa, fotos, índice, buscador y talón.
+/* Plantilla Imprenta: letra de afiche, tapa, fotos, láminas, índice, buscador y talón.
    La revista 3D vive aparte (imprenta-revista.js) y se carga al final, solo si
    el equipo puede mostrarla; si no, queda la tapa plana que dibuja este archivo. */
 (function () {
@@ -6,13 +6,8 @@
 
     var archivo = document.currentScript;
     var quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var apilada = window.matchMedia('(max-width: 720px), (max-width: 1100px) and (orientation: portrait)');   // portada en una columna (igual en imprenta.css)
+    var apilada = window.matchMedia('(max-width: 1099px) and (orientation: portrait)');   // portada en una columna (igual en imprenta.css)
     document.documentElement.classList.add('im-js');
-    // Dentro del panel de configuración: el marco es tan alto como la página, así
-    // que el alto de pantalla es uno fijo (igual en imprenta.css) y la tapa queda quieta.
-    var enmarcada = window.self !== window.top;
-    if (enmarcada) document.documentElement.classList.add('im-enmarcada');
-    function altoVista() { return enmarcada ? 800 : window.innerHeight; }
 
     /* ── Letra de afiche ────────────────────────────────────────────────
        Como con los tipos de madera: cada renglón llena el ancho eligiendo una
@@ -43,7 +38,8 @@
         var texto = el.dataset.texto || el.textContent.trim();
         if (!texto) return;
         el.dataset.texto = texto;
-        var grupos = renglones(texto, Number(el.dataset.ajuste) || 3);
+        var enPortada = el.closest('.im-portada'), largo = apilada.matches && texto.length > 40 ? 2 : 0;   // en el celular, un nombre largo va en más renglones
+        var grupos = renglones(texto, (Number(el.dataset.ajuste) || 3) + largo);
         el.textContent = '';
         var lineas = grupos.map(function (g, i) {
             var s = document.createElement('span');
@@ -56,7 +52,7 @@
         var ancho = el.clientWidth;
         if (!ancho) return;
         // Alto parejo entre renglones; solo cambia si la letra no da más de sí.
-        var tope = Math.min(ancho * 0.42, altoVista() * (el.closest('.im-portada') ? (apilada.matches ? 0.24 : 0.5) : 0.42) / lineas.length / 0.86);
+        var tope = Math.min(ancho * 0.42, window.innerHeight * (enPortada ? (apilada.matches ? 0.24 : 0.5) : 0.42) / lineas.length / 0.86);
         function medir(s, stretch) {
             s.style.fontSize = '100px';
             s.style.fontStretch = stretch + '%';
@@ -132,11 +128,17 @@
     }
 
     function clasificar(img) {
-        var marco = img.closest('.im-foto, .im-afiche, .im-sumando');
+        var marco = img.closest('.im-foto, .im-sumando');
         troquel(img).then(function (t) {
             if (t === 'llena') { marco.classList.add('im-llena'); return; }
             if (!t) marco.classList.add('im-entera');   // no se pudo leer: va la foto tal cual
             if (!t || !marco.classList.contains('im-sobretinta')) return;   // sobre papel alcanza con multiplicar
+            var p = t.getContext('2d').getImageData(0, 0, t.width, t.height).data, izq = t.width, der = 0, sup = t.height, inf = 0;
+            for (var y = 0, k = 3; y < t.height; y++) for (var x = 0; x < t.width; x++, k += 4) if (p[k] > 40) { izq = Math.min(izq, x); der = Math.max(der, x + 1); sup = Math.min(sup, y); inf = Math.max(inf, y + 1); }
+            if (der <= izq) { marco.classList.add('im-entera'); return; }
+            // El lugar que ocupa el producto en la foto, para que llene su marco (ver .im-troquel en imprenta.css)
+            var lugar = { prop: t.height / t.width, bw: Math.max(0.4, (der - izq) / t.width), bh: Math.max(0.4, (inf - sup) / t.height), cx: (izq + der) / 2 / t.width, vacio: 1 - inf / t.height };
+            Object.keys(lugar).forEach(function (n) { img.style.setProperty('--' + n, lugar[n].toFixed(4)); });
             t.toBlob(function (archivoPng) {
                 var silueta = new Image();
                 silueta.src = URL.createObjectURL(archivoPng);
@@ -147,7 +149,7 @@
             });
         });
     }
-    document.querySelectorAll('.im-foto img, .im-afiche img, .im-sumando img').forEach(function (img) {
+    document.querySelectorAll('.im-foto img, .im-sumando img').forEach(function (img) {
         if (img.complete && img.naturalWidth) clasificar(img);
         else img.addEventListener('load', function () { clasificar(img); }, { once: true });
     });
@@ -157,6 +159,18 @@
     var ANCHOS = [[62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, 'normal'], [112.5, 'semi-expanded'], [125, 'expanded']];
 
     function letra(x, cuerpo, ancho, peso) { x.font = (peso || 900) + ' ' + (ancho || 'extra-condensed') + ' ' + cuerpo + 'px Archivo, sans-serif'; }
+
+    // Letra de `cuerpo`, o más chica si el texto no entra en `w`.
+    function entra(x, texto, cuerpo, w, ancho, peso) { letra(x, cuerpo, ancho, peso); letra(x, Math.min(cuerpo, cuerpo * w / x.measureText(texto).width), ancho, peso); }
+
+    function parrafo(x, texto, px, py, w, alto, maximo) {
+        var renglon = '', y = py, puestos = 0;
+        texto.split(/\s+/).forEach(function (palabra) {
+            var prueba = renglon ? renglon + ' ' + palabra : palabra;
+            if (renglon && x.measureText(prueba).width > w) { if (puestos++ < maximo) x.fillText(renglon, px, y); y += alto; renglon = palabra; } else renglon = prueba;
+        });
+        if (puestos < maximo) x.fillText(renglon, px, y);
+    }
 
     // Compone `texto` en renglones que llenan `w`; devuelve el alto usado y el del último renglón.
     // Con `repartir`, el aire que sobra de `altoMax` va entre los renglones.
@@ -238,8 +252,11 @@
         var t = d.tintas, x = hoja(document.getElementById('imTapa'), t.papel), tapa = d.tapa || {};
         var claro = !img || img.corte !== 'llena';
         x.fillStyle = t.t1;
-        var nombre = afiche(x, d.nombre, M, M, W - M * 2, 290, 3);
-        var y = M + nombre.alto + 26, pisa = Math.min(60, nombre.ultimo * 0.3 + 26);   // el producto pisa apenas el nombre
+        var arriba = M;
+        if (d.edicion) { x.textBaseline = 'alphabetic'; entra(x, d.edicion, 40, W - M * 2, 'normal', 700); x.fillText(d.edicion, M, M + 24); arriba += 54; }
+        var nombre = afiche(x, d.nombre, M, arriba, W - M * 2, 290, 3);
+        if (d.frase) { entra(x, d.frase, 62, W - M * 2, 'condensed', 800); x.fillText(d.frase, M, arriba + nombre.alto + 60); nombre.alto += 78; nombre.ultimo = 0; }
+        var y = arriba + nombre.alto + 26, pisa = Math.min(60, nombre.ultimo * 0.3 + 26);   // el producto pisa apenas el nombre
         if (img && !claro) {
             foto(x, img, 0, y, W, H - y);
         } else {
@@ -290,6 +307,7 @@
         else x.fillRect(0, 440, W, 400);
         x.fillStyle = texto;
         if (p.sello) afiche(x, p.sello, M, M, W * 0.62, 260, 1);
+        if (!img) { x.fillStyle = t.sobre; afiche(x, p.nombre, M + 60, 460, W - M * 2 - 120, 330, 3); }
         foto(x, img, M, 270, W - M * 2, 670);
         x.fillStyle = texto;
         letra(x, 44, 'normal', 650);
@@ -315,11 +333,44 @@
             if (entintada) { x.fillStyle = t.t2; x.fillRect(px, py + h * 0.3, w, h * 0.7); }
             foto(x, imagenes[i], px + 16, py, w - 32, h - 130);
             x.fillStyle = entintada ? t.sobre : t.t1;
-            letra(x, 100);
-            letra(x, Math.min(100, 100 * (w - 36) / x.measureText(p.precio).width));
-            x.fillText(p.precio, px + 18, py + h - 26);
+            var dice = p.precio || p.nombre;
+            entra(x, dice, 100, w - 36);
+            x.fillText(dice, px + 18, py + h - 26);
         });
         return x.canvas;
+    }
+
+    function paginaFoto(d, p, img) {   // lo que quiera contar el negocio: una foto a página entera y, si hay, su texto
+        var t = d.tintas, x = hoja(null, t.t2), alto = (p.titulo ? 130 : 0) + (p.texto ? 190 : 0);
+        if (img) {
+            x.drawImage(recuadro(img.img, W, H - (alto && alto + M)), 0, 0);
+            if (!alto) return x.canvas;
+            x.fillStyle = t.t1;
+            x.fillRect(0, H - alto - M, W, alto + M);
+        }
+        x.fillStyle = img ? t.t2_t1 : t.sobre;
+        var y = img ? H - alto - M + 34 : M;
+        if (p.titulo) y += afiche(x, p.titulo, M, y, W - M * 2, img ? 110 : 620, img ? 1 : 4).alto + 60;
+        if (p.texto) { if (img) x.fillStyle = t.papel; letra(x, img ? 40 : 62, 'normal', 550); parrafo(x, p.texto, M, y + (p.titulo ? 0 : 40), W - M * 2, img ? 52 : 82, img ? 3 : 9); }
+        return x.canvas;
+    }
+
+    function recuadro(img, w, h) {   // la foto cubriendo el recuadro, sin deformarse
+        var c = document.createElement('canvas'), r = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        c.width = w;
+        c.height = h;
+        c.getContext('2d').drawImage(img, (w - img.naturalWidth * r) / 2, (h - img.naturalHeight * r) / 2, img.naturalWidth * r, img.naturalHeight * r);
+        return c;
+    }
+
+    // Cada página de la revista, dibujada recién cuando la 3D la pide: de a una por cuadro.
+    function pagina(d, p, i, fotos) {
+        return function () {
+            if (p.tipo === 'indice') return paginaIndice(d);
+            if (p.tipo === 'foto') return paginaFoto(d, p, fotos[0]);
+            if (p.tipo === 'grilla' && p.fichas.length) return paginaGrilla(d, p.fichas, fotos);
+            return p.fichas[0] ? paginaProducto(d, p.fichas[0], fotos[0], i % 2 === 0) : hoja(null, d.tintas.t1).canvas;
+        };
     }
 
     function cargar(url) {
@@ -370,19 +421,12 @@
                 return dibujarTapa(d, img);
             };
             var tapa = reimprimir();
-            if (enmarcada || !portada.dataset.revista || !puede3d()) return;   // el negocio puede dejar la tapa quieta
+            if (!portada.dataset.revista || !puede3d()) return;   // el negocio puede dejar la tapa quieta
             var seguir = function () {
-                var fichas = d.paginas;
-                Promise.all([script(portada.dataset.three), script(portada.dataset.revista)].concat(fichas.map(function (p) { return cargar(p.foto); }))).then(function (r) {
-                    var fotos = r.slice(2);
-                    // Cada página se dibuja recién cuando la revista la pide: de a una por cuadro.
-                    return window.ImprentaRevista(portada, [
-                        function () { return tapa; },
-                        function () { return paginaIndice(d); },
-                        function () { return fichas[0] ? paginaProducto(d, fichas[0], fotos[0], false) : hoja(null, d.tintas.t1).canvas; },
-                        function () { return fichas[1] ? paginaProducto(d, fichas[1], fotos[1], true) : hoja(null, d.tintas.t1).canvas; },
-                        function () { return paginaGrilla(d, fichas.slice(2, 6), fotos.slice(2, 6)); }
-                    ], d.tintas, apilada.matches);
+                var urls = d.paginas.map(function (p) { return p.tipo === 'foto' ? [p.foto] : p.fichas.map(function (f) { return f.foto; }); });
+                Promise.all([script(portada.dataset.three), script(portada.dataset.revista)].concat(urls.map(function (u) { return Promise.all(u.map(cargar)); }))).then(function (r) {
+                    portada.dataset.hojas = d.paginas.length / 2;
+                    return window.ImprentaRevista(portada, [function () { return tapa; }].concat(d.paginas.map(function (p, i) { return pagina(d, p, i, r[i + 2]); })), d.tintas, apilada.matches);
                 }).catch(function (e) { portada.classList.remove('im-3d'); console.warn('Revista 3D no disponible:', e); });   // queda la tapa plana
             };
             if (document.readyState === 'complete') seguir(); else window.addEventListener('load', seguir, { once: true });
@@ -397,44 +441,81 @@
         espera = setTimeout(ajustarTodo, 120);
     });
 
-    /* ── Entrada de las piezas ────────────────────────────────────────── */
-    var piezas = document.querySelectorAll('[data-entra]');
-    if (!quieto && 'IntersectionObserver' in window) {
-        var ojo = new IntersectionObserver(function (entradas) {
-            var orden = 0;
-            entradas.forEach(function (e) {
-                if (!e.isIntersecting) return;
-                e.target.style.setProperty('--orden', orden++);
-                e.target.classList.add('im-entro');
-                ojo.unobserve(e.target);
+    /* ── Láminas ──────────────────────────────────────────────────────── */
+    // La letra une el recorte con su renglón: al pasar por uno se marca el otro.
+    document.querySelectorAll('.im-lamina').forEach(function (lamina) {
+        function marcar(e) {
+            var el = e.type === 'pointerleave' ? null : e.target.closest('[data-ref]'), ref = el && el.dataset.ref;
+            lamina.querySelectorAll('[data-ref]').forEach(function (x) { x.classList.toggle('im-mira', x.dataset.ref === ref); });
+        }
+        ['pointerover', 'pointerleave', 'focusin'].forEach(function (n) { lamina.addEventListener(n, marcar); });
+        lamina.addEventListener('focusout', function () { marcar({ type: 'pointerleave' }); });
+    });
+
+    // Láminas o lista: se recuerda lo que eligió cada visitante. Una búsqueda o un orden abre siempre en lista.
+    var botonesVista = document.querySelectorAll('[data-ver]');
+    if (botonesVista.length) {
+        var principal = document.querySelector('.im-hojas > .im-pliegos'), guardada = null;
+        try { guardada = localStorage.getItem('im_vista'); } catch (e) { /* sin permiso para guardar: queda la de siempre */ }
+        var verComo = function (vista) {
+            principal.dataset.vista = vista;
+            botonesVista.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.ver === vista)); });
+        };
+        verComo(principal.dataset.vista === 'laminas' && guardada === 'lista' ? 'lista' : principal.dataset.vista);
+        botonesVista.forEach(function (b) {
+            b.addEventListener('click', function () {
+                verComo(b.dataset.ver);
+                try { localStorage.setItem('im_vista', b.dataset.ver); } catch (e) { /* ídem */ }
             });
-        }, { rootMargin: '0px 0px -6% 0px' });
-        piezas.forEach(function (p) { ojo.observe(p); });
-    } else {
-        piezas.forEach(function (p) { p.classList.add('im-entro'); });
+        });
     }
 
     /* ── Cabecera e índice ────────────────────────────────────────────── */
-    var cabecera = document.getElementById('imCabecera');
-    var indice = document.querySelector('.im-indice');
+    var cabecera = document.getElementById('imCabecera'), barra = document.getElementById('imBarra');
     var yPrevio = window.scrollY;
     window.addEventListener('scroll', function () {
         var y = window.scrollY, baja = y > yPrevio + 4, sube = y < yPrevio - 4;
         if (!baja && !sube) return;
         yPrevio = y;
-        var pegado = indice ? indice.getBoundingClientRect().top <= cabecera.offsetHeight + 2 : y > 200;
-        var esconde = baja && pegado && !cabecera.classList.contains('im-busca');
+        var pegada = barra && barra.offsetHeight && barra.getBoundingClientRect().top <= cabecera.offsetHeight + 2;
+        var esconde = baja && pegada && !cabecera.classList.contains('im-busca');
         cabecera.classList.toggle('im-esconde', esconde);
-        if (indice) indice.classList.toggle('im-sube', esconde);
+        if (barra) barra.classList.toggle('im-sube', esconde);
     }, { passive: true });
     cabecera.addEventListener('focusin', function () {
         cabecera.classList.remove('im-esconde');
-        if (indice) indice.classList.remove('im-sube');
+        if (barra) barra.classList.remove('im-sube');
     });
-    var abierto = document.querySelector('.im-unero--abierto');
-    if (abierto) abierto.parentNode.scrollLeft = abierto.offsetLeft - 24;
 
-    /* ── Ofertas ──────────────────────────────────────────────────────── */
+    // El índice: columna fija en el catálogo de la computadora; en el resto, una hoja que se abre.
+    var sumario = document.getElementById('imSumario'), abrirIndice = document.getElementById('imAbrirIndice');
+    if (sumario && abrirIndice) {
+        var conColumna = window.matchMedia('(min-width: 1100px)'), velo = document.createElement('div');
+        velo.className = 'im-velo im-velo--indice';
+        document.body.appendChild(velo);
+        var indice = function (si, devolver) {
+            sumario.classList.toggle('im-abierto', si);
+            velo.classList.toggle('kc-abierto', si);
+            abrirIndice.setAttribute('aria-expanded', String(si));
+            document.documentElement.style.overflow = si ? 'hidden' : '';
+            if (si) document.getElementById('imCerrarIndice').focus({ preventScroll: true });
+            else if (devolver) abrirIndice.focus({ preventScroll: true });
+        };
+        var plegar = function () {
+            sumario.classList.toggle('im-plegado', !(sumario.closest('.im-cuerpo') && conColumna.matches));
+            indice(false);
+        };
+        plegar();
+        conColumna.addEventListener('change', plegar);
+        abrirIndice.addEventListener('click', function () { indice(true); });
+        document.getElementById('imCerrarIndice').addEventListener('click', function () { indice(false, true); });
+        velo.addEventListener('click', function () { indice(false, true); });
+        sumario.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sumario.classList.contains('im-abierto')) indice(false, true); });
+        sumario.addEventListener('focusout', function (e) { if (sumario.classList.contains('im-abierto') && e.relatedTarget && !sumario.contains(e.relatedTarget)) indice(false); });
+        sumario.addEventListener('click', function (e) { if (e.target.closest('a')) indice(false); });   // un enlace a la misma página también la cierra
+    }
+
+    /* ── Fotos del negocio ──────────────────────────────────────────────────────── */
     document.querySelectorAll('[data-carrusel]').forEach(function (caja) {
         var pista = caja.querySelector('[data-pista]'), botones = caja.querySelectorAll('[data-mover]');
         function estado() {
@@ -537,10 +618,6 @@
         var si = cabecera.classList.toggle('im-busca');
         lupa.setAttribute('aria-expanded', String(si));
         if (si) campo.focus();
-    });
-
-    document.addEventListener('click', function (e) {
-        document.querySelectorAll('.im-filtros[open]').forEach(function (f) { if (!f.contains(e.target)) f.open = false; });
     });
 
     /* ── Talón ────────────────────────────────────────────────────────── */

@@ -8,9 +8,57 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const csrf = () => formCatalogo.querySelector('[name=csrfmiddlewaretoken]').value;
     const urls = window.CONFIG_CATALOGO_URLS || {};
+    const empresaUrls = window.CONFIG_EMPRESA_URLS || {};
     const defaults = window.CONFIG_CATALOGO_DEFAULTS || {};
-    const catalogoHomeUrl = window.CATALOGO_HOME_URL || '/';
-    const catalogoInstitucionalUrl = window.CATALOGO_INSTITUCIONAL_URL || '/la-tienda/';
+
+    // ── Pedidos al sistema — siempre terminan en un JSON con la respuesta o con
+    //    un `error` que se puede leer, también si se cortó internet, venció la
+    //    sesión o el servidor contestó cualquier cosa. Las fotos salen achicadas:
+    //    una de celular pesa más de lo que muchos servidores aceptan. ──
+    async function pedir(url, opciones) {
+        const fallo = error => ({ ok: false, json: async () => ({ error: error }) });
+        opciones = { ...opciones };
+        if (opciones.body instanceof FormData) opciones.body = await aligerar(opciones.body);
+        let r, texto;
+        try {
+            r = await window.fetch(url, opciones);
+            texto = await r.text();
+        } catch (e) {
+            return fallo('No hay conexión con el sistema. Revisá internet y probá de nuevo.');
+        }
+        try {
+            const datos = JSON.parse(texto);
+            if (!r.ok && !datos.error) datos.error = 'No se pudo completar. Probá de nuevo.';
+            return { ok: r.ok, json: async () => datos };
+        } catch (e) { /* no era JSON: lo que sigue */ }
+        if (r.redirected || r.status === 401) return fallo('Se cerró tu sesión. Volvé a entrar al sistema y probá de nuevo.');
+        if (r.status === 403) return fallo('El sistema no aceptó el cambio: puede haber vencido tu sesión. Recargá la página y probá de nuevo.');
+        if (r.status === 413) return fallo('Esa foto pesa demasiado. Probá con una más liviana.');
+        return fallo('El sistema tuvo un problema y no se guardó. Probá de nuevo en un momento.');
+    }
+    const LADO_FOTO = 2000;
+    async function aligerar(fd) {
+        const livianos = new FormData();
+        for (const [clave, valor] of fd.entries()) livianos.append(clave, valor instanceof File ? await achicar(valor) : valor);
+        return livianos;
+    }
+    async function achicar(archivo) {
+        if (archivo.size < 900 * 1024 || !/^image\/(jpeg|png|webp)$/.test(archivo.type)) return archivo;
+        try {
+            const mapa = await createImageBitmap(archivo), escala = Math.min(1, LADO_FOTO / Math.max(mapa.width, mapa.height));
+            const lienzo = document.createElement('canvas');
+            lienzo.width = Math.round(mapa.width * escala);
+            lienzo.height = Math.round(mapa.height * escala);
+            lienzo.getContext('2d').drawImage(mapa, 0, 0, lienzo.width, lienzo.height);
+            // Lo que puede venir sin fondo conserva la transparencia.
+            const tipo = archivo.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+            const liviana = await new Promise(listo => lienzo.toBlob(listo, tipo, 0.88));
+            if (!liviana || liviana.size >= archivo.size) return archivo;
+            return new File([liviana], 'foto.' + liviana.type.split('/')[1].replace('jpeg', 'jpg'), { type: liviana.type });
+        } catch (e) {
+            return archivo;      // no se pudo leer acá: que decida el servidor
+        }
+    }
 
     // ── Default de color por plantilla — cada plantilla tiene su propia
     //    identidad (naranja/navy en "almacen", verde lima/índigo en "bento",
@@ -93,62 +141,12 @@ document.addEventListener('DOMContentLoaded', function () {
     let colorFondoTocado = !!(coloresGuardados.bento && coloresGuardados.bento.fondo);
     let colorFondoOscuroTocado = !!(coloresGuardados.bento && coloresGuardados.bento.fondoOscuro);
 
-    // ── Escalado del iframe de la vista previa (truco "device preview") ──
-    // Mide scrollHeight real + ResizeObserver —
-    // el WRAP tiene un alto fijo por CSS (.co-preview-viewport) y scrollea
-    // internamente si el contenido escalado no entra; acá solo se dimensiona
-    // el iframe para que el escalado sea fiel al ancho real de producción.
-    function crearPreviewEscalado(frame, wrap, opts) {
-        opts = opts || {};
-        const anchoBase = opts.anchoBase || 1280;
-        let resizeObserver = null;
+    // ── Vista previa (ver catalogo_vista.js) ──
+    const cajaVista = document.getElementById('catalogoPreviewWrap');
 
-        function recalcular() {
-            if (!wrap || !frame) return;
-            const factor = wrap.clientWidth / anchoBase;
-            frame.style.width = anchoBase + 'px';
-            frame.style.transform = `scale(${factor})`;
-            // Resetear a una altura chica ANTES de medir: el carrito (#kcDrawer,
-            // ver catalogo.css/bento.css) es position:fixed con top:0;bottom:0,
-            // así que su alto real se ata al viewport INTERNO del iframe — que es
-            // justo lo que esta misma función fija más abajo. Si midiéramos
-            // scrollHeight sin resetear antes, cada pasada infla el drawer (y con
-            // él, lo medido) un poco más que la anterior — un loop de
-            // realimentación que termina con un hueco en blanco enorme al final
-            // de la vista previa, mucho más alto que el contenido real.
-            frame.style.height = '100px';
-            const doc = frame.contentDocument;
-            const alturaReal = (doc && doc.documentElement) ? doc.documentElement.scrollHeight : 600;
-            frame.style.height = alturaReal + 'px';
-            // El wrap NO se agranda a la altura completa (a diferencia de antes):
-            // queda con el alto fijo de .co-preview-viewport y scrollea si hace falta.
-        }
-
-        frame.addEventListener('load', function () {
-            recalcular();
-            if ('ResizeObserver' in window) {
-                if (resizeObserver) resizeObserver.disconnect();
-                const doc = frame.contentDocument;
-                if (doc && doc.body) {
-                    resizeObserver = new ResizeObserver(recalcular);
-                    resizeObserver.observe(doc.body);
-                }
-            }
-            if (opts.onLoad) opts.onLoad();
-        });
-
-        return recalcular;
-    }
-
-    // ── Preview grande ──
-    const previewFrame = document.getElementById('catalogoPreviewFrame');
-    const previewWrap = document.getElementById('catalogoPreviewWrap');
-    let heroObjectUrl = null;
-    let instImagenObjectUrl = null;
-    let kineticFondoObjectUrl = null;
-
+    /* Lo que se escribe se ve en el momento; un instante después llega la página armada con eso (ver refrescar). */
     function aplicarValoresAlPreview() {
-        const doc = previewFrame && previewFrame.contentDocument;
+        const doc = vista.documento();
         if (!doc) return;
         const titulo = doc.getElementById('kcHeroTitulo');
         if (titulo) titulo.textContent = document.getElementById('idCatalogoHeroTitulo').value || defaults.heroTitulo || '';
@@ -158,31 +156,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (sobreNosotros) sobreNosotros.textContent = document.getElementById('idCatalogoSobreNosotros').value || defaults.sobreNosotros || '';
         const contacto = doc.getElementById('kcContactoTexto');
         if (contacto) contacto.textContent = document.getElementById('idCatalogoContactoTexto').value || '';
-        if (heroObjectUrl && document.getElementById('idCatalogoPlantilla').value !== 'imprenta') {
-            const visual = doc.getElementById('kcHeroVisual');
-            if (visual) visual.innerHTML = `<img src="${heroObjectUrl}" alt="">`;
-        }
-        if (instImagenObjectUrl) {
-            const portada = doc.querySelector('.kc-inst-portada');
-            if (portada) {
-                let img = portada.querySelector('.kc-inst-portada-img');
-                if (!img) {
-                    img = document.createElement('img');
-                    img.className = 'kc-inst-portada-img';
-                    portada.prepend(img);
-                    if (!portada.querySelector('.kc-inst-portada-overlay')) {
-                        const overlay = document.createElement('div');
-                        overlay.className = 'kc-inst-portada-overlay';
-                        img.after(overlay);
-                    }
-                }
-                img.src = instImagenObjectUrl;
-            }
-        }
-        if (kineticFondoObjectUrl) {
-            const fondo = doc.querySelector('.rd-fondo');
-            if (fondo) fondo.style.setProperty('--foto', `url("${kineticFondoObjectUrl}")`);
-        }
         const navCatalogo = doc.getElementById('kcNavCatalogo');
         if (navCatalogo) navCatalogo.textContent = document.getElementById('idCatalogoNavCatalogo').value || defaults.navCatalogo || '';
         const navOfertas = doc.getElementById('kcNavOfertas');
@@ -246,7 +219,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const consulta = new URLSearchParams({ plantilla: plantilla, principal: principal, secundario: secundario }).toString();
         if (doc.documentElement.dataset.tonos === consulta) return;
         doc.documentElement.dataset.tonos = tonosPedidos = consulta;
-        fetch(urls.tonos + '?' + consulta)
+        pedir(urls.tonos + '?' + consulta)
             .then(r => r.ok ? r.json() : Promise.reject(r.status))
             .then(function (tonos) {
                 if (consulta !== tonosPedidos) return;   // ya se eligió otro color
@@ -273,6 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
             colorMarcaTocado = colorMarcaSecundarioTocado = true;
             marcarPaleta();
             aplicarValoresAlPreview();
+            cambio();
         });
     });
     ['idCatalogoColorMarca', 'idCatalogoColorMarcaSecundario'].forEach(id => document.getElementById(id)?.addEventListener('input', marcarPaleta));
@@ -288,26 +262,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (sel.selectedIndex < 0) sel.value = '';   // el elegido ya no está publicado
     });
 
-    const recalcularPreviewGrande = crearPreviewEscalado(previewFrame, previewWrap, { onLoad: aplicarValoresAlPreview });
-
-    let previewResizeTimeout;
-    window.addEventListener('resize', function () {
-        clearTimeout(previewResizeTimeout);
-        previewResizeTimeout = setTimeout(recalcularPreviewGrande, 150);
-    });
-
-    [
-        'idCatalogoHeroTitulo', 'idCatalogoHeroSubtitulo', 'idCatalogoSobreNosotros', 'idCatalogoContactoTexto',
-        'idCatalogoColorMarca', 'idCatalogoColorMarcaSecundario', 'idCatalogoColorFondo', 'idCatalogoColorFondoOscuro', 'idCatalogoNavCatalogo', 'idCatalogoNavOfertas', 'idCatalogoNavCombos', 'idCatalogoNavTienda',
-        'idCatalogoInstTitulo', 'idCatalogoInstBajada',
-        'idCatalogoDestacado1Titulo', 'idCatalogoDestacado1Texto',
-        'idCatalogoDestacado2Titulo', 'idCatalogoDestacado2Texto',
-        'idCatalogoDestacado3Titulo', 'idCatalogoDestacado3Texto',
-    ].forEach(function (id) {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', aplicarValoresAlPreview);
-    });
-
     document.getElementById('idCatalogoColorMarca')?.addEventListener('input', function () { colorMarcaTocado = true; });
     document.getElementById('idCatalogoColorMarcaSecundario')?.addEventListener('input', function () { colorMarcaSecundarioTocado = true; });
     document.getElementById('idCatalogoColorFondo')?.addEventListener('input', function () { colorFondoTocado = true; });
@@ -319,6 +273,7 @@ document.addEventListener('DOMContentLoaded', function () {
         guardarColoresVisiblesEn(inputPlantilla.value);
         marcarPaleta();
         aplicarValoresAlPreview();
+        cambio();
     });
 
     document.getElementById('btnResetColorMarcaSecundario')?.addEventListener('click', function () {
@@ -327,18 +282,21 @@ document.addEventListener('DOMContentLoaded', function () {
         guardarColoresVisiblesEn(inputPlantilla.value);
         marcarPaleta();
         aplicarValoresAlPreview();
+        cambio();
     });
 
     document.getElementById('btnResetColorFondo')?.addEventListener('click', function () {
         document.getElementById('idCatalogoColorFondo').value = defaults.colorFondoBento || '#faf9f6';
         colorFondoTocado = false;
         aplicarValoresAlPreview();
+        cambio();
     });
 
     document.getElementById('btnResetColorFondoOscuro')?.addEventListener('click', function () {
         document.getElementById('idCatalogoColorFondoOscuro').value = defaults.colorFondoOscuroBento || '#121320';
         colorFondoOscuroTocado = false;
         aplicarValoresAlPreview();
+        cambio();
     });
 
 
@@ -352,19 +310,15 @@ document.addEventListener('DOMContentLoaded', function () {
     // más abajo. Sin esto, cualquier recarga completa perdía el lugar donde
     // se estaba trabajando y volvía siempre a "Plantillas".
     let tabActiva = sessionStorage.getItem('coTabActiva') || 'plantillas';
-    // Qué página muestra el preview grande ahora mismo — "La tienda" y
-    // "Contacto" vive en /la-tienda/, el resto en la home del catálogo.
-    let previewPagina = sessionStorage.getItem('coPreviewPagina') || 'home';
     sessionStorage.removeItem('coTabActiva');
-    sessionStorage.removeItem('coPreviewPagina');
 
-    // Único punto de recarga completa de la página — guarda dónde estaba
-    // parado el usuario (pestaña + qué página previsualizaba) para
-    // restaurarlo apenas la página vuelve a cargar, en vez de arrancar
-    // siempre de cero en "Plantillas".
+    // Único punto de recarga completa de la página. Vuelve a la misma solapa y
+    // con lo que se estaba editando sin guardar (ver recuperar, al final).
+    let recargando = false;
     function recargarPreservandoTab() {
+        recargando = true;
         sessionStorage.setItem('coTabActiva', tabActiva);
-        sessionStorage.setItem('coPreviewPagina', previewPagina);
+        if (haySinGuardar()) sessionStorage.setItem('coSinGuardar', JSON.stringify(loQueHay()));
         window.location.reload();
     }
 
@@ -383,15 +337,8 @@ document.addEventListener('DOMContentLoaded', function () {
     tabs.forEach(function (btn) {
         btn.addEventListener('click', function () {
             mostrarPanel(btn.dataset.tab);
-            const paginaDestino = btn.dataset.preview || 'home';
-            if (paginaDestino !== previewPagina && previewFrame) {
-                previewPagina = paginaDestino;
-                const base = paginaDestino === 'institucional' ? catalogoInstitucionalUrl : catalogoHomeUrl;
-                // ?preview_plantilla= también aplica acá — antes solo la home
-                // lo llevaba, así que cambiar de plantilla estando en "La
-                // tienda" no actualizaba ese preview.
-                previewFrame.src = base + '?preview_plantilla=' + encodeURIComponent(inputPlantilla.value);
-            }
+            const destino = btn.dataset.preview || 'home';
+            if (destino !== paginaVista) vista.ir(destino);
         });
     });
 
@@ -400,14 +347,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const inputPlantilla = document.getElementById('idCatalogoPlantilla');
     function aplicarToggleDataPlantilla() {
         if (!inputPlantilla) return;
-        let tabActivaOculta = false;
+        let tabActivaVisible = false;      // hay una "Portada" por plantilla: alcanza con que se vea la de la elegida
         tabs.forEach(function (btn) {
             const restringida = btn.dataset.plantillaTab;
             const visible = !restringida || restringida === inputPlantilla.value;
             btn.hidden = !visible;
-            if (!visible && btn.dataset.tab === tabActiva) tabActivaOculta = true;
+            if (visible && btn.dataset.tab === tabActiva) tabActivaVisible = true;
         });
-        mostrarPanel(tabActivaOculta ? 'plantillas' : tabActiva);
+        mostrarPanel(tabActivaVisible ? tabActiva : 'plantillas');
 
         // ── Campos sueltos dentro de un panel compartido (ej. "Apariencia")
         //    que no aplican a alguna plantilla puntual — a diferencia de
@@ -421,14 +368,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     aplicarToggleDataPlantilla();
 
-    // El iframe grande arranca siempre apuntando a la home (ver el src fijo
-    // en el template) — si se restauró una pestaña que previsualiza "La
-    // tienda" (ver recargarPreservandoTab), hay que corregirlo acá.
-    if (previewPagina === 'institucional' && previewFrame) {
-        previewFrame.src = catalogoInstitucionalUrl + '?preview_plantilla=' + encodeURIComponent(inputPlantilla.value);
-    }
-
     // ── Elegir plantilla desde las tarjetas ──
+    function marcarTarjeta(valor) {
+        document.querySelectorAll('.co-card-plantilla').forEach(function (c) {
+            const elegida = c.dataset.plantillaValor === valor;
+            c.classList.toggle('co-card-plantilla--activa', elegida);
+            c.setAttribute('aria-pressed', String(elegida));
+        });
+    }
     document.querySelectorAll('.co-card-plantilla').forEach(function (card) {
         card.addEventListener('click', function () {
             const valor = card.dataset.plantillaValor;
@@ -441,19 +388,9 @@ document.addEventListener('DOMContentLoaded', function () {
             inputPlantilla.value = valor;
             cargarColoresVisiblesDe(valor);
 
-            document.querySelectorAll('.co-card-plantilla').forEach(function (c) {
-                c.classList.toggle('co-card-plantilla--activa', c === card);
-                c.setAttribute('aria-pressed', String(c === card));
-            });
+            marcarTarjeta(valor);
             aplicarToggleDataPlantilla();
-
-            // El preview grande cambia al instante (sin guardar) gracias a
-            // ?preview_plantilla= en get_template_names() — respeta la página
-            // que se esté previsualizando (home o "La tienda"), no siempre home.
-            if (previewFrame) {
-                const base = previewPagina === 'institucional' ? catalogoInstitucionalUrl : catalogoHomeUrl;
-                previewFrame.src = base + '?preview_plantilla=' + encodeURIComponent(valor);
-            }
+            cambio(0);
         });
     });
 
@@ -466,17 +403,14 @@ document.addEventListener('DOMContentLoaded', function () {
         return campo === 'marca' ? c.marca : c.secundario;
     }
 
-    formCatalogo.addEventListener('submit', function (e) {
-        e.preventDefault();
-        // Snapshot de lo que se esté viendo ahora mismo (la plantilla activa
-        // puede no haber pasado por un "cambio de card" todavía) antes de
-        // armar el payload con los colores de las 3 plantillas juntas.
+    // Todo lo que define cómo se ve el catálogo: lo mismo para guardar y para la vista previa.
+    function datosDelCatalogo() {
+        // Los colores que se ven son los de la plantilla elegida: se anotan junto a los de las demás.
         guardarColoresVisiblesEn(inputPlantilla.value);
-        const msg = document.getElementById('catalogoMsg');
-        const guardarCatalogo = fetch(urls.guardar, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
-            body: JSON.stringify({
+        const armados = armado.datos();
+        return {
+                imprenta_revista:   armados.revista,
+                kinetic_plato:      armados.plato,
                 plantilla:          document.getElementById('idCatalogoPlantilla').value,
                 hero_titulo:        document.getElementById('idCatalogoHeroTitulo').value,
                 hero_subtitulo:     document.getElementById('idCatalogoHeroSubtitulo').value,
@@ -539,280 +473,238 @@ document.addEventListener('DOMContentLoaded', function () {
                 instagram_url:     document.getElementById('idCatalogoInstagram').value,
                 facebook_url:      document.getElementById('idCatalogoFacebook').value,
                 tiktok_url:        document.getElementById('idCatalogoTiktok').value,
-            }),
-        });
-
-        // Datos de la empresa (pestaña "Contacto") — misma tabla que
-        // Configuración → Empresa, mismo endpoint, un solo click en este
-        // formulario guarda las dos cosas. Los campos fiscales que no se
-        // muestran acá (razón social/CUIT/condición IVA) viajan igual desde
-        // los inputs ocultos para no perderlos (ver nota en el template).
-        const guardarEmpresa = fetch(empresaUrls.guardar, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
-            body: JSON.stringify({
-                nombre_comercial: document.getElementById('idCatalogoEmpresaNombre').value,
-                eslogan:          document.getElementById('idCatalogoEmpresaEslogan').value,
-                domicilio:        document.getElementById('idCatalogoEmpresaDomicilio').value,
-                telefono:         document.getElementById('idCatalogoEmpresaTelefono').value,
-                email:            document.getElementById('idCatalogoEmpresaEmail').value,
-                razon_social:     document.getElementById('idCatalogoEmpresaRazonSocial').value,
-                cuit:             document.getElementById('idCatalogoEmpresaCuit').value,
-                condicion_iva:    document.getElementById('idCatalogoEmpresaCondicionIva').value,
-            }),
-        });
-
-        Promise.all([guardarCatalogo, guardarEmpresa])
-            .then(respuestas => Promise.all(respuestas.map(r => r.json())))
-            .then(([dataCatalogo, dataEmpresa]) => {
-                const error = dataCatalogo.error || dataEmpresa.error;
-                msg.style.color = error ? '#e11d48' : 'var(--success)';
-                msg.textContent = error || 'Guardado.';
-                // Recargar el iframe solo tiene sentido DESPUÉS de guardar (recién
-                // ahí el servidor persiste hero_titulo/hero_subtitulo/textos nuevos
-                // para esa plantilla) — el cambio de plantilla en sí ya se ve al
-                // instante desde el click en la card, sin esperar este guardado.
-                if (!error && previewFrame && previewFrame.contentWindow) {
-                    previewFrame.contentWindow.location.reload();
-                }
-            });
-    });
-
-    document.getElementById('inputCatalogoHero')?.addEventListener('change', function () {
-        if (!this.files[0]) return;
-
-        if (heroObjectUrl) URL.revokeObjectURL(heroObjectUrl);
-        heroObjectUrl = URL.createObjectURL(this.files[0]);
-        aplicarValoresAlPreview();
-
-        const fd = new FormData();
-        fd.append('imagen', this.files[0]);
-        fetch(urls.heroImagen, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf() },
-            body: fd,
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoHeroPreviewBox').innerHTML =
-                    `<img src="${data.imagen_url}" alt="Hero">`;
-                document.getElementById('btnEliminarCatalogoHero').style.display = 'inline-block';
-            }
-        });
-    });
-
-    // Tarjetas del hero de Bento — mismo patrón que el hero de Almacén de
-    // arriba (subir/eliminar por AJAX, actualiza solo la miniatura del
-    // panel), pero sin intentar inyectar nada en el iframe de preview: el
-    // producto destacado tampoco se refleja ahí en vivo (solo tras
-    // guardar), así que estas 2 imágenes siguen el mismo criterio.
-    function initSubidaImagenSpot(inputId, btnEliminarId, boxId, url) {
-        document.getElementById(inputId)?.addEventListener('change', function () {
-            if (!this.files[0]) return;
-            const fd = new FormData();
-            fd.append('imagen', this.files[0]);
-            fetch(url, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': csrf() },
-                body: fd,
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data.ok) {
-                    document.getElementById(boxId).innerHTML = `<img src="${data.imagen_url}" alt="">`;
-                    const btn = document.getElementById(btnEliminarId);
-                    if (btn) btn.style.display = 'inline-block';
-                    if (previewFrame && previewFrame.contentWindow) previewFrame.contentWindow.location.reload();
-                }
-            });
-        });
-
-        document.getElementById(btnEliminarId)?.addEventListener('click', function () {
-            fetch(url, {
-                method: 'DELETE',
-                headers: { 'X-CSRFToken': csrf() },
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data.ok) {
-                    document.getElementById(boxId).innerHTML =
-                        '<span style="font-size:0.7rem; color:var(--text-muted);">Sin imagen</span>';
-                    this.style.display = 'none';
-                    if (previewFrame && previewFrame.contentWindow) previewFrame.contentWindow.location.reload();
-                }
-            });
-        });
+        };
     }
-    initSubidaImagenSpot('inputCatalogoHeroSpot1', 'btnEliminarCatalogoHeroSpot1', 'catalogoHeroSpot1PreviewBox', urls.heroSpot1Imagen);
-    initSubidaImagenSpot('inputCatalogoHeroSpot2', 'btnEliminarCatalogoHeroSpot2', 'catalogoHeroSpot2PreviewBox', urls.heroSpot2Imagen);
-    initSubidaImagenSpot('inputCatalogoDirectoHero1', 'btnEliminarCatalogoDirectoHero1', 'catalogoDirectoHero1PreviewBox', urls.directoHeroImagen1);
-    initSubidaImagenSpot('inputCatalogoDirectoHero2', 'btnEliminarCatalogoDirectoHero2', 'catalogoDirectoHero2PreviewBox', urls.directoHeroImagen2);
-    initSubidaImagenSpot('inputCatalogoDirectoHero3', 'btnEliminarCatalogoDirectoHero3', 'catalogoDirectoHero3PreviewBox', urls.directoHeroImagen3);
-    initSubidaImagenSpot('inputCatalogoImprentaTapa', 'btnEliminarCatalogoImprentaTapa', 'catalogoImprentaTapaPreviewBox', urls.imprentaTapaImagen);
-    initSubidaImagenSpot('inputCatalogoEditorialPortada', 'btnEliminarCatalogoEditorialPortada', 'catalogoEditorialPortadaPreviewBox', urls.editorialPortadaImagen);
-    initSubidaImagenSpot('inputCatalogoCtaFinalImagen', 'btnEliminarCatalogoCtaFinalImagen', 'catalogoCtaFinalImagenPreviewBox', urls.ctaFinalImagen);
 
-    document.getElementById('btnEliminarCatalogoHero')?.addEventListener('click', function () {
-        fetch(urls.heroImagen, {
-            method: 'DELETE',
-            headers: { 'X-CSRFToken': csrf() },
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoHeroPreviewBox').innerHTML =
-                    '<span style="font-size:0.7rem; color:var(--text-muted);">Sin imagen</span>';
-                this.style.display = 'none';
-                if (heroObjectUrl) {
-                    URL.revokeObjectURL(heroObjectUrl);
-                    heroObjectUrl = null;
-                }
-                // Más simple y robusto que reconstruir a mano el SVG de
-                // fallback del hero — el listener 'load' de arriba se
-                // encarga de reaplicar los textos vigentes tras recargar.
-                if (previewFrame && previewFrame.contentWindow) {
-                    previewFrame.contentWindow.location.reload();
-                }
-            }
-        });
+    // Datos de la empresa (pestaña "Contacto") — misma tabla y mismo endpoint que
+    // Configuración → Empresa. Razón social, CUIT y condición de IVA no se
+    // muestran acá pero viajan igual (ver nota en el template).
+    function datosDeEmpresa() {
+        return {
+            nombre_comercial: document.getElementById('idCatalogoEmpresaNombre').value,
+            eslogan:          document.getElementById('idCatalogoEmpresaEslogan').value,
+            domicilio:        document.getElementById('idCatalogoEmpresaDomicilio').value,
+            telefono:         document.getElementById('idCatalogoEmpresaTelefono').value,
+            email:            document.getElementById('idCatalogoEmpresaEmail').value,
+            razon_social:     document.getElementById('idCatalogoEmpresaRazonSocial').value,
+            cuit:             document.getElementById('idCatalogoEmpresaCuit').value,
+            condicion_iva:    document.getElementById('idCatalogoEmpresaCondicionIva').value,
+        };
+    }
+
+    // ── Armadores del plato y de la revista (ver catalogo_armado.js) ──
+    const leerJson = id => JSON.parse(document.getElementById(id).textContent);
+    const productosParaElegir = leerJson('coProductos');
+    const armado = window.ArmadoCatalogo({
+        datos: leerJson('coArmado'),
+        productos: productosParaElegir,
+        alCambiar: () => cambio(),
+        mostrar: (selector, avance) => { if (paginaVista === 'home') vista.mostrar(selector, avance); },
+        subirFoto: async function (archivo) {
+            const fd = new FormData();
+            fd.append('imagen', archivo);
+            return (await pedir(urls.foto, { method: 'POST', headers: { 'X-CSRFToken': csrf() }, body: fd })).json();
+        },
     });
 
-    // ── Fondo del hero de "Kinetic" (mismo patrón que la imagen del hero) ──
-    document.getElementById('inputCatalogoKineticFondo')?.addEventListener('change', function () {
-        if (!this.files[0]) return;
+    // ── La vista previa y lo que falta guardar ──
+    const barra = document.getElementById('coGuardar'), msg = document.getElementById('catalogoMsg');
+    const btnGuardar = document.getElementById('btnGuardarCatalogo'), avisoVista = document.getElementById('coVistaAviso');
+    const productoDeMuestra = productosParaElegir.find(p => p.foto) || productosParaElegir[0];
+    let paginaVista = '';
+    const vista = window.VistaCatalogo({
+        caja: cajaVista,
+        paginas: {
+            home: window.CATALOGO_HOME_URL, tienda: window.CATALOGO_INSTITUCIONAL_URL,
+            producto: window.CATALOGO_PRODUCTO_URL.replace('/0/', '/' + (productoDeMuestra ? productoDeMuestra.id : 0) + '/'),
+        },
+        plantilla: () => inputPlantilla.value,
+        alLeer: doc => armado.leer(doc),
+        alMostrar: function () {
+            if (JSON.stringify(borradorActual()) !== borradorEnviado) aplicarValoresAlPreview();      // siguió escribiendo mientras se armaba
+        },
+        alCambiarPagina: function (cual) {
+            paginaVista = cual;
+            document.querySelectorAll('[data-vista-pagina]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vistaPagina === cual)));
+        },
+        alFallar: function (texto) {
+            avisoVista.hidden = !texto;
+            if (texto) document.getElementById('coVistaAvisoTexto').textContent = texto;
+        },
+        alSalir: () => KaiToast.show('Ese enlace sale del catálogo: en la vista previa no se abre.', 'info'),
+    });
 
-        if (kineticFondoObjectUrl) URL.revokeObjectURL(kineticFondoObjectUrl);
-        kineticFondoObjectUrl = URL.createObjectURL(this.files[0]);
+    // Lo que ve la vista previa: lo del catálogo más los datos del negocio que se muestran.
+    const borradorActual = () => ({ ...datosDelCatalogo(), empresa: datosDeEmpresa() });
+    const huella = () => JSON.stringify(borradorActual());
+    let guardado = huella(), borradorEnviado = guardado, guardando = false;
+    const haySinGuardar = () => huella() !== guardado;
+
+    let enviando = false, otraVez = false, espera;
+    async function refrescar() {
+        if (enviando) { otraVez = true; return; }
+        const ahora = huella();
+        if (ahora === borradorEnviado) return;
+        enviando = true;
+        const data = await (await pedir(urls.borrador, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() }, body: ahora,
+        })).json();
+        enviando = false;
+        if (data.error) {
+            avisoVista.hidden = false;
+            document.getElementById('coVistaAvisoTexto').textContent = data.error;
+        } else {
+            borradorEnviado = ahora;
+            vista.recargar();
+        }
+        if (otraVez) { otraVez = false; refrescar(); }
+    }
+    function mostrarEstado(texto, error) {
+        const falta = haySinGuardar();
+        barra.classList.toggle('co-guardar-bar--pendiente', falta);
+        msg.style.color = error ? '#e11d48' : falta ? 'var(--text-primary)' : 'var(--success)';
+        msg.textContent = texto || (falta ? 'Hay cambios sin guardar' : '');
+    }
+    function cambio(demora) {
+        mostrarEstado();
+        clearTimeout(espera);
+        espera = setTimeout(refrescar, demora === undefined ? 600 : demora);
+    }
+    formCatalogo.addEventListener('input', function (e) {
+        if (!e.target.id.startsWith('idCatalogo')) return;
         aplicarValoresAlPreview();
-
-        const fd = new FormData();
-        fd.append('imagen', this.files[0]);
-        fetch(urls.kineticHeroFondo, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf() },
-            body: fd,
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoKineticFondoPreviewBox').innerHTML =
-                    `<img src="${data.imagen_url}" alt="Fondo del hero">`;
-                document.getElementById('btnEliminarCatalogoKineticFondo').style.display = 'inline-block';
-            }
-        });
+        cambio();
     });
 
-    document.getElementById('btnEliminarCatalogoKineticFondo')?.addEventListener('click', function () {
-        fetch(urls.kineticHeroFondo, {
-            method: 'DELETE',
-            headers: { 'X-CSRFToken': csrf() },
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoKineticFondoPreviewBox').innerHTML =
-                    '<span style="font-size:0.7rem; color:var(--text-muted);">Sin imagen</span>';
-                this.style.display = 'none';
-                if (kineticFondoObjectUrl) {
-                    URL.revokeObjectURL(kineticFondoObjectUrl);
-                    kineticFondoObjectUrl = null;
-                }
-                if (previewFrame && previewFrame.contentWindow) {
-                    previewFrame.contentWindow.location.reload();
-                }
-            }
-        });
+    // Al tocar un bloque del panel, la vista previa va a esa parte del catálogo.
+    formCatalogo.addEventListener('focusin', function (e) {
+        const bloque = e.target.closest('[data-mira]');
+        if (bloque && paginaVista === 'home') vista.mostrar(bloque.dataset.mira, bloque.dataset.mira === '#kcHero' ? 0 : undefined);
     });
 
-    // ── Imagen de portada de "La tienda" (mismo patrón que la del hero) ──
-    document.getElementById('inputCatalogoInstImagen')?.addEventListener('change', function () {
-        if (!this.files[0]) return;
+    document.querySelectorAll('[data-vista-pagina]').forEach(b => b.addEventListener('click', () => vista.ir(b.dataset.vistaPagina)));
+    function elegirEquipo(cual) {
+        document.querySelectorAll('[data-vista-equipo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vistaEquipo === cual)));
+        vista.equipo(cual);
+        try { localStorage.setItem('coEquipo', cual); } catch (e) { /* sin permiso para guardar: arranca en el de siempre */ }
+    }
+    document.querySelectorAll('[data-vista-equipo]').forEach(b => b.addEventListener('click', () => elegirEquipo(b.dataset.vistaEquipo)));
+    document.getElementById('btnVistaReintentar').addEventListener('click', () => vista.reintentar());
 
-        if (instImagenObjectUrl) URL.revokeObjectURL(instImagenObjectUrl);
-        instImagenObjectUrl = URL.createObjectURL(this.files[0]);
-        aplicarValoresAlPreview();
+    // ── En grande: en la computadora para mirar con detalle; en el celular, la forma de verla. ──
+    const marcoVista = document.getElementById('coVista'), btnCerrarVista = document.getElementById('btnVistaCerrar');
+    let abrioVista = null;
+    function verEnGrande(si) {
+        marcoVista.classList.toggle('co-vista--grande', si);
+        document.body.style.overflow = si ? 'hidden' : '';
+        if (si) { abrioVista = document.activeElement; btnCerrarVista.focus(); } else if (abrioVista) abrioVista.focus();
+    }
+    document.querySelectorAll('[data-ver-vista]').forEach(b => b.addEventListener('click', () => verEnGrande(true)));
+    btnCerrarVista.addEventListener('click', () => verEnGrande(false));
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && marcoVista.classList.contains('co-vista--grande')) verEnGrande(false); });
 
-        const fd = new FormData();
-        fd.append('imagen', this.files[0]);
-        fetch(urls.institucionalImagen, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf() },
-            body: fd,
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoInstImagenPreviewBox').innerHTML =
-                    `<img src="${data.imagen_url}" alt="Portada">`;
-                document.getElementById('btnEliminarCatalogoInstImagen').style.display = 'inline-block';
-            }
-        });
+    window.addEventListener('beforeunload', function (e) { if (!recargando && haySinGuardar()) e.preventDefault(); });
+
+    // ── Guardar ──
+    formCatalogo.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (guardando) return;
+        guardando = btnGuardar.disabled = true;
+        mostrarEstado('Guardando…');
+        const ahora = huella(), datos = JSON.parse(ahora), antes = JSON.parse(guardado), empresa = datos.empresa;
+        const enviar = async (url, body) => (await pedir(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() }, body: JSON.stringify(body),
+        })).json();
+        delete datos.empresa;
+        // Los datos del negocio se guardan solo si se tocaron: piden otro permiso, y quien edita el catálogo puede no tenerlo.
+        const tocoEmpresa = JSON.stringify(empresa) !== JSON.stringify(antes.empresa);
+        const [delCatalogo, deEmpresa] = await Promise.all([enviar(urls.guardar, datos), tocoEmpresa ? enviar(empresaUrls.guardar, empresa) : {}]);
+        guardando = btnGuardar.disabled = false;
+        // Lo que se guardó, guardado está: si una de las dos falla, queda pendiente solo esa.
+        guardado = JSON.stringify({ ...(delCatalogo.error ? antes : datos), empresa: deEmpresa.error ? antes.empresa : empresa });
+        const error = delCatalogo.error || (deEmpresa.error && 'El catálogo se guardó, pero los datos del negocio no: ' + deEmpresa.error);
+        if (!delCatalogo.error) borradorEnviado = '';       // el servidor ya no tiene el borrador
+        mostrarEstado(error || (haySinGuardar() ? '' : 'Guardado. Ya lo ve tu público.'), !!error);
+        if (!error) { borradorEnviado = ahora; vista.recargar(); }
+        if (haySinGuardar()) refrescar();
     });
 
-    document.getElementById('btnEliminarCatalogoInstImagen')?.addEventListener('click', function () {
-        fetch(urls.institucionalImagen, {
-            method: 'DELETE',
-            headers: { 'X-CSRFToken': csrf() },
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoInstImagenPreviewBox').innerHTML =
-                    '<span style="font-size:0.7rem; color:var(--text-muted);">Sin imagen</span>';
-                this.style.display = 'none';
-                if (instImagenObjectUrl) {
-                    URL.revokeObjectURL(instImagenObjectUrl);
-                    instImagenObjectUrl = null;
-                }
-                if (previewFrame && previewFrame.contentWindow) {
-                    previewFrame.contentWindow.location.reload();
-                }
-            }
+    // ── Seguir donde se estaba después de una recarga ──
+    const CAMPOS_PROPIOS = () => formCatalogo.querySelectorAll('input[id^="idCatalogo"], select[id^="idCatalogo"], textarea[id^="idCatalogo"]');
+    function loQueHay() {
+        guardarColoresVisiblesEn(inputPlantilla.value);
+        const campos = {};
+        CAMPOS_PROPIOS().forEach(c => { campos[c.id] = c.type === 'checkbox' ? c.checked : c.value; });
+        return { campos: campos, colores: coloresPorPlantilla, fondo: [colorFondoTocado, colorFondoOscuroTocado], armado: { ...armado.datos(), fotos: armado.fotos() } };
+    }
+    function recuperar() {
+        const texto = sessionStorage.getItem('coSinGuardar');
+        sessionStorage.removeItem('coSinGuardar');
+        if (!texto) return;
+        const habia = JSON.parse(texto);
+        CAMPOS_PROPIOS().forEach(function (c) {
+            if (!(c.id in habia.campos)) return;
+            if (c.type === 'checkbox') c.checked = habia.campos[c.id]; else c.value = habia.campos[c.id];
         });
-    });
+        Object.assign(coloresPorPlantilla, habia.colores);
+        [colorFondoTocado, colorFondoOscuroTocado] = habia.fondo;
+        armado.recuperar(habia.armado);
+        cargarColoresVisiblesDe(inputPlantilla.value);
+        marcarTarjeta(inputPlantilla.value);
+        aplicarToggleDataPlantilla();
+    }
+    recuperar();
+    mostrarEstado();
+    let equipoGuardado = null;
+    try { equipoGuardado = localStorage.getItem('coEquipo'); } catch (e) { /* ídem */ }
+    elegirEquipo(equipoGuardado || (cajaVista.clientWidth < 560 ? 'celular' : 'computadora'));
+    const solapa = document.querySelector('.co-tab--activa');
+    vista.ir((solapa && solapa.dataset.preview) || 'home');
+    if (haySinGuardar()) refrescar();
 
-    // ── Logo de la empresa — mismo endpoint que usa Configuración → Empresa
-    //    (core:empresa_logo), subida instantánea igual que el resto de las
-    //    imágenes de este panel. Los datos de texto de la empresa viajan
-    //    junto con el resto del formulario (ver el submit de más abajo). ──
-    const empresaUrls = window.CONFIG_EMPRESA_URLS || {};
-
-    document.getElementById('inputCatalogoEmpresaLogo')?.addEventListener('change', function () {
-        if (!this.files[0]) return;
-        const fd = new FormData();
-        fd.append('logo', this.files[0]);
-        fetch(empresaUrls.logo, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf() },
-            body: fd,
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoEmpresaLogoPreviewBox').innerHTML =
-                    `<img src="${data.logo_url}" alt="Logo">`;
-                document.getElementById('btnEliminarCatalogoEmpresaLogo').style.display = 'inline-block';
-                if (previewFrame && previewFrame.contentWindow) previewFrame.contentWindow.location.reload();
+    // ── Fotos sueltas (portadas, tarjetas, logo): se publican al subirlas ──
+    function cajaDeFoto(entrada, btnEliminar, caja, url, opciones) {
+        const { campo = 'imagen', vacio = 'Sin imagen' } = opciones || {};
+        const input = document.getElementById(entrada), btn = document.getElementById(btnEliminar), muestra = document.getElementById(caja);
+        if (!input || !btn || !muestra) return;
+        async function enviar(metodo, body) {
+            muestra.setAttribute('aria-busy', 'true');
+            const data = await (await pedir(url, { method: metodo, headers: { 'X-CSRFToken': csrf() }, body: body })).json();
+            muestra.removeAttribute('aria-busy');
+            if (data.error) { KaiToast.show(data.error, 'danger'); return; }
+            const foto = data.imagen_url || data.logo_url;
+            muestra.replaceChildren();
+            if (foto) { const img = new Image(); img.alt = ''; img.src = foto; muestra.append(img); } else {
+                const texto = document.createElement('span');
+                texto.className = 'co-sin-foto';
+                texto.textContent = vacio;
+                muestra.append(texto);
             }
+            btn.style.display = foto ? 'inline-block' : 'none';
+            vista.recargar();
+        }
+        input.addEventListener('change', function () {
+            const archivo = input.files[0];
+            input.value = '';
+            if (!archivo) return;
+            const fd = new FormData();
+            fd.append(campo, archivo);
+            enviar('POST', fd);
         });
-    });
-
-    document.getElementById('btnEliminarCatalogoEmpresaLogo')?.addEventListener('click', function () {
-        fetch(empresaUrls.logo, {
-            method: 'DELETE',
-            headers: { 'X-CSRFToken': csrf() },
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                document.getElementById('catalogoEmpresaLogoPreviewBox').innerHTML =
-                    '<span style="font-size:0.6rem; color:var(--text-muted);">Sin logo</span>';
-                this.style.display = 'none';
-                if (previewFrame && previewFrame.contentWindow) previewFrame.contentWindow.location.reload();
-            }
-        });
-    });
+        btn.addEventListener('click', () => enviar('DELETE'));
+    }
+    cajaDeFoto('inputCatalogoHero', 'btnEliminarCatalogoHero', 'catalogoHeroPreviewBox', urls.heroImagen);
+    cajaDeFoto('inputCatalogoHeroSpot1', 'btnEliminarCatalogoHeroSpot1', 'catalogoHeroSpot1PreviewBox', urls.heroSpot1Imagen);
+    cajaDeFoto('inputCatalogoHeroSpot2', 'btnEliminarCatalogoHeroSpot2', 'catalogoHeroSpot2PreviewBox', urls.heroSpot2Imagen);
+    cajaDeFoto('inputCatalogoDirectoHero1', 'btnEliminarCatalogoDirectoHero1', 'catalogoDirectoHero1PreviewBox', urls.directoHeroImagen1);
+    cajaDeFoto('inputCatalogoDirectoHero2', 'btnEliminarCatalogoDirectoHero2', 'catalogoDirectoHero2PreviewBox', urls.directoHeroImagen2);
+    cajaDeFoto('inputCatalogoDirectoHero3', 'btnEliminarCatalogoDirectoHero3', 'catalogoDirectoHero3PreviewBox', urls.directoHeroImagen3);
+    cajaDeFoto('inputCatalogoImprentaTapa', 'btnEliminarCatalogoImprentaTapa', 'catalogoImprentaTapaPreviewBox', urls.imprentaTapaImagen);
+    cajaDeFoto('inputCatalogoEditorialPortada', 'btnEliminarCatalogoEditorialPortada', 'catalogoEditorialPortadaPreviewBox', urls.editorialPortadaImagen);
+    cajaDeFoto('inputCatalogoCtaFinalImagen', 'btnEliminarCatalogoCtaFinalImagen', 'catalogoCtaFinalImagenPreviewBox', urls.ctaFinalImagen);
+    cajaDeFoto('inputCatalogoKineticFondo', 'btnEliminarCatalogoKineticFondo', 'catalogoKineticFondoPreviewBox', urls.kineticHeroFondo);
+    cajaDeFoto('inputCatalogoInstImagen', 'btnEliminarCatalogoInstImagen', 'catalogoInstImagenPreviewBox', urls.institucionalImagen);
+    cajaDeFoto('inputCatalogoEmpresaLogo', 'btnEliminarCatalogoEmpresaLogo', 'catalogoEmpresaLogoPreviewBox', empresaUrls.logo, { campo: 'logo', vacio: 'Sin logo' });
 
     // ── Galería de fotos de "La tienda" — a diferencia de los slides, la
     //    foto se sube en un solo paso (no hay ningún campo de texto
@@ -823,7 +715,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const msg = document.getElementById('galeriaMsg');
         const fd = new FormData();
         fd.append('imagen', this.files[0]);
-        fetch(urlsGaleria.imagen, {
+        pedir(urlsGaleria.imagen, {
             method: 'POST',
             headers: { 'X-CSRFToken': csrf() },
             body: fd,
@@ -845,7 +737,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const item = btn.closest('.galeria-item-admin');
             const ok = await KaiConfirm('¿Seguro que querés eliminar esta foto?');
             if (!ok) return;
-            fetch(urlsGaleria.eliminar, {
+            pedir(urlsGaleria.eliminar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
                 body: JSON.stringify({ pk: item.dataset.pk }),
@@ -914,7 +806,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.slide-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar el slide "${row.dataset.titulo}"?`);
                 if (!ok) return;
-                fetch(urlsSlide.eliminar, {
+                pedir(urlsSlide.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfSlide() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -931,7 +823,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('slideMsg');
             const pk = document.getElementById('slidePk').value || null;
-            fetch(urlsSlide.guardar, {
+            pedir(urlsSlide.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfSlide() },
                 body: JSON.stringify({
@@ -956,7 +848,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', slideImagenFile);
-                fetch(urlsSlide.imagen, {
+                pedir(urlsSlide.imagen, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfSlide() },
                     body: fd,
@@ -1054,7 +946,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('btnQuitarBannerImagen').style.display = 'none';
             }
             if (!bannerTieneImagenGuardada || !pk) { quitarLocal(); return; }
-            fetch(urlsBanner.imagen, {
+            pedir(urlsBanner.imagen, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBanner() },
                 body: JSON.stringify({ pk: pk }),
@@ -1075,7 +967,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.banner-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar el banner "${row.dataset.titulo}"?`);
                 if (!ok) return;
-                fetch(urlsBanner.eliminar, {
+                pedir(urlsBanner.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBanner() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1092,7 +984,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('bannerMsg');
             const pk = document.getElementById('bannerPk').value || null;
-            fetch(urlsBanner.guardar, {
+            pedir(urlsBanner.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBanner() },
                 body: JSON.stringify({
@@ -1119,7 +1011,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', bannerImagenFile);
-                fetch(urlsBanner.imagen, {
+                pedir(urlsBanner.imagen, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfBanner() },
                     body: fd,
@@ -1208,7 +1100,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const nombre = row.dataset.etiqueta || row.querySelector('.config-row-label').textContent;
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar "${nombre}"?`);
                 if (!ok) return;
-                fetch(urlsTile.eliminar, {
+                pedir(urlsTile.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfTile() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1225,7 +1117,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('tileMsg');
             const pk = document.getElementById('tilePk').value || null;
-            fetch(urlsTile.guardar, {
+            pedir(urlsTile.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfTile() },
                 body: JSON.stringify({
@@ -1250,7 +1142,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', tileImagenFile);
-                fetch(urlsTile.imagen, {
+                pedir(urlsTile.imagen, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfTile() },
                     body: fd,
@@ -1309,7 +1201,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const nombre = row.querySelector('.config-row-label').textContent.trim();
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar la fila "${nombre}"?`);
                 if (!ok) return;
-                fetch(urlsGondola.eliminar, {
+                pedir(urlsGondola.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfGondola() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1325,7 +1217,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formGondolaAlmacen.addEventListener('submit', function (e) {
             e.preventDefault();
             const msg = document.getElementById('gondolaAlmacenMsg');
-            fetch(urlsGondola.guardar, {
+            pedir(urlsGondola.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfGondola() },
                 body: JSON.stringify({
@@ -1448,7 +1340,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('btnQuitarBannerBentoImagen').style.display = 'none';
             }
             if (!bannerBentoTieneImagenGuardada || !pk) { quitarLocal(); return; }
-            fetch(urlsBannerBento.imagen, {
+            pedir(urlsBannerBento.imagen, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBannerBento() },
                 body: JSON.stringify({ pk: pk }),
@@ -1469,7 +1361,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.banner-bento-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar el banner "${row.dataset.titulo}"?`);
                 if (!ok) return;
-                fetch(urlsBannerBento.eliminar, {
+                pedir(urlsBannerBento.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBannerBento() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1486,7 +1378,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('bannerBentoMsg');
             const pk = document.getElementById('bannerBentoPk').value || null;
-            fetch(urlsBannerBento.guardar, {
+            pedir(urlsBannerBento.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBannerBento() },
                 body: JSON.stringify({
@@ -1513,7 +1405,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', bannerBentoImagenFile);
-                fetch(urlsBannerBento.imagen, {
+                pedir(urlsBannerBento.imagen, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfBannerBento() },
                     body: fd,
@@ -1566,7 +1458,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.ticker-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar el mensaje "${row.dataset.texto}"?`);
                 if (!ok) return;
-                fetch(urlsTicker.eliminar, {
+                pedir(urlsTicker.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfTicker() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1583,7 +1475,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('tickerMsg');
             const pk = document.getElementById('tickerPk').value || null;
-            fetch(urlsTicker.guardar, {
+            pedir(urlsTicker.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfTicker() },
                 body: JSON.stringify({ pk: pk, texto: document.getElementById('tickerTexto').value }),
@@ -1635,7 +1527,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.ticker-kinetic-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar el mensaje "${row.dataset.texto}"?`);
                 if (!ok) return;
-                fetch(urlsTickerKinetic.eliminar, {
+                pedir(urlsTickerKinetic.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfTickerKinetic() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1652,7 +1544,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('tickerKineticMsg');
             const pk = document.getElementById('tickerKineticPk').value || null;
-            fetch(urlsTickerKinetic.guardar, {
+            pedir(urlsTickerKinetic.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfTickerKinetic() },
                 body: JSON.stringify({ pk: pk, texto: document.getElementById('tickerKineticTexto').value }),
@@ -1744,7 +1636,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('btnQuitarBannerKineticImagen').style.display = 'none';
             }
             if (!bannerKineticTieneImagenGuardada || !pk) { quitarLocal(); return; }
-            fetch(urlsBannerKinetic.imagen, {
+            pedir(urlsBannerKinetic.imagen, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBannerKinetic() },
                 body: JSON.stringify({ pk: pk }),
@@ -1766,7 +1658,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.banner-kinetic-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar el banner "${row.dataset.titulo || 'sin título'}"?`);
                 if (!ok) return;
-                fetch(urlsBannerKinetic.eliminar, {
+                pedir(urlsBannerKinetic.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBannerKinetic() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1783,7 +1675,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('bannerKineticMsg');
             const pk = document.getElementById('bannerKineticPk').value || null;
-            fetch(urlsBannerKinetic.guardar, {
+            pedir(urlsBannerKinetic.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfBannerKinetic() },
                 body: JSON.stringify({
@@ -1809,7 +1701,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', bannerKineticImagenFile);
-                fetch(urlsBannerKinetic.imagen, {
+                pedir(urlsBannerKinetic.imagen, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfBannerKinetic() },
                     body: fd,
@@ -1877,7 +1769,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = btn.closest('.marca-row');
                 const ok = await KaiConfirm(`¿Seguro que querés eliminar "${row.dataset.nombre}"?`);
                 if (!ok) return;
-                fetch(urlsMarca.eliminar, {
+                pedir(urlsMarca.eliminar, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfMarca() },
                     body: JSON.stringify({ pk: row.dataset.pk }),
@@ -1894,7 +1786,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const msg = document.getElementById('marcaMsg');
             const pk = document.getElementById('marcaPk').value || null;
-            fetch(urlsMarca.guardar, {
+            pedir(urlsMarca.guardar, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfMarca() },
                 body: JSON.stringify({ pk: pk, nombre: document.getElementById('marcaNombre').value }),
@@ -1913,7 +1805,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', marcaLogoFile);
-                fetch(urlsMarca.imagen, {
+                pedir(urlsMarca.imagen, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfMarca() },
                     body: fd,
@@ -1970,7 +1862,7 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.addEventListener('click', async function () {
                 const row = btn.closest('.bitacora-kinetic-row');
                 if (!await KaiConfirm(`¿Eliminar la entrada "${row.dataset.titulo}"?`)) return;
-                const response = await fetch(urlsBitacora.eliminar, {
+                const response = await pedir(urlsBitacora.eliminar, {
                     method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfBitacora()},
                     body: JSON.stringify({pk: row.dataset.pk}),
                 });
@@ -1981,7 +1873,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         formBitacoraKinetic.addEventListener('submit', async function (e) {
             e.preventDefault();
-            const response = await fetch(urlsBitacora.guardar, {
+            const response = await pedir(urlsBitacora.guardar, {
                 method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfBitacora()},
                 body: JSON.stringify({
                     pk: campo('bitacoraKineticPk').value || null,
@@ -2034,7 +1926,7 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.addEventListener('click', async function () {
                 const row = btn.closest('.consulta-kinetic-row');
                 if (!await KaiConfirm(`¿Eliminar la consulta "${row.dataset.pregunta}"?`)) return;
-                const response = await fetch(urlsConsultas.eliminar, {
+                const response = await pedir(urlsConsultas.eliminar, {
                     method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfConsulta()},
                     body: JSON.stringify({pk: row.dataset.pk}),
                 });
@@ -2045,7 +1937,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         formConsultaKinetic.addEventListener('submit', async function (e) {
             e.preventDefault();
-            const response = await fetch(urlsConsultas.guardar, {
+            const response = await pedir(urlsConsultas.guardar, {
                 method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfConsulta()},
                 body: JSON.stringify({
                     pk: campo('consultaKineticPk').value || null,
@@ -2131,7 +2023,7 @@ document.addEventListener('DOMContentLoaded', function () {
         campo('btnQuitar' + Nombre + 'Imagen').addEventListener('click', async function () {
             const pk = campo(nombre + 'Pk').value;
             if (tieneImagenSeleccion && pk) {
-                const response = await fetch(urlsSeleccion.imagen, {
+                const response = await pedir(urlsSeleccion.imagen, {
                     method: 'DELETE', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfSeleccion()},
                     body: JSON.stringify({pk: pk}),
                 });
@@ -2148,7 +2040,7 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.addEventListener('click', async function () {
                 const row = btn.closest('.' + clase + '-row');
                 if (!await KaiConfirm(textos.eliminar)) return;
-                const response = await fetch(urlsSeleccion.eliminar, {
+                const response = await pedir(urlsSeleccion.eliminar, {
                     method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfSeleccion()},
                     body: JSON.stringify({pk: row.dataset.pk}),
                 });
@@ -2159,7 +2051,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         formSeleccion.addEventListener('submit', async function (event) {
             event.preventDefault();
-            const response = await fetch(urlsSeleccion.guardar, {
+            const response = await pedir(urlsSeleccion.guardar, {
                 method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':csrfSeleccion()},
                 body: JSON.stringify({
                     pk: campo(nombre + 'Pk').value || null,
@@ -2178,7 +2070,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const fd = new FormData();
                 fd.append('pk', data.pk);
                 fd.append('imagen', archivoSeleccion);
-                const upload = await fetch(urlsSeleccion.imagen, { method:'POST', headers:{'X-CSRFToken':csrfSeleccion()}, body:fd });
+                const upload = await pedir(urlsSeleccion.imagen, { method:'POST', headers:{'X-CSRFToken':csrfSeleccion()}, body:fd });
                 const uploadData = await upload.json();
                 if (uploadData.error) { campo(nombre + 'Msg').style.color = '#e11d48'; campo(nombre + 'Msg').textContent = uploadData.error; return; }
             }

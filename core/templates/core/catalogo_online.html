@@ -1,14 +1,14 @@
 <!-- core/templates/core/catalogo_online.html -->
 {% extends 'core/base.html' %}
-{% load static %}
+{% load estaticos static %}
 
 {% block title %}Catálogo online{% endblock %}
 
 {% block breadcrumb %}<strong>Catálogo online</strong>{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'core/css/configuracion.css' %}">
-<link rel="stylesheet" href="{% static 'core/css/catalogo_online.css' %}">
+<link rel="stylesheet" href="{% estatico 'core/css/configuracion.css' %}">
+<link rel="stylesheet" href="{% estatico 'core/css/catalogo_online.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -62,7 +62,7 @@
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
-                                <h2>Hero del catálogo</h2>
+                                <h2>Título de la portada</h2>
                                 <p data-plantilla-oculta="imprenta,lumina,editorial,kinetic">Título, bajada e imagen de la home</p>
                                 <p data-plantilla-oculta="almacen,lumina,editorial,kinetic">Las palabras más grandes de la portada</p>
                                 <p data-plantilla-oculta="almacen,imprenta,lumina,editorial">Lo que se lee arriba de la mesa. Vacío = el nombre del negocio</p>
@@ -90,13 +90,13 @@
                             <input type="checkbox" id="idCatalogoHeroSinFondo" {% if configuracion_catalogo.hero_imagen_sin_fondo %}checked{% endif %} style="width:auto; margin:0;">
                             <label class="config-row-label" for="idCatalogoHeroSinFondo" style="margin:0;">La imagen ya tiene el fondo transparente (PNG recortado)</label>
                         </div>
-                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="padding:0 1.375rem 0.5rem;">Activalo para mostrarla flotando, sin la tarjeta de fondo detrás — vale también para la foto del producto destacado, si no subiste una imagen de hero propia.</span>
+                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="display:block; padding:0 1.375rem 0.5rem;">Activalo para mostrarla flotando, sin la tarjeta de fondo detrás — vale también para la foto del producto destacado, si no subiste una imagen de hero propia.</span>
                         <div class="config-row" style="flex-direction:column; align-items:flex-start;">
                             <label class="config-row-label" for="idCatalogoHeroTitulo">Título principal</label>
                             <input class="form-control" id="idCatalogoHeroTitulo" value="{{ configuracion_catalogo.hero_titulo }}" placeholder="Vacío = usa el nombre comercial de la empresa">
                         </div>
-                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="padding:0 1.375rem 0.5rem;">La bajada, los colores y el producto destacado se editan desde la pestaña "Apariencia".</span>
-                        <span class="config-row-desc" data-plantilla-oculta="almacen" style="padding:0 1.375rem 0.5rem;">La bajada y los colores se editan desde la pestaña "Apariencia".</span>
+                        <span class="config-row-desc" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="display:block; padding:0 1.375rem 0.5rem;">La bajada, los colores y el producto destacado se editan desde la pestaña "Apariencia".</span>
+                        <span class="config-row-desc" data-plantilla-oculta="almacen" style="display:block; padding:0 1.375rem 0.5rem;">La bajada y los colores se editan desde la pestaña "Apariencia".</span>
                     </div>
 
                 </div>
@@ -104,7 +104,18 @@
                 <!-- ── Panel: Portada — propio de la plantilla "Imprenta" ── -->
                 <div class="co-panel" data-panel="hero" data-plantilla="imprenta" style="display:none;">
                     <div class="config-section">
-                        <div class="config-section-header"><div><h2>Tapa de la revista</h2><p>El producto que abre el catálogo, con su precio. Se ve al guardar</p></div></div>
+                        <div class="config-section-header"><div><h2>La revista</h2><p>Tocá la tapa o una página para cambiar lo que lleva</p></div></div>
+                        <div class="config-row co-armador" id="coRevista"></div>
+                        <div id="coHoja" class="config-row co-armador" hidden></div>
+                        <div id="coTapa" data-mira="#kcHero">
+                        <div class="config-row co-row-grid2">
+                            <div class="co-campo-corto"><label class="config-row-label" for="coRevistaTitulo">Nombre de la revista</label><input class="form-control" id="coRevistaTitulo" data-armado="revista.titulo" maxlength="40" placeholder="{{ datos_empresa.nombre_comercial }}"></div>
+                            <div class="co-campo-corto"><label class="config-row-label" for="coRevistaEdicion">Edición</label><input class="form-control" id="coRevistaEdicion" data-armado="revista.edicion" maxlength="40" placeholder="Ej: Verano, N.º 12"></div>
+                        </div>
+                        <div class="config-row" style="flex-direction:column; align-items:stretch;">
+                            <label class="config-row-label" for="coRevistaFrase">Frase de tapa</label>
+                            <input class="form-control" id="coRevistaFrase" data-armado="revista.frase" maxlength="60" placeholder="Ej: Llegó lo nuevo">
+                        </div>
                         <div class="config-row" style="flex-direction:column; align-items:stretch;">
                             <label class="config-row-label" for="idCatalogoImprentaTapaProducto">Producto de tapa</label>
                             <select class="form-control" id="idCatalogoImprentaTapaProducto" data-opciones-de="idCatalogoHeroProducto" data-elegido="{{ configuracion_catalogo.imprenta_tapa_producto_id|default:'' }}"><option value="">Automático (el destacado más reciente)</option></select>
@@ -119,14 +130,15 @@
                             </div>
                             <span class="config-row-desc">Reemplaza la foto del producto en la tapa. Con fondo blanco se recorta sola; con fondo propio ocupa toda la hoja. El precio aparece solo si arriba elegiste un producto.</span>
                         </div>
-                        <div class="config-row" style="gap:0.6rem; justify-content:flex-start; flex-wrap:nowrap;">
-                            <input type="checkbox" id="idCatalogoImprentaRevista3d" {% if configuracion_catalogo.imprenta_revista_3d %}checked{% endif %} style="width:auto; margin:0;">
-                            <label class="config-row-label" for="idCatalogoImprentaRevista3d" style="margin:0;">La revista se abre en 3D al bajar</label>
+                        <div class="config-row"><label class="co-llave"><input type="checkbox" role="switch" data-armado="revista.precio"><span>Mostrar el precio en la tapa</span></label></div>
                         </div>
-                        <span class="config-row-desc" style="display:block; padding:0 1.1rem 0.65rem;">Sin tildar, queda la tapa quieta. La vista previa de acá siempre la muestra quieta: para verla moverse, guardá y tocá "Ver catálogo".</span>
+                        <div class="config-row co-llave-fila">
+                            <label class="co-llave"><input type="checkbox" role="switch" id="idCatalogoImprentaRevista3d" {% if configuracion_catalogo.imprenta_revista_3d %}checked{% endif %}><span>La revista se abre en 3D al bajar</span></label>
+                            <span class="config-row-desc">Apagado, queda solo la tapa, quieta.</span>
+                        </div>
                     </div>
-                    <div class="config-section">
-                        <div class="config-section-header"><div><h2>Productos grandes</h2><p>Abren "Todo el catálogo" a gran tamaño, en este orden. Se ven al guardar</p></div></div>
+                    <div class="config-section" data-mira=".im-titulo--catalogo">
+                        <div class="config-section-header"><div><h2>Productos grandes</h2><p>Abren "Todo el catálogo" a gran tamaño, en este orden</p></div></div>
                         <div class="config-row" style="flex-direction:column; align-items:stretch; gap:.75rem;">
                             <div class="co-campo-corto"><label class="config-row-label" for="idCatalogoImprentaDestacado1">Primer producto</label><select class="form-control" id="idCatalogoImprentaDestacado1" data-opciones-de="idCatalogoHeroProducto" data-elegido="{{ configuracion_catalogo.imprenta_destacado1_id|default:'' }}"><option value="">Automático</option></select></div>
                             <div class="co-campo-corto"><label class="config-row-label" for="idCatalogoImprentaDestacado2">Segundo producto</label><select class="form-control" id="idCatalogoImprentaDestacado2" data-opciones-de="idCatalogoHeroProducto" data-elegido="{{ configuracion_catalogo.imprenta_destacado2_id|default:'' }}"><option value="">Automático</option></select></div>
@@ -154,22 +166,44 @@
                         </div>
                         <div class="config-row-desc co-almacen-limite">{{ configuracion_catalogo.colecciones_imprenta.all|length }}/4 colecciones cargadas. Sin foto propia se usa una del catálogo.</div>
                     </div>
+                    {% include 'core/_partes_catalogo.html' with que='revista' partes=armado.secciones.revista %}
                 </div>
 
                 <!-- ── Panel: Portada — propio de la plantilla "Ronda" (kinetic en la base) ── -->
                 <div class="co-panel" data-panel="hero" data-plantilla="kinetic" style="display:none;">
                     <div class="config-section">
-                        <div class="config-section-header"><div><h2>La mesa</h2><p>Un plato giratorio con hasta 7 productos tuyos. Se ve al guardar</p></div></div>
-                        <div class="config-row" style="flex-direction:column; align-items:stretch;">
+                        <div class="config-section-header"><div><h2>Qué va en el plato</h2><p>Los productos que giran en la portada</p></div></div>
+                        <div class="config-row co-armador" id="coPlato"></div>
+                        <div class="config-row" id="coPlatoAuto" data-mira="#kcHero" style="flex-direction:column; align-items:stretch;">
                             <label class="config-row-label" for="idCatalogoKineticPortadaProducto">Producto que va adelante</label>
                             <select class="form-control" id="idCatalogoKineticPortadaProducto" data-opciones-de="idCatalogoHeroProducto" data-elegido="{{ configuracion_catalogo.kinetic_portada_producto_id|default:'' }}"><option value="">Automático (el primero en oferta o destacado)</option></select>
-                            <span class="config-row-desc">Lo acompañan tus ofertas y destacados con foto. Con fondo blanco, el producto se recorta solo y queda parado sobre el plato.</span>
+                            <span class="config-row-desc">Lo acompañan tus ofertas y destacados con foto.</span>
                         </div>
-                        <div class="config-row" style="gap:0.6rem; justify-content:flex-start; flex-wrap:nowrap;">
-                            <input type="checkbox" id="idCatalogoKineticGiro3d" {% if configuracion_catalogo.kinetic_giro_3d %}checked{% endif %} style="width:auto; margin:0;">
-                            <label class="config-row-label" for="idCatalogoKineticGiro3d" style="margin:0;">La mesa gira en 3D</label>
+                        <div class="config-row"><span class="config-row-desc">Las fotos con fondo blanco se recortan solas: el producto queda parado sobre el plato.</span></div>
+                        <div class="config-row"><label class="co-llave"><input type="checkbox" role="switch" data-armado="plato.precio"><span>Mostrar el precio y el botón de agregar</span></label></div>
+                    </div>
+                    <div class="config-section" data-mira="#kcHero">
+                        <div class="config-section-header"><div><h2>Cómo es el plato</h2><p>De qué está hecho, qué dice y cómo se mueve</p></div></div>
+                        <div class="config-row co-armador">
+                            <div class="co-materiales" role="radiogroup" aria-label="Material del plato">{% for codigo, nombre in armado.materiales %}
+                                <label class="co-material"><input type="radio" name="coMaterial" value="{{ codigo }}" data-armado="plato.material"><span class="co-material-muestra" data-material="{{ codigo }}"></span>{{ nombre }}</label>{% endfor %}
+                            </div>
                         </div>
-                        <span class="config-row-desc" style="display:block; padding:0 1.1rem 0.65rem;">Sin tildar, el plato se ve desde arriba y los productos pasan con las flechas. En la vista previa de acá la mesa gira pero no sube al bajar: para verlo completo, guardá y tocá "Ver catálogo".</span>
+                        <div class="config-row" style="flex-direction:column; align-items:stretch;">
+                            <label class="config-row-label" for="coPlatoBorde">Lo que dice el borde</label>
+                            <input class="form-control" id="coPlatoBorde" data-armado="plato.borde" maxlength="60" placeholder="{{ datos_empresa.nombre_comercial }}">
+                            <span class="config-row-desc">Vacío, van tus avisos (más abajo) o el nombre del negocio.</span>
+                        </div>
+                        <div class="config-row co-llave-fila">
+                            <label class="co-llave"><input type="checkbox" role="switch" id="idCatalogoKineticGiro3d" {% if configuracion_catalogo.kinetic_giro_3d %}checked{% endif %}><span>Plato en 3D</span></label>
+                            <span class="config-row-desc">Apagado, se ve desde arriba, quieto, y los productos pasan con las flechas.</span>
+                        </div>
+                        <div class="config-row co-armador co-solo-3d">
+                            <div class="co-dos" role="radiogroup" aria-label="Cómo gira">{% for codigo, nombre in armado.giros %}
+                                <label><input type="radio" name="coGiro" value="{{ codigo }}" data-armado="plato.giro"><span>{{ nombre }}</span></label>{% endfor %}
+                            </div>
+                            <label class="co-llave"><input type="checkbox" role="switch" data-armado="plato.arriba"><span>Al bajar, el plato se levanta y se ve desde arriba</span></label>
+                        </div>
                     </div>
                     <div class="config-section">
                         <div class="config-section-header"><div><h2>Foto de fondo (opcional)</h2><p>Detrás de la mesa, teñida con tu color principal</p></div></div>
@@ -233,13 +267,13 @@
                     <div class="config-section">
                         <div class="config-section-header">
                             <div>
-                                <h2>Avisos en el borde del plato (opcional)</h2>
-                                <p>Hasta 4 mensajes cortos, escritos alrededor de la mesa</p>
+                                <h2>Avisos (opcional)</h2>
+                                <p>Hasta 4 mensajes cortos, escritos en el borde del plato</p>
                             </div>
                             <button type="button" class="btn btn-sm" style="background:var(--brand-orange); color:white; margin-left:auto;" data-bs-toggle="modal" data-bs-target="#tickerKineticModal" id="btnNuevoTickerKinetic">+ Nuevo</button>
                         </div>
                         <div class="config-row" style="flex-direction:column; align-items:stretch;">
-                            <span class="config-row-desc" style="margin-bottom:0.6rem;">Sin ninguno, en el borde va el nombre del negocio. Si entre todos pasan los 110 caracteres no entran en la vuelta: se leen debajo de la portada.</span>
+                            <span class="config-row-desc" style="margin-bottom:0.6rem;">Si entre todos pasan los 110 caracteres no entran en la vuelta: se leen debajo de la portada.</span>
                             <div id="listaTickerKinetic">
                                 {% for m in configuracion_catalogo.ticker_mensajes_kinetic.all %}
                                 <div class="config-row ticker-kinetic-row" data-pk="{{ m.pk }}" data-texto="{{ m.texto }}">
@@ -362,6 +396,7 @@
                             </div>
                         </div>
                     </div>
+                    {% include 'core/_partes_catalogo.html' with que='plato' partes=armado.secciones.plato %}
                 </div>
 
                 <!-- ── Panel: Carrusel — propio de la plantilla "Bento" ── -->
@@ -551,7 +586,7 @@
                             <input type="checkbox" id="idCatalogoMostrarHistoriaHome" {% if configuracion_catalogo.mostrar_historia_en_home %}checked{% endif %} style="width:auto; margin:0;">
                             <label class="config-row-label" for="idCatalogoMostrarHistoriaHome" style="margin:0;">Mostrar también en la home, antes de "Combos armados"</label>
                         </div>
-                        <span class="config-row-desc" style="padding:0 1.375rem 0.5rem;">En "La tienda" siempre se muestra. Desactivá esto si preferís no repetirlo en la portada del catálogo.</span>
+                        <span class="config-row-desc" style="display:block; padding:0 1.375rem 0.5rem;">En "La tienda" siempre se muestra. Desactivá esto si preferís no repetirlo en la portada del catálogo.</span>
                     </div>
 
                 </div>
@@ -585,7 +620,7 @@
                 <!-- ── Panel: Portada — propio de la plantilla "Atrio" (editorial en la base) ── -->
                 <div class="co-panel" data-panel="hero" data-plantilla="editorial" style="display:none;">
                     <div class="config-section">
-                        <div class="config-section-header"><div><h2>Entrada</h2><p>Lo primero que se ve: un producto, una foto propia o las dos cosas. Se ve al guardar</p></div></div>
+                        <div class="config-section-header"><div><h2>Entrada</h2><p>Lo primero que se ve: un producto, una foto propia o las dos cosas</p></div></div>
                         <div class="config-row" style="flex-direction:column; align-items:stretch;">
                             <label class="config-row-label" for="idCatalogoEditorialPortadaProducto">Producto de la entrada</label>
                             <select class="form-control" id="idCatalogoEditorialPortadaProducto" data-opciones-de="idCatalogoHeroProducto" data-elegido="{{ configuracion_catalogo.editorial_portada_producto_id|default:'' }}"><option value="">Automático (el primero en oferta o destacado)</option></select>
@@ -994,7 +1029,7 @@
                                 <input class="form-control" id="idCatalogoCtaFinalBotonUrl" value="{{ configuracion_catalogo.cta_final_boton_url }}" placeholder="https://...">
                             </div>
                         </div>
-                        <span class="config-row-desc" style="padding:0 1.375rem 0.5rem;">Sin texto Y link del botón cargados los dos, la banda no muestra botón.</span>
+                        <span class="config-row-desc" style="display:block; padding:0 1.375rem 0.5rem;">Sin texto Y link del botón cargados los dos, la banda no muestra botón.</span>
                     </div>
                 </div>
 
@@ -1187,9 +1222,10 @@
                     </div>
                 </div>
 
-                <div class="co-guardar-bar">
-                    <div id="catalogoMsg" class="config-empresa-msg" style="padding:0;"></div>
-                    <button type="submit" class="btn btn-sm" style="background:var(--brand-orange); color:white;">Guardar cambios</button>
+                <div class="co-guardar-bar" id="coGuardar">
+                    <div id="catalogoMsg" class="config-empresa-msg" role="status"></div>
+                    <button type="button" class="btn btn-outline-secondary co-ver-vista" data-ver-vista>Ver cómo queda</button>
+                    <button type="submit" class="btn co-guardar" id="btnGuardarCatalogo">Guardar cambios</button>
                 </div>
             </div>
 
@@ -1205,14 +1241,29 @@
                         <button type="button" class="co-tab" data-tab="hero" data-plantilla-tab="lumina" data-preview="home">Portada</button>
                         <button type="button" class="co-tab" data-tab="hero" data-plantilla-tab="editorial" data-preview="home">Portada</button>
                         <button type="button" class="co-tab" data-tab="apariencia" data-preview="home">Apariencia</button>
-                        <button type="button" class="co-tab" data-tab="tienda" data-preview="institucional">La tienda</button>
-                        <button type="button" class="co-tab" data-tab="contacto" data-preview="institucional">Contacto</button>
+                        <button type="button" class="co-tab" data-tab="tienda" data-preview="tienda">La tienda</button>
+                        <button type="button" class="co-tab" data-tab="contacto" data-preview="tienda">Contacto</button>
                     </div>
-                    <span class="config-row-label">Vista previa en vivo</span>
-                    <div class="config-preview-wrap co-preview-viewport" id="catalogoPreviewWrap">
-                        <iframe id="catalogoPreviewFrame" src="{% url 'catalogo:home' %}?preview_plantilla={{ configuracion_catalogo.plantilla }}" title="Vista previa del catálogo público"></iframe>
-                    </div>
-                    <span class="config-row-desc">Los productos y precios son los reales — es una vista de solo lectura. Se actualiza mientras escribís.</span>
+                    <section class="co-vista" id="coVista" aria-label="Vista previa">
+                        <div class="co-vista-barra">
+                            <div class="co-dos" role="group" aria-label="Qué página ver">
+                                <button type="button" data-vista-pagina="home" aria-pressed="true">Inicio</button>
+                                {% if productos_para_elegir %}<button type="button" data-vista-pagina="producto" aria-pressed="false">Un producto</button>{% endif %}
+                                <button type="button" data-vista-pagina="tienda" aria-pressed="false">La tienda</button>
+                            </div>
+                            <div class="co-dos co-dos--iconos" role="group" aria-label="En qué equipo verla">
+                                <button type="button" data-vista-equipo="celular" aria-pressed="false" aria-label="Celular" title="Celular"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></button>
+                                <button type="button" data-vista-equipo="tablet" aria-pressed="false" aria-label="Tablet" title="Tablet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
+                                <button type="button" data-vista-equipo="computadora" aria-pressed="true" aria-label="Computadora" title="Computadora"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8m-4-4v4"/></svg></button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary co-vista-agrandar" data-ver-vista>Ver en grande</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary co-vista-cerrar" id="btnVistaCerrar">Volver a editar</button>
+                        </div>
+                        <div class="co-vista-caja" id="catalogoPreviewWrap">
+                            <div class="co-vista-aviso" id="coVistaAviso" role="alert" hidden><p id="coVistaAvisoTexto"></p><button type="button" class="btn btn-sm btn-outline-secondary" id="btnVistaReintentar">Probar de nuevo</button></div>
+                        </div>
+                        <p class="config-row-desc co-vista-pie">Es tu catálogo con lo que estás editando: podés recorrerlo y tocar todo. Tu público lo ve recién cuando guardás, y los pedidos que hagas acá no se envían.</p>
+                    </section>
                 </div>
             </div>
         </div>
@@ -1229,6 +1280,19 @@
     {% endif %}
 
     {% if puede_editar_catalogo %}
+    {{ armado|json_script:"coArmado" }}{{ productos_para_elegir|json_script:"coProductos" }}
+    <div class="modal fade" id="elegirProductoModal" tabindex="-1" aria-labelledby="elegirProductoTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered co-modal-wide">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div><h5 class="modal-title" id="elegirProductoTitulo">Elegí un producto</h5></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="co-elegir-buscar"><input type="search" class="form-control" id="elegirProductoBuscar" placeholder="Buscar por nombre" aria-label="Buscar un producto por nombre" autocomplete="off"><input type="file" id="elegirProductoArchivo" accept=".jpg,.jpeg,.png,.webp" hidden></div>
+                <div class="modal-body"><div class="co-elegibles" id="elegirProductoLista"></div></div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade" id="slideModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -1332,7 +1396,7 @@
                                 <input class="form-control" id="bannerCtaUrl" placeholder="https://...">
                             </div>
                         </div>
-                        <span class="config-row-desc" style="padding:0 1.375rem;">Con texto y link cargados los dos aparece el botón — si falta alguno, no se muestra.</span>
+                        <span class="config-row-desc" style="display:block; padding:0 1.375rem;">Con texto y link cargados los dos aparece el botón — si falta alguno, no se muestra.</span>
                         <div id="bannerMsg" class="config-empresa-msg" style="padding:0;"></div>
                     </div>
                     <div class="modal-footer">
@@ -1501,7 +1565,7 @@
                                 <input class="form-control" id="bannerBentoCtaUrl" placeholder="https://...">
                             </div>
                         </div>
-                        <span class="config-row-desc" style="padding:0 1.375rem;">Con texto y link cargados los dos aparece el botón — si falta alguno, no se muestra. En "Promos del mes" el botón no se ve si además no cargaste bajada.</span>
+                        <span class="config-row-desc" style="display:block; padding:0 1.375rem;">Con texto y link cargados los dos aparece el botón — si falta alguno, no se muestra. En "Promos del mes" el botón no se ve si además no cargaste bajada.</span>
                         <div id="bannerBentoMsg" class="config-empresa-msg" style="padding:0;"></div>
                     </div>
                     <div class="modal-footer">
@@ -1622,7 +1686,7 @@
                                 <input class="form-control" id="bannerKineticCtaUrl" maxlength="300" placeholder="https://...">
                             </div>
                         </div>
-                        <span class="config-row-desc" style="padding:0 1.375rem;">Con texto y link cargados los dos aparece el botón — si falta alguno, no se muestra.</span>
+                        <span class="config-row-desc" style="display:block; padding:0 1.375rem;">Con texto y link cargados los dos aparece el botón — si falta alguno, no se muestra.</span>
                         <div id="bannerKineticMsg" class="config-empresa-msg" style="padding:0;"></div>
                     </div>
                     <div class="modal-footer">
@@ -1766,6 +1830,8 @@
 <script>
     window.CONFIG_CATALOGO_URLS = {
         guardar:           "{% url 'catalogo:config_guardar' %}",
+        borrador:          "{% url 'catalogo:config_borrador' %}",
+        foto:              "{% url 'catalogo:config_foto' %}",
         heroImagen:        "{% url 'catalogo:config_hero_imagen' %}",
         heroSpot1Imagen:   "{% url 'catalogo:config_hero_spot1_imagen' %}",
         heroSpot2Imagen:   "{% url 'catalogo:config_hero_spot2_imagen' %}",
@@ -1915,6 +1981,9 @@
     };
     window.CATALOGO_HOME_URL = "{% url 'catalogo:home' %}";
     window.CATALOGO_INSTITUCIONAL_URL = "{% url 'catalogo:institucional' %}";
+    window.CATALOGO_PRODUCTO_URL = "{% url 'catalogo:producto_detalle' 0 %}";
 </script>
-<script src="{% static 'core/js/catalogo_online.js' %}"></script>
+<script src="{% estatico 'core/js/catalogo_vista.js' %}"></script>
+<script src="{% estatico 'core/js/catalogo_armado.js' %}"></script>
+<script src="{% estatico 'core/js/catalogo_online.js' %}"></script>
 {% endblock %}

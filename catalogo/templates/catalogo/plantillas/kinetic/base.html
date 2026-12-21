@@ -1,5 +1,5 @@
-{% load static catalogo_ronda catalogo_vidriera %}<!DOCTYPE html>
-<html lang="es" style="--fondo:{{ mesa.fondo }};--sobre:{{ mesa.sobre }};--mezcla:{{ mesa.mezcla }};--plato:{{ mesa.plato }};--letra:{{ mesa.letra }};--cta:{{ mesa.cta }};--cta-texto:{{ mesa.cta_texto }};--mantel:{{ mesa.mantel }};--loza:{{ mesa.loza }};--loza-sombra:{{ mesa.loza_sombra }};--texto:{{ mesa.texto }};--suave:{{ mesa.suave }};--boton:{{ mesa.boton }};--boton-texto:{{ mesa.boton_texto }}"{% block mesa %}{% endblock %}>
+{% load estaticos static catalogo_ronda catalogo_vidriera %}<!DOCTYPE html>
+<html lang="es" style="--fondo:{{ mesa.fondo }};--sobre:{{ mesa.sobre }};--mezcla:{{ mesa.mezcla }};--plato:{{ mesa.plato }};--letra:{{ mesa.letra }};--cta:{{ mesa.cta }};--cta-texto:{{ mesa.cta_texto }};--mantel:{{ mesa.mantel }};--loza:{{ mesa.loza }};--loza-sombra:{{ mesa.loza_sombra }};--texto:{{ mesa.texto }};--suave:{{ mesa.suave }};--boton:{{ mesa.boton }};--boton-texto:{{ mesa.boton_texto }}" data-material="{{ armado.material }}"{% block mesa %}{% endblock %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,21 +9,19 @@
     <meta property="og:type" content="website">
     <meta property="og:title" content="{% block og_titulo %}{{ empresa.nombre_comercial }}{% endblock %}">
     <meta property="og:description" content="{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}">
-    {% block og_imagen %}{% with f=ronda.0.imagenes.all.0 %}{% if f %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ f.imagen.url }}">{% endif %}{% endwith %}{% endblock %}
+    {% block og_imagen %}{% if ronda %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ ronda.0.foto }}">{% endif %}{% endblock %}
     <link rel="icon" type="image/png" href="{% if empresa.logo %}{{ empresa.logo.url }}{% else %}{% static 'core/img/kai-cart-icono.png' %}{% endif %}">
-    <link rel="preload" href="{% static 'catalogo/fonts/unbounded-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{% static 'catalogo/fonts/hanken-grotesk-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <style>@font-face { font-family: "Unbounded"; src: url("{% static 'catalogo/fonts/unbounded-latin-wght.woff2' %}") format("woff2"); font-weight: 200 900; font-display: swap; }
-    @font-face { font-family: "Hanken Grotesk"; src: url("{% static 'catalogo/fonts/hanken-grotesk-latin-wght.woff2' %}") format("woff2"); font-weight: 100 900; font-display: swap; }</style>
-    <link rel="stylesheet" href="{% static 'catalogo/css/kinetic.css' %}">
+    <link rel="preload" href="{% estatico 'catalogo/fonts/unbounded-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% estatico 'catalogo/fonts/hanken-grotesk-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <style>@font-face { font-family: "Unbounded"; src: url("{% estatico 'catalogo/fonts/unbounded-latin-wght.woff2' %}") format("woff2"); font-weight: 200 900; font-display: swap; }
+    @font-face { font-family: "Hanken Grotesk"; src: url("{% estatico 'catalogo/fonts/hanken-grotesk-latin-wght.woff2' %}") format("woff2"); font-weight: 100 900; font-display: swap; }</style>
+    <link rel="stylesheet" href="{% estatico 'catalogo/css/kinetic.css' %}">
     <script>
         // Se decide antes de dibujar, para que la página no salte: ¿la mesa va en 3D? ¿se sube a mirarla desde arriba al bajar?
         (function (r) {
-            var marco = self !== top;
-            if (marco) r.classList.add('rd-enmarcada');
             if (!r.hasAttribute('data-mesa') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             r.classList.add('rd-tres');
-            if (!marco && matchMedia('(min-height: 34em)').matches) r.classList.add('rd-sube');
+            if (r.dataset.mesa === 'arriba' && matchMedia('(min-height: 34em)').matches) r.classList.add('rd-sube');
         })(document.documentElement);
     </script>
 </head>
@@ -33,51 +31,54 @@
     <!-- El aro donde se escribe el borde de cada plato (ver _borde.html) -->
     <svg width="0" height="0" class="rd-aro" aria-hidden="true" focusable="false"><defs><path id="rdAro" d="M50 8a42 42 0 1 1-.01 0"/></defs></svg>
 
-    <header class="rd-viga" id="rdViga">
+    <header class="rd-viga" id="rdViga"><div>
+        <button type="button" class="rd-icono rd-menu" id="rdMenu" aria-label="Menú" aria-expanded="false" aria-controls="rdEnlaces"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h18M3 16h18"/></svg></button>
         <a href="{% url 'catalogo:home' %}" class="rd-negocio" style="--largo:{{ empresa.nombre_comercial|palabra_larga }}">{% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}">{% else %}<span>{{ empresa.nombre_comercial|default:"Catálogo" }}</span>{% endif %}</a>
         <nav class="rd-enlaces" id="rdEnlaces" aria-label="Principal">
             <a href="{% url 'catalogo:home' %}#kcCatalogo" id="kcNavCatalogo">{{ config_catalogo.nav_catalogo_label|default:default_nav_catalogo }}</a>
-            <a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo" id="kcNavOfertas">{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a>
-            <a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo" id="kcNavCombos">{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a>
+            {% if hay_ofertas %}<a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo" id="kcNavOfertas">{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a>{% endif %}
+            {% if armado.secciones.combos.ver %}<a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo" id="kcNavCombos">{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a>{% endif %}
             <a href="{% url 'catalogo:institucional' %}" id="kcNavTienda">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a>
         </nav>
-        <form class="rd-buscar" id="rdBuscar" role="search" method="get" action="{% url 'catalogo:home' %}#kcCatalogo" autocomplete="off">
-            <label class="rd-oculto" for="rdBuscarCampo">Buscar productos</label>
-            <input type="search" id="rdBuscarCampo" name="q" placeholder="Buscar productos" value="{{ request.GET.q }}" role="combobox" aria-expanded="false" aria-controls="rdSugerencias" aria-autocomplete="list">
-            <button type="submit" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
-            <div class="rd-sugerencias" id="rdSugerencias" role="listbox" aria-label="Sugerencias" hidden></div>
-        </form>
-        <button type="button" class="rd-icono rd-lupa" id="rdLupa" aria-label="Buscar" aria-expanded="false" aria-controls="rdBuscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
-        <a href="{% url 'core:login' %}" class="rd-boton rd-boton--hueco rd-ingresar" aria-label="Ingresar al sistema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
-        <button type="button" class="rd-boton" id="kcBtnCarrito" aria-label="Ver tu pedido">Pedido <span class="rd-cuenta" id="kcCarritoBadge" hidden>0</span></button>
-        <button type="button" class="rd-icono rd-menu" id="rdMenu" aria-label="Menú" aria-expanded="false" aria-controls="rdEnlaces"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h18M3 16h18"/></svg></button>
-    </header>
+        <a href="{% url 'core:login' %}" class="rd-ingresar" aria-label="Ingresar al sistema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
+    </div></header>
+
+    <!-- La bandeja: buscar, filtrar y el pedido, siempre a mano del pulgar -->
+    <div class="rd-bandeja" id="rdBandeja" role="group" aria-label="Buscar y pedir">
+        <button type="button" data-hoja="rdBuscador" aria-label="Buscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Buscar</span></button>
+        {% block bandeja %}<a href="{% url 'catalogo:home' %}#kcCatalogo" aria-label="Productos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg><span>Productos</span></a>{% endblock %}
+        <button type="button" class="rd-bandeja-pedido" id="kcBtnCarrito" aria-label="Ver tu pedido"><span class="rd-cuenta" id="kcCarritoBadge" hidden>0</span><span>Pedido</span><b id="rdTotal" hidden></b></button>
+        <p class="rd-falta" hidden></p>
+    </div>
+    <p class="rd-oculto" id="rdAviso" aria-live="polite"></p>
 
     {% block content %}{% endblock %}
 
-    <!-- El pie es la curva de un plato enorme, con el nombre en el borde -->
+    <!-- El pie es un plato servido en el centro de la mesa, con los datos del negocio -->
     <footer class="rd-pie" id="rdContacto">
-        <svg class="rd-pie-curva" viewBox="0 0 1000 206" aria-hidden="true" focusable="false"><path class="rd-pie-loza" d="M-60 151A1900 1900 0 0 1 1060 151V206H-60Z"/><path class="rd-pie-hilo" d="M-60 167A1884 1884 0 0 1 1060 167"/><path id="rdCurva" fill="none" d="M-60 237A1813 1813 0 0 1 1060 237"/>{% with n=empresa.nombre_comercial|default:"Catálogo" %}<text text-anchor="middle" style="--letras:{{ n|length }}"><textPath href="#rdCurva" startOffset="50%">{{ n }}</textPath></text>{% endwith %}</svg>
-        <div class="rd-pie-datos">
-            {% block pie_contacto %}{% if config_catalogo.horarios_texto %}<div><h2>Horarios</h2><p>{{ config_catalogo.horarios_texto|linebreaksbr }}</p></div>{% endif %}
-            {% if empresa.domicilio %}<div><h2>Dónde</h2><p>{{ empresa.domicilio }}</p></div>{% endif %}
-            {% if whatsapp_url or empresa.telefono or empresa.email %}<div><h2>Contacto</h2>
-                {% if whatsapp_url %}<a href="{{ whatsapp_url }}" target="_blank" rel="noopener">WhatsApp {{ empresa.telefono }}</a>{% endif %}
-                {% if empresa.email %}<a href="mailto:{{ empresa.email }}">{{ empresa.email }}</a>{% endif %}</div>{% endif %}{% endblock %}
-            {% if config_catalogo.instagram_url or config_catalogo.facebook_url or config_catalogo.tiktok_url %}<div><h2>Redes</h2>
-                {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
-                {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
-                {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
-            <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>
+        <div class="rd-pie-plato">
+            <h2>{{ empresa.nombre_comercial|default:"Catálogo" }}</h2>
+            {% block pie_contacto %}{% if empresa.domicilio %}<p>{{ empresa.domicilio }}</p>{% endif %}
+            {% if config_catalogo.horarios_texto %}<p>{{ config_catalogo.horarios_texto|linebreaksbr }}</p>{% endif %}
+            {% if whatsapp_url %}<a href="{{ whatsapp_url }}" target="_blank" rel="noopener">WhatsApp {{ empresa.telefono }}</a>{% endif %}
+            {% if empresa.email %}<a href="mailto:{{ empresa.email }}">{{ empresa.email }}</a>{% endif %}{% endblock %}
+            {% if config_catalogo.instagram_url or config_catalogo.facebook_url or config_catalogo.tiktok_url %}<p class="rd-redes">{% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}{% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}{% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</p>{% endif %}
         </div>
+        <p class="rd-legal"><a href="{% url 'catalogo:home' %}#kcCatalogo">Productos</a> <a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></p>
         <p class="rd-legal">© {% now "Y" %} {{ empresa.nombre_comercial }}. Los precios pueden cambiar sin aviso; te los confirmamos por WhatsApp.</p>
     </footer>
 
-    <!-- Resumen: aparece cuando hay algo en el pedido -->
-    <div class="rd-resumen" id="rdResumen" hidden>
-        <p class="rd-oculto" id="rdAviso" aria-live="polite"></p>
-        <button type="button" id="rdResumenVer"><span><span id="rdResumenCuenta"></span><small class="rd-falta" hidden></small></span><strong id="rdResumenTotal"></strong><em>Ver pedido</em></button>
-    </div>
+    <!-- El buscador -->
+    <dialog class="rd-hoja rd-hoja--buscar" id="rdBuscador" aria-label="Buscar productos"><div>
+        <form class="rd-buscar" id="rdBuscar" role="search" method="get" action="{% url 'catalogo:home' %}#kcCatalogo" autocomplete="off">
+            <button type="submit" class="rd-icono" aria-label="Buscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+            <label class="rd-oculto" for="rdBuscarCampo">Buscar productos</label>
+            <input type="search" id="rdBuscarCampo" name="q" placeholder="¿Qué buscás?" value="{{ request.GET.q }}" role="combobox" aria-expanded="false" aria-controls="rdSugerencias" aria-autocomplete="list">
+            <button type="button" class="rd-icono" data-cerrar aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1 1 13" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        </form>
+        <div class="rd-sugerencias" id="rdSugerencias" role="listbox" aria-label="Sugerencias" hidden></div>
+    </div></dialog>
+    {% block hojas %}{% endblock %}
 
     <!-- Carrito: mismos ids que usan carrito.js y el resto de las plantillas -->
     <div class="rd-velo" id="kcOverlay"></div>
@@ -118,8 +119,8 @@
         window.KC_OFERTAS_UMBRAL = JSON.parse(document.getElementById('kcOfertasUmbral').textContent) || [];
         window.KC_OFERTAS_NXM = JSON.parse(document.getElementById('kcOfertasNxm').textContent) || [];
     </script>
-    <script src="{% static 'catalogo/js/carrito.js' %}"></script>
-    <script src="{% static 'catalogo/js/variantes.js' %}"></script>
-    <script src="{% static 'catalogo/js/kinetic.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/carrito.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/variantes.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/kinetic.js' %}"></script>
 </body>
 </html>

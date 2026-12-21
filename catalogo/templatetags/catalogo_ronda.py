@@ -32,29 +32,39 @@ def borde(texto, cuerpo=4.6):
     return {'texto': tramo * veces, 'cuerpo': f'{min(cuerpo * 1.15, VUELTA / (veces * ancho)):.2f}', 'vuelta': VUELTA}
 
 
-@register.simple_tag
-def mesas(productos):
-    """
-    De cada seis productos, dos con foto (los destacados u ofertas, si hay) van
-    en grande, primero y último: así la grilla cierra justa en 2, 3 y 4 columnas.
-    """
-    lugares, orden = estantes(productos, True), []
-    for i in range(0, len(lugares), 6):
-        seis = lugares[i:i + 6]
-        con_foto = sorted((x for x in seis if x['p'].imagenes.all()), key=lambda x: not (x['p'].destacado or x['p'].oferta_info))[:2]
-        if len(seis) == 6 and len(con_foto) == 2:
-            primero, ultimo = con_foto
-            primero['doble'] = ultimo['doble'] = True
-            seis = [primero, *(x for x in seis if not x['doble']), ultimo]
-        orden += seis
-    return orden
+# Cuántos productos lleva cada tanda: una mesa de cinco (uno en el centro y dos a cada lado), una fila de cuatro, una mesa de tres
+TANDAS = (5, 4, 3)
 
 
 @register.simple_tag
-def texto_del_borde(avisos, nombre):
-    """Los avisos del negocio o, si no hay o no entran en una vuelta, su nombre."""
+def mesas(productos, parejo=False):
+    """
+    Los productos, por tandas: una mesa con un plato grande en el centro y los
+    demás alrededor, o una fila de platos iguales. En el centro va un destacado
+    u oferta con foto. `parejo` (búsquedas, filtros y órdenes) deja una sola
+    fila, para poder comparar.
+    """
+    lugares, tandas, vuelta = estantes(productos, True), [], 0
+    if parejo:
+        return [{'centro': None, 'piezas': lugares}] if lugares else []
+    while lugares:
+        cuantos = TANDAS[vuelta % len(TANDAS)]
+        if len(lugares) == cuantos + 1:
+            cuantos -= 1                                    # que no quede un producto solo al final
+        tanda, lugares, vuelta = lugares[:cuantos], lugares[cuantos:], vuelta + 1
+        centro = None
+        if len(tanda) in (3, 5):
+            con_foto = [x for x in tanda if x['p'].imagenes.all()]
+            centro = next((x for x in con_foto if x['p'].destacado or x['p'].oferta_info), con_foto[0] if con_foto else None)
+        tandas.append({'centro': centro, 'piezas': [x for x in tanda if x is not centro]})
+    return tandas
+
+
+@register.simple_tag
+def texto_del_borde(propio, avisos, nombre):
+    """Lo que escribió el negocio en el editor del plato; si no, sus avisos (si entran en una vuelta) o su nombre."""
     junto = ' · '.join(a.texto.strip() for a in avisos)
-    return junto if 0 < len(junto) <= 110 else nombre or 'Catálogo'
+    return propio or (junto if 0 < len(junto) <= 110 else nombre) or 'Catálogo'
 
 
 @register.simple_tag

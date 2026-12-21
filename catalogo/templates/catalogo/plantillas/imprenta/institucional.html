@@ -5,7 +5,8 @@
 {% block og_imagen %}{% if config_catalogo.institucional_imagen %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ config_catalogo.institucional_imagen.url }}">{% endif %}{% endblock %}
 
 {% block content %}
-<main id="kcCatalogo">
+<main id="kcCatalogo" class="im-institucional">
+    {% include 'catalogo/plantillas/imprenta/_barra.html' with donde=config_catalogo.nav_tienda_label|default:default_nav_tienda %}
     <section class="im-local">
         <div class="im-local-texto">
             <h1 id="kcInstTitulo" data-ajuste="3">{{ config_catalogo.institucional_titulo|default:default_institucional_titulo }}</h1>

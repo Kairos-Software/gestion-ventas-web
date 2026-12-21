@@ -1,0 +1,2 @@
+{# Las tandas de productos (ver mesas() en catalogo_ronda.py) #}
+<div class="rd-tandas">{% for tanda in tandas %}<div class="rd-tanda{% if tanda.centro %} rd-tanda--mesa{% endif %}" data-cuantos="{{ tanda.piezas|length }}">{% if tanda.centro %}{% include 'catalogo/plantillas/kinetic/_pieza.html' with lugar=tanda.centro centro=True %}{% endif %}{% for lugar in tanda.piezas %}{% include 'catalogo/plantillas/kinetic/_pieza.html' with centro=False %}{% endfor %}</div>{% endfor %}</div>

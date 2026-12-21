@@ -2,8 +2,9 @@
    Un plato de cerámica esmaltada con el nombre del negocio en el borde y los productos parados
    encima. El plato mide 1 de radio; `encuadre` dice en qué lugar de la pantalla tiene que quedar
    y la cámara se acomoda a eso, así nunca pisa los textos, que son HTML.
-   `alto` va de 0 (sentado a la mesa) a 1 (mirándola desde arriba, los productos se acuestan). */
-window.RondaEscena = function (fijo, puestos, texto) {
+   `alto` va de 0 (sentado a la mesa) a 1 (mirándola desde arriba, los productos se acuestan).
+   `material`: loza (del color que eligió el negocio), piedra, madera o metal. */
+window.RondaEscena = function (fijo, puestos, texto, material) {
     'use strict';
     var T = window.THREE, DIST = 4.4, GRADO = Math.PI / 180, MESA = -0.05, BORDE = [0.735, 0.955];
     var n = puestos.length, lugares = Math.max(n, 3), anillo = n > 1 ? 0.45 : 0;
@@ -95,8 +96,17 @@ window.RondaEscena = function (fijo, puestos, texto) {
         m.uniforms.veces = veces;
         m.uniforms.tinta = tinta;
         m.uniforms.cuarto = cuarto;
+        m.uniforms.pasta = { value: Math.max(0, ['loza', 'piedra', 'madera', 'metal'].indexOf(material)) };
         m.vertexShader = 'attribute float vuelta; varying float vVuelta; varying vec3 vLugar;\n' + m.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vVuelta = vuelta; vLugar = position;');
-        m.fragmentShader = 'uniform sampler2D letras; uniform float veces; uniform vec3 tinta; uniform vec3 cuarto; varying float vVuelta; varying vec3 vLugar;\n' +
+        m.fragmentShader = 'uniform sampler2D letras; uniform float veces; uniform vec3 tinta; uniform vec3 cuarto; uniform int pasta; varying float vVuelta; varying vec3 vLugar;\n' +
+            'float azar(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+            'float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(azar(i), azar(i + vec2(1., 0.)), f.x), mix(azar(i + vec2(0., 1.)), azar(i + 1.), f.x), f.y); }\n' +
+            // De qué está hecho: cuánto aclara u oscurece el color en cada punto
+            'float veta(vec3 p, float r, float g){ float c = 1.;\n' +
+            ' if (pasta == 1) { float n = ruido(p.xz * 46.); c = .93 + .1 * ruido(p.xz * 9.) - .5 * smoothstep(.8, .95, n) * step(.45, azar(floor(p.xz * 46.))); }\n' +
+            ' else if (pasta == 2) { float a = length((p.xz + vec2(.5, 2.3)) * vec2(1., .42)) * 26. + ruido(p.xz * vec2(3., 1.4)) * 2.6; c = .84 + .2 * smoothstep(0., .8, abs(fract(a) - .5) * 2.) + .05 * ruido(vec2(p.x * 160., p.z * 7.)); }\n' +
+            ' else if (pasta == 3) { c = .9 + .12 * ruido(vec2(r * 320., g * 5.)) + .12 * pow(abs(cos(g * 6.2832 + .7)), 5.); }\n' +
+            ' return c; }\n' +
             'float panel(vec2 p, vec2 c, vec2 h, float b){ vec2 d = abs(p - c) - h; return (1. - smoothstep(-b, b, d.x)) * (1. - smoothstep(-b, b, d.y)); }\n' +
             // Lo que refleja el esmalte: el cuarto, del color de la mesa, y una ventana de dos hojas (una al fondo y otra en el techo)
             'vec3 reflejo(vec3 d){ vec3 c = cuarto * mix(.5, 1.25, smoothstep(-.1, .9, d.y)); float l = 0.;\n' +
@@ -104,7 +114,7 @@ window.RondaEscena = function (fijo, puestos, texto) {
             ' if (d.y > .3) { vec2 p = d.xz / d.y; l += .9 * (panel(p, vec2(-.085, -.07), vec2(.026, .05), .012) + panel(p, vec2(-.025, -.07), vec2(.026, .05), .012)); }\n' +
             ' return c + vec3(1., .985, .96) * l * 2.4; }\n' +
             m.fragmentShader
-                .replace('#include <color_fragment>', '#include <color_fragment>\n float r = length(vLugar.xz); float arriba = step(.02, vLugar.y);\n' +
+                .replace('#include <color_fragment>', '#include <color_fragment>\n float r = length(vLugar.xz); float arriba = step(.02, vLugar.y); diffuseColor.rgb *= veta(vLugar, r, vVuelta);\n' +
                     ' float escrito = texture2D(letras, vec2(vVuelta * veces + .5, (' + BORDE[1] + ' - r) / ' + (BORDE[1] - BORDE[0]).toFixed(3) + ')).a * step(' + BORDE[0] + ', r) * step(r, ' + BORDE[1] + ');\n' +
                     ' float fw = fwidth(r); float hilo = 1. - smoothstep(.0028, .0028 + fw * 1.2, abs(r - .975));\n' +
                     ' diffuseColor.rgb = mix(diffuseColor.rgb, tinta, max(escrito, hilo) * arriba);\n' +
@@ -112,7 +122,9 @@ window.RondaEscena = function (fijo, puestos, texto) {
                 .replace('#include <opaque_fragment>', ' vec3 mira = normalize(vViewPosition), nn = normalize(normal);\n' +
                     ' float f = .035 + .965 * pow(1. - clamp(dot(nn, mira), 0., 1.), 5.);\n' +
                     ' vec3 dd = inverseTransformDirection(reflect(-mira, nn), viewMatrix);\n' +
-                    ' outgoingLight = mix(outgoingLight, reflejo(dd), clamp(f, 0., .55));\n#include <opaque_fragment>');
+                    // La piedra y la madera casi no reflejan; el metal, el doble que la loza
+                    ' float brillo = pasta == 1 ? .12 : pasta == 2 ? .3 : pasta == 3 ? 2.4 : 1.;\n' +
+                    ' outgoingLight = mix(outgoingLight, reflejo(dd), clamp(f * brillo, 0., .55));\n#include <opaque_fragment>');
     };
     var plato = new T.Mesh(tornear(PERFIL, 6, 168), loza);
     plato.castShadow = plato.receiveShadow = true;
@@ -194,8 +206,8 @@ window.RondaEscena = function (fijo, puestos, texto) {
     var altoMax = piezas.reduce(function (a, p) { return Math.max(a, p.alto); }, 0.4);
 
     function pintar() {
-        loza.color.copy(color('--plato'));
-        tinta.value.copy(color('--letra'));
+        loza.color.copy(color('--fuente'));
+        tinta.value.copy(color('--escrito'));
         cuarto.value.copy(color('--fondo'));
     }
 
@@ -207,19 +219,20 @@ window.RondaEscena = function (fijo, puestos, texto) {
         render.setPixelRatio(detalle);
         render.setSize(W, H, false);
         camara.aspect = W / H;
-        var angosto = W < 700, tope = W * (angosto ? 0.84 : 0.6);
+        var tope = Math.min(W * 0.46, zona.w * 0.47);                              // el plato entra entero, con aire a los lados
         function medidas(e) {       // cuánto ocupa hacia arriba y hacia abajo del centro, con el plato de radio 1
             var sn = Math.sin(e), cs = Math.cos(e);
             function en(y, z) { return (y * cs - z * sn) * DIST / (DIST - z * cs - y * sn); }
             return { sube: Math.max(en(altoMax, anillo), en(altoMax * 0.54, -anillo), en(0.07, -1)), baja: 0.04 - en(0, 1) };
         }
-        // Si manda el ancho (un teléfono parado), se mira desde más arriba para llenar el alto
+        // Si manda el ancho (un teléfono o una tablet parados), se mira desde más arriba para llenar el alto
         var e = 15 * GRADO, m = medidas(e);
-        while (e < 34 * GRADO && (m.sube + m.baja) * tope < zona.h) m = medidas(e += GRADO);
+        while (e < 46 * GRADO && (m.sube + m.baja) * tope < zona.h) m = medidas(e += GRADO);
         var R = Math.min(zona.h / (m.sube + m.baja), tope), sobra = zona.h - (m.sube + m.baja) * R;
         inclina = e;
         cuadroA = { R: R, x: zona.x + zona.w / 2, y: zona.y + zona.h - m.baja * R - sobra * 0.45 };
-        cuadroB = { R: Math.min(W * (angosto ? 0.47 : 0.44), H * 0.45), x: W / 2, y: H / 2 };
+        var libre = H - parseFloat(getComputedStyle(fijo).paddingBottom);          // abajo va la bandeja
+        cuadroB = { R: Math.min(W * 0.46, libre * 0.46), x: W / 2, y: libre / 2 };
     }
     function mezcla(a, b, t) { return a + (b - a) * t; }
     function suave(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
@@ -273,6 +286,7 @@ window.RondaEscena = function (fijo, puestos, texto) {
         pintar: pintar,
         lugares: lugares,
         radio: function () { return cuadroA.R; },
+        radioArriba: function () { return cuadroB.R; },
         aliviar: function () { if (detalle <= 1) return false; detalle = Math.max(1, detalle * 0.7); render.setPixelRatio(detalle); render.setSize(W, H, false); return true; },
         soltar: function () { render.dispose(); lienzo.remove(); },
     };

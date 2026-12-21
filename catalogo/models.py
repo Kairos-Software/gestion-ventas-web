@@ -294,6 +294,9 @@ class ConfiguracionCatalogo(models.Model):
         'Mesa giratoria en 3D (Ronda)', default=True,
         help_text='Apagado, la portada muestra el plato quieto, visto desde arriba.',
     )
+    # Lo que el negocio pone en el plato: productos o fotos, texto del borde,
+    # material y giro. Vacío = todo automático. El formato está en personalizacion.py.
+    kinetic_plato = models.JSONField('Plato armado por el negocio (Ronda)', default=dict, blank=True)
     # ── Atrio (nombre interno: editorial): muros de color con la luz del sol.
     #    Las paletas y los tonos que salen de estos dos colores, en tintas.py. ──
     color_marca_editorial = models.CharField(
@@ -340,6 +343,9 @@ class ConfiguracionCatalogo(models.Model):
         'Revista en 3D (Imprenta)', default=True,
         help_text='Apagada, la portada muestra la tapa quieta.',
     )
+    # Lo que el negocio arma en la revista: textos de tapa, páginas y partes de
+    # la página. Vacío = todo automático. El formato está en personalizacion.py.
+    imprenta_revista = models.JSONField('Revista armada por el negocio (Imprenta)', default=dict, blank=True)
     # Los productos que van grandes al principio del catálogo, en este orden.
     imprenta_destacado1 = models.ForeignKey(
         'productos.Producto', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',

@@ -1,75 +1,71 @@
-"""Piezas de la plantilla Imprenta: armado de pliegos y datos de la revista (los colores están en catalogo/tintas.py)."""
+"""Piezas de la plantilla Imprenta: armado de las láminas y datos de la revista (los colores están en catalogo/tintas.py)."""
+from string import ascii_uppercase
+
 from django import template
 from django.db.models import prefetch_related_objects
+
+from catalogo.personalizacion import MAX_GRILLA, PAGINAS_AUTOMATICAS, url_foto
 
 from .catalogo_formato import precio
 
 register = template.Library()
 
 
-# ── Pliegos ────────────────────────────────────────────────────────────
+# ── Láminas ────────────────────────────────────────────────────────────
 
-# Cada módulo llena filas completas en 12 columnas y también en 2 (celular):
-# con cualquier cantidad de productos no queda ningún hueco.
-_MODULOS = (('grande', 5), ('filas', 4), ('ancha', 3), ('grande-der', 5), ('filas', 4), ('ancha-der', 3))
-_RESTO = {1: 'entera', 2: 'pares', 3: 'ancha', 4: 'filas'}
+POR_PLIEGO = 6      # uno se lleva la página entera y hasta cinco van en la lámina de enfrente
+FOLIOS_POR_PAGINA = 4
 
 
 def _peso(p):
-    tiene_foto = bool(p.imagenes.all())
-    return (tiene_foto, bool(p.destacado), bool(p.oferta_info), bool(p.disponible_compra))
+    return (bool(p.imagenes.all()), bool(p.destacado), bool(p.oferta_info), bool(p.disponible_compra))
 
 
-@register.simple_tag
-def pliegos(productos, parejo=False):
+@register.simple_tag(takes_context=True)
+def laminas(context, productos, pagina=1, parejo=False):
     """
-    Compone los productos en pliegos: los que eligió el negocio van
-    grandes y en su orden; donde no eligió, el destacado u oferta con foto;
-    y el resto a tamaño común. `parejo` (búsquedas, filtros y órdenes) deja
-    todo igual para poder comparar.
+    Compone los productos en pliegos de dos hojas: la estrella (los que eligió
+    el negocio, en su orden; donde no eligió, el destacado u oferta con foto)
+    y una lámina con los demás, cada uno con su letra. `parejo` (búsquedas,
+    filtros y órdenes) respeta el orden que llega.
     """
-    productos = list(productos)
+    productos, pagina = list(productos), pagina or 1      # la sección de ofertas no se pagina
     # "Nuevo" avisa algo solo si la mayoría no lo es (recién cargado, lo es todo).
     nuevos = {p.pk for p in productos if p.es_nuevo}
     if len(nuevos) * 3 > len(productos):
         nuevos = set()
 
-    def pieza(p, talla):
+    def pieza(p, letra=''):
         # `largo`: la palabra más larga manda el cuerpo de letra cuando no hay foto.
-        # `tinta`: el fondo de la segunda tinta queda para lo que dice algo (oferta o destacado).
-        return {'p': p, 'talla': talla, 'nuevo': p.pk in nuevos, 'largo': max(map(len, p.nombre.split()), default=1),
-                'tinta': talla != 'comun' or bool(p.oferta_info or p.destacado)}
+        return {'p': p, 'letra': letra, 'nuevo': p.pk in nuevos, 'largo': max(map(len, p.nombre.split()), default=1)}
 
-    if parejo:
-        return [{'tipo': 'parejo', 'piezas': [pieza(p, 'comun') for p in productos]}]
-    elegidos = [p for p in productos if getattr(p, 'protagonista', False)]
-    productos = [p for p in productos if not getattr(p, 'protagonista', False)]
-    armado, vuelta = [], 0
-    while elegidos or productos:
-        tipo, n = _MODULOS[vuelta % len(_MODULOS)]
-        vuelta += 1
-        estrella = None
+    elegidos = [] if parejo else [p for p in productos if getattr(p, 'protagonista', False)]
+    resto = [p for p in productos if p not in elegidos]
+    total, cuantos = len(productos), max(-(-len(productos) // POR_PLIEGO), len(elegidos))
+    config = context['config_catalogo']
+    de_mas = max(0, sum(bool(getattr(config, f'imprenta_destacado{n}_id')) for n in (1, 2, 3)) * 2 - FOLIOS_POR_PAGINA)
+    folio = 2 + ((pagina - 1) * FOLIOS_POR_PAGINA + de_mas if pagina > 1 else 0)
+    pliegos = []
+    for i in range(cuantos):
+        n = total // cuantos + (i < total % cuantos)      # reparto parejo: ninguno queda con uno solo
         if elegidos:
-            if tipo == 'filas':
-                continue
-            if len(productos) < n - 1:
-                tipo, n = 'entera', 1
-            estrella = elegidos.pop(0)
-            grupo, productos = productos[:n - 1], productos[n - 1:]
+            estrella, grupo, resto = elegidos.pop(0), resto[:n - 1], resto[n - 1:]
         else:
-            if len(productos) < n:
-                n = min(len(productos), 4)
-                tipo = _RESTO[n]
-            grupo, productos = productos[:n], productos[n:]
-            if tipo.startswith(('grande', 'ancha')):
-                estrella = max(grupo, key=_peso)
-                grupo.remove(estrella)
-        talla = {'entera': 'entera', 'pares': 'ancha'}.get(tipo, 'comun')
-        piezas = [pieza(p, talla if not estrella else 'comun') for p in grupo]
-        if estrella:
-            piezas.insert(0, pieza(estrella, tipo.split('-')[0]))
-        armado.append({'tipo': tipo, 'piezas': piezas})
-    return armado
+            grupo, resto = resto[:n], resto[n:]
+            estrella = grupo[0] if parejo else max(grupo, key=_peso)
+            grupo.remove(estrella)
+        estrella, letras = pieza(estrella), iter(ascii_uppercase)
+        piezas = [pieza(p, next(letras) if p.imagenes.all() else '') for p in grupo]
+        hojas = [{'tipo': 'estrella', 'pieza': estrella}]
+        if piezas:
+            hojas.append({'tipo': 'lamina', 'estrella': estrella, 'piezas': piezas, 'cortes': [x for x in piezas if x['letra']]})
+            if i % 2:
+                hojas.reverse()
+        for hoja in hojas:
+            hoja['folio'] = folio
+            folio += 1
+        pliegos.append(hojas)
+    return pliegos
 
 
 @register.simple_tag
@@ -82,6 +78,9 @@ def combos(paquetes):
 
 
 # ── Revista de la portada ──────────────────────────────────────────────
+
+# Lo que trae cada página mientras el negocio no la arma a su gusto.
+
 
 def _foto(p):
     fotos = list(p.imagenes.all())
@@ -101,21 +100,47 @@ def _ficha(p):
 
 @register.simple_tag(takes_context=True)
 def revista(context):
-    """Todo lo que se imprime en la revista 3D: sale de los datos del negocio."""
-    config, protagonista = context['config_catalogo'], context.get('hero_producto')
+    """Todo lo que se imprime en la revista 3D: lo que armó el negocio y, donde no eligió, sus productos."""
+    config, armado, protagonista = context['config_catalogo'], context['armado'], context.get('hero_producto')
     tapa = _ficha(protagonista) if protagonista else None
     if config.imprenta_tapa_imagen:   # foto propia: con el precio si hay un producto elegido, si no va sola
         tapa = {**(tapa or {'nombre': '', 'precio': '', 'sello': ''}), 'foto': config.imprenta_tapa_imagen.url}
-    vistos, paginas = {getattr(protagonista, 'pk', None)}, []
+    if tapa and not armado['precio']:
+        tapa.update(precio='', sello='')
+
+    elegidos = context.get('revista_elegidos') or {}
+    vistos = {getattr(protagonista, 'pk', None), *elegidos}
+    libres = []
     for lista in ('ofertas_destacadas_amplio', 'destacados_amplio', 'productos'):
         for p in context.get(lista) or []:
             if p.pk not in vistos and p.imagenes.all():
                 vistos.add(p.pk)
-                paginas.append(_ficha(p))
+                libres.append(p)
+
+    def siguiente():
+        return libres.pop(0) if libres else None
+
+    pedidas = armado['paginas']
+    vacia = {'producto': None, 'productos': [], 'foto': '', 'titulo': '', 'texto': ''}
+    pedidas = pedidas + [{**vacia, 'tipo': tipo} for tipo in PAGINAS_AUTOMATICAS[len(pedidas):6 if len(pedidas) > 4 else 4]]
+    paginas = []
+    for pagina in pedidas:
+        fichas = []
+        if pagina['tipo'] == 'producto':
+            fichas = [elegidos.get(pagina['producto']) or siguiente()]
+        elif pagina['tipo'] == 'grilla':
+            fichas = [elegidos[pk] for pk in pagina['productos'] if pk in elegidos]
+            fichas += [siguiente() for _ in range(MAX_GRILLA - len(fichas))]
+        paginas.append({
+            'tipo': pagina['tipo'], 'fichas': [_ficha(p) for p in fichas if p],
+            'foto': url_foto(pagina['foto']), 'titulo': pagina['titulo'], 'texto': pagina['texto'],
+        })
     return {
-        'nombre': context['empresa'].nombre_comercial or 'Catálogo',
+        'nombre': armado['titulo'] or context['empresa'].nombre_comercial or 'Catálogo',
+        'edicion': armado['edicion'],
+        'frase': armado['frase'],
         'tapa': tapa,
-        'paginas': paginas[:6],
+        'paginas': paginas,
         'categorias': [c['nombre'] for c in context.get('categorias') or []][:7],
         'tintas': context['tinta'],
     }

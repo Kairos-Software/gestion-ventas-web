@@ -1,13 +1,14 @@
 /* Revista 3D de la portada (three.js, ver vendor/three-revista-*.min.js).
-   Recibe cinco funciones que dibujan cada página en un lienzo: tapa, retiro de
-   tapa, hoja (frente y dorso) y la página que queda a la derecha. Se prepara de
+   Recibe las funciones que dibujan cada página en un lienzo: la tapa y cuatro o
+   seis páginas más (retiro de tapa, frente y dorso de cada hoja y la que queda a
+   la derecha). Se prepara de
    a pasos para no trabar la página; hasta terminar queda la tapa plana. El avance
    lo marca el desplazamiento normal; solo dibuja cuando algo se mueve. */
 window.ImprentaRevista = function (portada, paginas, tintas, apilada) {
     'use strict';
     var T = window.THREE;
     var lienzo = document.getElementById('imLienzo'), texto = portada.querySelector('.im-portada-texto');
-    var fijo = lienzo.parentNode, marca = document.getElementById('kcHeroVisual');
+    var fijo = lienzo.parentNode, marca = document.getElementById('kcHeroVisual'), pagina = portada.querySelector('.im-portada-hoja');
     var chico = window.innerWidth <= 720;
     var ALTO = 1.3, GROSOR = 0.045, CAMPO = 26 * Math.PI / 180;
     var COLS = 30, FILAS = 12;
@@ -61,12 +62,12 @@ window.ImprentaRevista = function (portada, paginas, tintas, apilada) {
     for (var i = 0; i < 64; i += 5) cx.fillRect(0, i, 8, 1.6);
     var lado = new T.MeshLambertMaterial({ map: textura(canto) });
     var blanco = new T.MeshLambertMaterial({ color: new T.Color(tintas.papel) });
-    var pila = new T.Mesh(new T.BoxGeometry(0.985, ALTO * 0.985, GROSOR), [lado, blanco, lado, lado, new T.MeshLambertMaterial({ map: textura(paginas[4]) }), blanco]);
+    var pila = new T.Mesh(new T.BoxGeometry(0.985, ALTO * 0.985, GROSOR), [lado, blanco, lado, lado, new T.MeshLambertMaterial({ map: textura(paginas[paginas.length - 1]) }), blanco]);
     pila.position.set(0.4925, 0, -GROSOR / 2);
     pila.castShadow = pila.receiveShadow = true;
     libro.add(pila);
 
-    var mesa = new T.Mesh(new T.PlaneGeometry(14, 14), new T.ShadowMaterial({ color: new T.Color(tintas.sobre), opacity: 0.42, transparent: true }));
+    var mesa = new T.Mesh(new T.PlaneGeometry(14, 14), new T.ShadowMaterial({ color: new T.Color(tintas.t2).multiplyScalar(0.2), opacity: 0.45, transparent: true }));
     mesa.position.z = -GROSOR - 0.002;
     mesa.receiveShadow = true;
     libro.add(mesa);
@@ -111,11 +112,13 @@ window.ImprentaRevista = function (portada, paginas, tintas, apilada) {
             g.computeVertexNormals();
         };
     }
-    var tapa = new Hoja(paginas[0], paginas[1], 0.35, 0.007, -0.006, -GROSOR + 0.003);
-    var hoja = new Hoja(paginas[2], paginas[3], 0.75, 0.003, 0.003, -GROSOR + 0.011);
+    // La tapa y una o dos hojas, de arriba hacia abajo. Se dan vuelta una atrás de otra, apenas encimadas.
+    var sueltas = (paginas.length - 3) / 2, hojas = [new Hoja(paginas[0], paginas[1], 0.35, 0.004 + sueltas * 0.003, -0.006, -GROSOR + 0.003)];
+    for (var h = 0; h < sueltas; h++) hojas.push(new Hoja(paginas[h * 2 + 2], paginas[h * 2 + 3], 0.75, (sueltas - h) * 0.003, (sueltas - h) * 0.003, -GROSOR + 0.011 + h * 0.005));
+    var DURA = 0.89 / (1 + 0.67 * sueltas);
 
     /* Encuadre: cerrada, la revista ocupa el lugar exacto de la tapa plana. */
-    var vw, vh, cerrado, abiertoAlto, abiertoX, abiertoY, indice = document.querySelector('.im-indice');
+    var vw, vh, cerrado, abiertoAlto, abiertoY;
     var tan = Math.tan(CAMPO / 2);
     function medir() {
         vw = fijo.clientWidth;
@@ -123,13 +126,12 @@ window.ImprentaRevista = function (portada, paginas, tintas, apilada) {
         render.setSize(vw, vh, false);
         camara.aspect = vw / vh;
         camara.updateProjectionMatrix();
-        var base = portada.getBoundingClientRect(), r = marca.getBoundingClientRect();
+        var base = pagina.getBoundingClientRect(), r = marca.getBoundingClientRect();
         cerrado = { x: r.left + r.width / 2 - vw / 2, y: (r.top - base.top) + r.height / 2 - vh / 2, alto: r.height };
-        var vertical = vw / vh < 0.85;
-        abiertoX = vertical ? 0.5 : 0;                                  // en el celular manda la página derecha
-        var libre = vh - (indice ? indice.offsetHeight : 0);            // el índice tapa el pie de la pantalla
-        abiertoY = (libre - vh) / 2;
-        abiertoAlto = Math.min(libre * 0.9, vw * (vertical ? 0.94 : 0.44) * ALTO);
+        // Abierta se ven siempre las dos páginas enteras. En una columna ocupa el
+        // lugar de la tapa (el título y el botón quedan a la vista); si no, toda la pantalla.
+        abiertoY = apilada ? cerrado.y : 0;
+        abiertoAlto = Math.min(apilada ? r.height : vh * 0.9, vw * (apilada ? 0.465 : 0.44) * ALTO);
     }
 
     function suave(a, b, x) { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
@@ -144,19 +146,18 @@ window.ImprentaRevista = function (portada, paginas, tintas, apilada) {
 
     function dibujar() {
         var e = 1 - Math.pow(1 - entrada, 3);
-        tapa.doblar(suave(0.03, 0.55, p));
-        hoja.doblar(suave(0.38, 0.92, p));
+        hojas.forEach(function (hoja, i) { var desde = 0.03 + i * 0.67 * DURA; hoja.doblar(suave(desde, desde + DURA, p)); });
         var centra = suave(0.02, 0.5, p), gira = 1 - suave(0.05, 0.72, p);
         libro.rotation.set((-0.24 + raton.y * 0.07) * gira - (1 - e) * 0.5, (0.24 + raton.x * 0.1) * gira, -0.1 * gira + (1 - e) * 0.25);
-        // El centro de giro va del medio de la tapa al lomo (o a la página derecha)
-        var cxLibro = mezcla(0.5, abiertoX, centra);
+        // El centro de giro va del medio de la tapa al lomo
+        var cxLibro = mezcla(0.5, 0, centra);
         var alto = mezcla(cerrado.alto, abiertoAlto, centra);
         var px = ALTO / alto, d = vh * px / (2 * tan);
         var c = Math.cos(libro.rotation.y) * Math.cos(libro.rotation.z), s = Math.sin(libro.rotation.z) * Math.cos(libro.rotation.x);
         libro.position.set(-cxLibro * c, -cxLibro * s + (1 - e) * 0.25, 0);
         camara.position.set(-cerrado.x * px * (1 - centra), mezcla(cerrado.y, abiertoY, centra) * px, d);
-        // El texto deja el lugar antes de que la tapa lo pise
-        var ve = 1 - (apilada ? suave(0.03, 0.16, p) : suave(0.1, 0.26, p));
+        // Al costado, el texto deja el lugar antes de que la tapa lo pise; en una columna se queda
+        var ve = apilada ? 1 : 1 - suave(0.1, 0.26, p);
         texto.style.setProperty('--ve', ve.toFixed(3));
         texto.classList.toggle('im-ido', ve < 0.02);
         render.render(escena, camara);

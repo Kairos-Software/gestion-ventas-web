@@ -1,0 +1,20 @@
+{# El índice del catálogo. En la computadora es la columna de la izquierda; en el celular y la tablet, una hoja que se abre #}
+<aside class="im-sumario" id="imSumario" aria-label="Índice del catálogo">
+    <div class="im-sumario-cabeza"><h2>Índice</h2><button type="button" class="im-icono" id="imCerrarIndice" aria-label="Cerrar el índice"><svg width="18" height="18" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1 1 13" stroke="currentColor" stroke-width="2"/></svg></button></div>
+    <ul class="im-puntos">
+        <li><a href="{% url 'catalogo:home' %}#kcCatalogo"{% if en_catalogo and not filtros_activos and seccion_activa == 'todos' %} aria-current="page"{% endif %}>Todo el catálogo<i></i>{% if total_catalogo %}<b>{{ total_catalogo }}</b>{% endif %}</a></li>
+        {% if en_catalogo %}{% for c in categorias %}<li><a href="{{ c.url }}"{% if c.activa %} aria-current="true"{% endif %}>{{ c.nombre }}<i></i><b>{{ c.cantidad }}</b></a></li>{% endfor %}
+        {% else %}{% for c in categorias_publicadas %}<li><a href="{% url 'catalogo:home' %}?categoria={{ c.slug }}#kcCatalogo"{% if producto.categoria_id == c.pk and not producto.es_paquete %} aria-current="true"{% endif %}>{{ c.nombre }}<i></i><b>{{ c.num_productos }}</b></a></li>{% endfor %}{% endif %}
+    </ul>
+    <ul class="im-puntos im-puntos--otros">
+        {% if hay_ofertas %}<li><a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo"{% if seccion_activa == 'ofertas' %} aria-current="page"{% endif %}>{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a></li>{% endif %}
+        {% if armado.secciones.combos.ver %}{% if hay_combos or not en_catalogo %}<li><a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo"{% if seccion_activa == 'paquetes' %} aria-current="page"{% endif %}>{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a></li>{% endif %}{% endif %}
+        <li class="im-solo-hoja"><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></li>
+    </ul>
+    {% if en_catalogo and total_catalogo > 8 %}<div class="im-afinar">
+        {% if tipos %}<details{% if tipo_activo %} open{% endif %}><summary>Tipo</summary><p>{% for t in tipos %}<a href="{{ t.url }}"{% if t.activa %} aria-current="true"{% endif %}>{{ t.nombre }}</a>{% endfor %}</p></details>{% endif %}
+        {% if marcas %}<details{% if marca_activa %} open{% endif %}><summary>Marca</summary><p>{% for m in marcas %}<a href="{{ m.url }}"{% if m.activa %} aria-current="true"{% endif %}>{{ m.nombre }}</a>{% endfor %}</p></details>{% endif %}
+        <details{% if precio_min or precio_max %} open{% endif %}><summary>Precio</summary><form method="get" action="{% url 'catalogo:home' %}#kcCatalogo" class="im-precios">{% for c in categoria_activa %}<input type="hidden" name="categoria" value="{{ c }}">{% endfor %}{% for t in tipo_activo %}<input type="hidden" name="tipo" value="{{ t }}">{% endfor %}{% if marca_activa %}<input type="hidden" name="marca" value="{{ marca_activa }}">{% endif %}{% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+            <input type="number" name="precio_min" min="0" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" value="{{ request.GET.precio_min }}"><input type="number" name="precio_max" min="0" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" value="{{ request.GET.precio_max }}"><button class="im-boton">Aplicar</button></form></details>
+    </div>{% endif %}
+</aside>

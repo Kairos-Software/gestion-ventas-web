@@ -1,4 +1,4 @@
-{% load static %}
+{% load estaticos static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -11,7 +11,7 @@
         <link rel="icon" type="image/png" href="{% static 'core/img/kai-cart-icono.png' %}">
     {% endif %}
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'catalogo/css/catalogo.css' %}">
+    <link rel="stylesheet" href="{% estatico 'catalogo/css/catalogo.css' %}">
     <style>
         :root {
             --primary: {{ config_catalogo.color_marca|default:default_color_marca }};
@@ -177,9 +177,9 @@
         window.KC_OFERTAS_UMBRAL = JSON.parse(document.getElementById('kcOfertasUmbral').textContent) || [];
         window.KC_OFERTAS_NXM = JSON.parse(document.getElementById('kcOfertasNxm').textContent) || [];
     </script>
-    <script src="{% static 'catalogo/js/carrito.js' %}"></script>
-    <script src="{% static 'catalogo/js/variantes.js' %}"></script>
-    <script src="{% static 'catalogo/js/catalogo.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/carrito.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/variantes.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/catalogo.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

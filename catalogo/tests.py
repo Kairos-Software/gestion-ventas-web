@@ -12,8 +12,9 @@ from .models import (
     BannerCatalogo, ColeccionImprentaCatalogo, ConfiguracionCatalogo, GondolaAlmacenCatalogo, PlantillaCatalogo,
     SeleccionEditorialCatalogo, TileDestacadoCatalogo,
 )
+from .personalizacion import limpiar_plato, limpiar_revista
 from .templatetags.catalogo_formato import precio, precio_dato
-from .templatetags.catalogo_imprenta import pliegos
+from .templatetags.catalogo_imprenta import laminas
 from .templatetags.catalogo_ronda import borde, mesas
 from .tintas import PALETAS, PALETAS_ATRIO, PALETAS_RONDA, PALETAS_VIDRIERA, a_rgb, contraste, frente, mesa, muros, tintas
 from .views_config import (
@@ -189,6 +190,36 @@ class PedidoEstadoSegunVentaTests(TestCase):
         self.assertIn(f'/detalle/{self.pedido.venta_id}/', data['redirect'])
 
 
+class AvisoDePedidosTests(TestCase):
+    """El timbre insiste hasta que el pedido se vende o se cancela."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.create_superuser('duenio', password='x'))
+
+    def _esperan(self):
+        return self.client.get('/pedidos/no-leidos/').json()
+
+    def test_deja_de_avisar_al_vender_o_cancelar(self):
+        from .models import Pedido
+        uno, dos = (Pedido.objects.create(contacto_telefono='11 5555-000%d' % n) for n in (1, 2))
+        self.client.get('/pedidos/lista/')                         # verlos no alcanza
+        self.assertEqual(self._esperan(), {'no_leidos': 0, 'por_atender': 2, 'ultimo_pedido': dos.pk})
+        self.client.post(f'/pedidos/{dos.pk}/vender/')
+        self.assertEqual(self._esperan()['ultimo_pedido'], uno.pk)
+        self.client.post(f'/pedidos/{uno.pk}/cambiar-estado/', json.dumps({'accion': 'descartar'}), 'application/json')
+        self.assertEqual(self._esperan()['por_atender'], 0)
+
+    def test_los_olvidados_de_hace_mucho_no_suenan(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import Pedido
+        viejo = Pedido.objects.create(contacto_telefono='11 5555-0001')
+        Pedido.objects.filter(pk=viejo.pk).update(fecha_alta=timezone.now() - timedelta(days=30))
+        self.assertEqual(self._esperan()['por_atender'], 0)
+        self.assertEqual(len(self.client.get('/pedidos/lista/').json()['resultados']), 1)
+
+
 class PreciosDelCatalogoTests(TestCase):
     """Los precios se guardan con 4 decimales: no tienen que llegar así al visitante."""
 
@@ -289,24 +320,26 @@ class PlantillaImprentaTests(TestCase):
                 for texto, fondo in (('t1', 'papel'), ('sobre', 't2'), ('t2_papel', 'papel'), ('t2_t1', 't1'), ('boton_texto', 'boton')):
                     self.assertGreaterEqual(round(contraste(c[texto], c[fondo]), 2), 4.5, (texto, fondo))
                 self.assertGreaterEqual(contraste(c['boton'], c['t2']), 3)
+                self.assertGreaterEqual(contraste(c['t2_borde'], c['papel']), 3)   # el botón "Pedido" se ve en el encabezado
 
-    def test_los_pliegos_no_dejan_huecos_ni_repiten(self):
-        # Celdas que ocupa cada talla en la grilla de 12 columnas y en la de 2 (celular).
-        en_12 = {'grande': 12, 'ancha': 6, 'entera': 12, 'comun': 3}
-        en_2 = {'grande': 2, 'ancha': 2, 'entera': 2, 'comun': 1}
-        for cantidad, elegidos in [(c, e) for c in range(0, 40) for e in range(0, 4)]:
+    def test_las_laminas_llevan_todos_los_productos_una_sola_vez(self):
+        contexto = {'config_catalogo': ConfiguracionCatalogo.get_solo()}
+        for cantidad, elegidos in [(c, e) for c in range(0, 25) for e in range(0, 4)]:
             productos = [SimpleNamespace(pk=n, nombre=f'Producto {n}', es_nuevo=False, destacado=n % 5 == 0, oferta_info=None,
-                                         disponible_compra=True, imagenes=SimpleNamespace(all=lambda: []), protagonista=n < elegidos)
+                                         disponible_compra=True, imagenes=SimpleNamespace(all=lambda n=n: [n] if n % 7 else []), protagonista=n < elegidos)
                          for n in range(cantidad)]
             with self.subTest(cantidad=cantidad, elegidos=elegidos):
-                modulos = pliegos(productos)
-                # Los que eligió el negocio van todos grandes y en el orden que les puso.
-                grandes = [x['p'].pk for m in modulos for x in m['piezas'] if x['talla'] != 'comun' and x['p'].protagonista]
-                self.assertEqual(grandes, list(range(min(elegidos, cantidad))))
-                self.assertEqual(sorted(x['p'].pk for m in modulos for x in m['piezas']), list(range(cantidad)))
-                for m in modulos:
-                    self.assertEqual(sum(en_12[x['talla']] for x in m['piezas']) % 12, 0, m['tipo'])
-                    self.assertEqual(sum(en_2[x['talla']] for x in m['piezas']) % 2, 0, m['tipo'])
+                hojas = [h for pliego in laminas(contexto, productos) for h in pliego]
+                grandes = [h['pieza']['p'].pk for h in hojas if h['tipo'] == 'estrella']
+                # Los que eligió el negocio abren, cada uno con su página y en el orden que les puso.
+                self.assertEqual(grandes[:elegidos], list(range(min(elegidos, cantidad))))
+                laminados = [x for h in hojas if h['tipo'] == 'lamina' for x in h['piezas']]
+                self.assertEqual(sorted(grandes + [x['p'].pk for x in laminados]), list(range(cantidad)))
+                self.assertEqual([h['folio'] for h in hojas], list(range(2, 2 + len(hojas))))
+                for h in hojas:
+                    if h['tipo'] == 'lamina':       # cada foto tiene su letra y la lista la explica
+                        self.assertEqual([x['letra'] for x in h['cortes']], list('ABCDE')[:len(h['cortes'])])
+                        self.assertEqual({x['p'].pk for x in h['cortes']}, {x['p'].pk for x in h['piezas'] if x['p'].imagenes.all()})
 
 
 class PlantillaVidrieraTests(TestCase):
@@ -466,13 +499,15 @@ class PlantillaRondaTests(TestCase):
     def test_en_la_mesa_hay_productos_con_foto_y_abre_el_elegido(self):
         self.config.kinetic_portada_producto = self.productos[7]
         self.config.save()
-        en_la_mesa = self._home().context['ronda']
+        def en_la_mesa_hay():
+            return [lugar['p'] for lugar in self._home().context['ronda']]
+        en_la_mesa = en_la_mesa_hay()
         self.assertEqual(en_la_mesa[0], self.productos[7])
         self.assertEqual(len({p.pk for p in en_la_mesa}), len(en_la_mesa))
         self.assertFalse({p.pk for p in en_la_mesa} & {p.pk for p in self.productos[10:]})
         self.productos[7].publicado = False
         self.productos[7].save()
-        self.assertNotIn(self.productos[7], self._home().context['ronda'])
+        self.assertNotIn(self.productos[7], en_la_mesa_hay())
 
     def test_el_giro_en_3d_se_puede_apagar(self):
         self.assertContains(self._home(), ' data-mesa')
@@ -489,10 +524,10 @@ class PlantillaRondaTests(TestCase):
             p.oferta_info, p.es_nuevo = None, False      # lo que les agrega la vista
         for cuantos in range(1, 14):
             with self.subTest(cuantos=cuantos):
-                lugares = mesas(self.productos[:cuantos])
-                self.assertEqual(sorted(x['p'].pk for x in lugares), [p.pk for p in self.productos[:cuantos]])
-                for i in range(0, cuantos - 5, 6):      # seis productos ocupan ocho lugares: filas justas de 2 y de 4
-                    self.assertIn(sum(2 if x['doble'] else 1 for x in lugares[i:i + 6]), (6, 8))
+                tandas = [[t['centro']] * bool(t['centro']) + t['piezas'] for t in mesas(self.productos[:cuantos])]
+                self.assertEqual(sorted(x['p'].pk for t in tandas for x in t), [p.pk for p in self.productos[:cuantos]])
+                if cuantos > 1:
+                    self.assertGreater(min(map(len, tandas)), 1, 'quedó un producto solo en la última fila')
 
     def test_lo_escrito_en_el_borde_cierra_la_vuelta(self):
         for texto in ('Sol', 'Casa Norte', 'DISTRIBUIDORA DEL LITORAL', 'Un nombre tan largo que no entra ni una sola vez en la vuelta entera de un plato', '', None):
@@ -586,6 +621,115 @@ class RecursosDelCatalogoTests(TestCase):
                     self.assertEqual(*cuentas)
 
 
+class ArmadoPorElNegocioTests(TestCase):
+    """El plato de Ronda y la revista de Imprenta muestran lo que eligió el negocio; lo que no está guardado no lo ve nadie más."""
+
+    def setUp(self):
+        from productos.models import EstadoProducto, ModoPrecio, Producto, ProductoImagen
+        from django.contrib.auth import get_user_model
+        self.productos = [Producto.objects.create(
+            nombre=f'Silla {n}', precio_venta=Decimal(100 + n), modo_precio=ModoPrecio.MANUAL,
+            estado=EstadoProducto.ACTIVO, publicado=True, stock_actual=Decimal('9')) for n in range(9)]
+        for p in self.productos:
+            ProductoImagen.objects.create(producto=p, imagen=f'productos/{p.pk}.jpg')
+        self.duena = get_user_model().objects.create_superuser('duena', password='x')
+        self.client.force_login(self.duena)
+
+    def _mandar(self, nombre, **datos):
+        return self.client.post(reverse(f'catalogo:{nombre}'), json.dumps(datos), content_type='application/json')
+
+    def _plato(self, cliente=None, **consulta):
+        return (cliente or self.client).get(reverse('catalogo:home'), consulta)
+
+    def test_el_plato_lleva_lo_elegido_en_ese_orden_y_saltea_lo_que_ya_no_se_vende(self):
+        a, b, c = self.productos[4], self.productos[1], self.productos[6]
+        piezas = [{'producto': a.pk}, {'producto': b.pk}, {'producto': None, 'foto': 'catalogo/personal/propia.png'}, {'producto': c.pk}]
+        self.assertEqual(self._mandar('config_guardar', plantilla='kinetic', kinetic_plato={'piezas': piezas, 'borde': 'Hecho a mano', 'material': 'madera'}).status_code, 200)
+        b.publicado = False
+        b.save()
+        pagina = self._plato()
+        self.assertEqual([x['p'] for x in pagina.context['ronda']], [a, None, c])
+        self.assertContains(pagina, 'data-borde="Hecho a mano"')
+        self.assertContains(pagina, 'data-material="madera"')
+
+    def test_lo_que_no_se_entiende_queda_como_siempre(self):
+        raro = {'piezas': [{'producto': 'x'}, 7, {'foto': '../../.env'}, {'foto': 'productos/otro.jpg'}], 'material': 'oro', 'giro': None,
+                'secciones': {'productos': {'ver': False}, 'combos': {'ver': False, 'titulo': ' Para   llevar '}}}
+        plato = limpiar_plato(raro)
+        self.assertEqual((plato['piezas'], plato['material'], plato['giro']), ([], 'loza', 'normal'))
+        self.assertTrue(plato['secciones']['productos']['ver'])
+        self.assertEqual(plato['secciones']['combos'], {'ver': False, 'titulo': 'Para llevar', 'rotulo': 'Para llevar'})
+        for nada in (None, [], 'x', {'paginas': 'x'}, {'paginas': [None, {'productos': 'x'}]}):
+            with self.subTest(nada=nada):
+                self.assertEqual(limpiar_revista(limpiar_revista(nada)), limpiar_revista(nada))
+                limpiar_plato(nada)
+
+    def test_el_borrador_lo_ve_solo_quien_edita_y_no_se_publica(self):
+        self._mandar('config_guardar', plantilla='kinetic', kinetic_plato={'borde': 'Publicado'})
+        self.assertEqual(self._mandar('config_borrador', plantilla='kinetic', kinetic_plato={'borde': 'Todavía no'}).status_code, 200)
+        self.assertContains(self._plato(borrador=1), 'Todavía no')
+        self.assertContains(self._plato(), 'data-borde="Publicado"')
+        visita = self.client_class()
+        self.assertContains(self._plato(visita, borrador=1), 'data-borde="Publicado"')
+        self._mandar('config_guardar', plantilla='kinetic', kinetic_plato={'borde': 'Ahora sí'})
+        self.assertContains(self._plato(borrador=1), 'Ahora sí')
+
+    def test_las_secciones_apagadas_no_salen(self):
+        for plantilla, campo, codigo, titulo in (('kinetic', 'kinetic_plato', 'pedido', 'Cómo se pide'), ('imprenta', 'imprenta_revista', 'pedido', 'Cómo se pide')):
+            with self.subTest(plantilla=plantilla):
+                self._mandar('config_guardar', plantilla=plantilla, **{campo: {'secciones': {codigo: {'titulo': 'Así se compra'}}}})
+                self.assertContains(self._plato(), 'Así se compra')
+                self._mandar('config_guardar', plantilla=plantilla, **{campo: {'secciones': {codigo: {'ver': False}}}})
+                self.assertNotContains(self._plato(), titulo)
+
+    def test_un_pedido_hecho_en_la_vista_previa_no_le_llega_a_nadie(self):
+        from .models import Pedido
+        pedido = json.dumps({'contacto_telefono': '3794000000', 'items': [{'producto_id': self.productos[0].pk, 'cantidad': 1}]})
+        def pedir(desde):
+            return self.client.post(reverse('catalogo:pedido_crear'), pedido, content_type='application/json', headers={'referer': 'http://testserver' + desde})
+        self.assertEqual(pedir('/?borrador=1&preview_plantilla=kinetic').status_code, 400)
+        self.assertEqual(Pedido.objects.count(), 0)
+        self.assertEqual(pedir('/').status_code, 200)
+        self.assertEqual(Pedido.objects.count(), 1)
+
+    def test_la_ficha_de_un_producto_se_puede_ver_dentro_del_panel(self):
+        pagina = self.client.get(reverse('catalogo:producto_detalle', args=[self.productos[0].pk]))
+        self.assertEqual(pagina.headers['X-Frame-Options'], 'SAMEORIGIN')
+
+    def test_al_abrir_el_panel_se_empieza_por_lo_publicado(self):
+        self._mandar('config_guardar', plantilla='kinetic', kinetic_plato={'borde': 'Publicado'})
+        self._mandar('config_borrador', plantilla='kinetic', kinetic_plato={'borde': 'A medias'}, empresa={'nombre_comercial': 'Otro nombre'})
+        self.assertContains(self._plato(borrador=1), 'Otro nombre')
+        panel = self.client.get(reverse('core:catalogo_online'))
+        self.assertEqual(panel.context['armado']['plato']['borde'], 'Publicado')
+        self.assertEqual(len(panel.context['productos_para_elegir']), len(self.productos))
+        self.assertContains(self._plato(borrador=1), 'data-borde="Publicado"')
+
+    def test_guardar_desde_el_catalogo_no_borra_los_datos_fiscales(self):
+        from core.models import DatosEmpresa
+        empresa = DatosEmpresa.get_solo()
+        empresa.nombre_comercial, empresa.ingresos_brutos = 'Casa', '901-123456-7'
+        empresa.fecha_inicio_actividades = '2001-05-04'
+        empresa.save()
+        url = reverse('core:empresa_guardar')
+        self.assertEqual(self.client.post(url, json.dumps({'nombre_comercial': 'Casa Norte'}), content_type='application/json').status_code, 200)
+        empresa.refresh_from_db()
+        self.assertEqual((empresa.nombre_comercial, empresa.ingresos_brutos, str(empresa.fecha_inicio_actividades)), ('Casa Norte', '901-123456-7', '2001-05-04'))
+        self.client.post(url, json.dumps({'nombre_comercial': 'Casa Norte', 'ingresos_brutos': '', 'fecha_inicio_actividades': ''}), content_type='application/json')
+        empresa.refresh_from_db()
+        self.assertEqual((empresa.ingresos_brutos, empresa.fecha_inicio_actividades), ('', None))
+
+    def test_cada_version_de_un_archivo_tiene_su_direccion(self):
+        """Tras subir una versión nueva, nadie se queda con el estilo viejo guardado en el navegador."""
+        import re
+        for plantilla in PlantillaCatalogo.values:
+            with self.subTest(plantilla=plantilla):
+                html = self._plato(preview_plantilla=plantilla).content.decode()
+                archivos = re.findall(r'(?:href|src|data-[a-z]+)="(/static/[^"]+\.(?:css|js))(\?v=[0-9a-f]{8})?"', html)
+                self.assertTrue(archivos)
+                self.assertEqual([a for a, version in archivos if not version], [])
+
+
 class PanelImprentaTests(TestCase):
     """Lo que se edita de Imprenta se guarda, se ve y no toca a las otras plantillas."""
 
@@ -604,6 +748,7 @@ class PanelImprentaTests(TestCase):
         else:
             request = self.factory.post('/', data=json.dumps(body), content_type='application/json')
         request.user = SimpleNamespace(is_authenticated=True)
+        request.session = {}
         with patch('catalogo.views_config.chequear_permiso', return_value=permiso):
             respuesta = vista.as_view()(request)
         return respuesta.status_code, json.loads(respuesta.content)

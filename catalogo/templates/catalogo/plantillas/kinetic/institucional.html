@@ -7,12 +7,12 @@
 
 {% block content %}
 <main id="kcCatalogo">
-    <!-- El título y, en un plato grande con el nombre en el borde, la foto del negocio -->
+    <!-- El título y, en un plato servido en la orilla de la mesa, la foto del negocio -->
     <section class="rd-entrada">
-        <div><h1 id="kcInstTitulo" style="--largo:{{ config_catalogo.institucional_titulo|default:default_institucional_titulo|palabra_larga }}">{{ config_catalogo.institucional_titulo|default:default_institucional_titulo }}</h1>
-        <p id="kcInstBajada">{{ config_catalogo.institucional_bajada|default:default_institucional_bajada }}</p></div>
-        {# Sin foto queda la dirección en el plato; el panel mete acá la que se está subiendo #}<div class="rd-plato rd-plato--escrito rd-retrato">{% borde empresa.nombre_comercial %}<div class="kc-inst-portada">{% if config_catalogo.institucional_imagen %}<img class="kc-inst-portada-img" src="{{ config_catalogo.institucional_imagen.url }}" alt="{{ empresa.nombre_comercial }}">{% endif %}{% if empresa.domicilio %}<p>{{ empresa.domicilio }}</p>{% endif %}</div></div>
+        <h1 id="kcInstTitulo" style="--largo:{{ config_catalogo.institucional_titulo|default:default_institucional_titulo|palabra_larga }}">{{ config_catalogo.institucional_titulo|default:default_institucional_titulo }}</h1>
+        <p id="kcInstBajada">{{ config_catalogo.institucional_bajada|default:default_institucional_bajada }}</p>
     </section>
+    {# Sin foto queda la dirección en el plato; el panel mete acá la que se está subiendo #}<div class="rd-plato rd-plato--escrito rd-retrato">{% borde empresa.nombre_comercial %}<div class="kc-inst-portada">{% if config_catalogo.institucional_imagen %}<img class="kc-inst-portada-img" src="{{ config_catalogo.institucional_imagen.url }}" alt="{{ empresa.nombre_comercial }}">{% endif %}{% if empresa.domicilio %}<p>{{ empresa.domicilio }}</p>{% endif %}</div></div>
 
     <section class="rd-relato">
         <h2>Quiénes somos</h2>
@@ -27,9 +27,10 @@
     </section>
 
     {% if galeria %}
-    <section class="rd-fotos" data-carrusel>
-        <header class="rd-titulo"><h2>El lugar</h2>{% include 'catalogo/plantillas/kinetic/_flechas.html' with que='fotos' %}</header>
+    <section class="rd-fotos" data-cinta>
+        <header class="rd-titulo"><h2>El lugar</h2></header>
         <div class="rd-pista" data-pista tabindex="0" role="group" aria-label="Fotos del negocio">{% for foto in galeria %}<figure><img src="{{ foto.imagen.url }}" alt="{{ foto.titulo|default:empresa.nombre_comercial }}" loading="lazy" decoding="async">{% if foto.titulo %}<figcaption>{{ foto.titulo }}</figcaption>{% endif %}</figure>{% endfor %}</div>
+        <div class="rd-mandos" role="group" aria-label="Pasar las fotos" hidden><button type="button" class="rd-icono" data-mover="-1" aria-label="Ver fotos anteriores"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button><button type="button" class="rd-icono" data-mover="1" aria-label="Ver más fotos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h15m-6-7 7 7-7 7"/></svg></button></div>
     </section>
     {% endif %}
 

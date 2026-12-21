@@ -1,0 +1,11 @@
+{# Las partes de la página que se pueden apagar o titular distinto. que: "revista" o "plato" · partes: para_el_editor()['secciones'][que] · miras: dónde está cada una en el catálogo #}
+<div class="config-section">
+    <div class="config-section-header"><div><h2>Partes de la página</h2><p>Apagá lo que no uses y ponele tu título a cada una</p></div></div>
+    {% for parte in partes %}
+    <div class="config-row co-parte" data-mira="{{ parte.mira }}">
+        {% if parte.siempre %}<span class="co-llave co-llave--fija">{{ parte.que_es }}</span>{% else %}
+        <label class="co-llave"><input type="checkbox" role="switch" data-armado="{{ que }}.secciones.{{ parte.codigo }}.ver"><span>{{ parte.que_es }}</span></label>{% endif %}
+        <input class="form-control" data-armado="{{ que }}.secciones.{{ parte.codigo }}.titulo" maxlength="40" placeholder="{{ parte.titulo }}" aria-label="Título de {{ parte.que_es|lower }}">
+    </div>
+    {% endfor %}
+</div>

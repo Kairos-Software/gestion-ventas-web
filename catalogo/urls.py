@@ -77,6 +77,10 @@ urlpatterns = [
     path('pedidos/<int:pk>/cambiar-estado/', views_pedidos.PedidoCambiarEstadoAjax.as_view(), name='pedido_cambiar_estado'),
     path('pedidos/<int:pk>/eliminar/', views_pedidos.PedidoEliminarAjax.as_view(), name='pedido_eliminar'),
 
+    # Interno — vista previa de lo que se está editando sin guardar, y fotos de la revista y el plato.
+    path('config/borrador/', views_config.CatalogoConfigBorradorAjax.as_view(), name='config_borrador'),
+    path('config/foto/', views_config.CatalogoConfigFotoAjax.as_view(), name='config_foto'),
+
     # Herramienta de desarrollo (admin) — datos de prueba para previsualizar el catálogo.
     path('demo/cargar/', views_demo.CargarDatosDemoAjax.as_view(), name='demo_cargar'),
     path('demo/eliminar/', views_demo.EliminarDatosDemoAjax.as_view(), name='demo_eliminar'),

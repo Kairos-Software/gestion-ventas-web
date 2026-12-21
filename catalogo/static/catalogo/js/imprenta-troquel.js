@@ -68,9 +68,23 @@ function troquelar(p, A, B, aire) {
         if (k >= A) probar(k - A);
         if (k < T - A) probar(k + A);
     }
+    // Motas sueltas del papel fotográfico: solo queda lo que tiene tamaño de producto
+    var isla = new Int32Array(T), tamanos = [0], mayor = 0;
+    for (i = 0; i < T; i++) {
+        if (fondo[i] || isla[i]) continue;
+        var n = tamanos.length, q = 0, m = 1;
+        isla[i] = n;
+        cola[0] = i;
+        while (q < m) {
+            var c = cola[q++], cx = c % A;
+            [cx ? c - 1 : -1, cx < A - 1 ? c + 1 : -1, c - A, c + A].forEach(function (v) { if (v >= 0 && v < T && !fondo[v] && !isla[v]) { isla[v] = n; cola[m++] = v; } });
+        }
+        tamanos.push(m);
+        mayor = Math.max(mayor, m);
+    }
     // Cerrar entradas angostas (productos blancos) y dejar un borde parejo
     var celdas = new Uint8Array(T), d;
-    for (i = 0; i < T; i++) celdas[i] = fondo[i] ? 0 : 1;
+    for (i = 0; i < T; i++) celdas[i] = fondo[i] || tamanos[isla[i]] < mayor * 0.004 ? 0 : 1;
     d = distancias(celdas, A, B);
     for (i = 0; i < T; i++) celdas[i] = d[i] > CIERRE + MARGEN ? 1 : 0;
     d = distancias(celdas, A, B);

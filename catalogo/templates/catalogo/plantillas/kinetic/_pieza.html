@@ -1,9 +1,7 @@
-{% with p=lugar.p %}<article class="rd-pieza{% if lugar.doble %} rd-pieza--grande{% endif %}">
-    {% include 'catalogo/plantillas/kinetic/_plato.html' with ya=False %}
-    {% if p.oferta_info %}<span class="rd-sello">{{ p.oferta_info.badge }}</span>{% elif lugar.nuevo %}<span class="rd-sello rd-sello--nuevo">Nuevo</span>{% endif %}
-    <div class="rd-pieza-datos">
-        <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
-        {% if lugar.doble and p.descripcion_publica %}<p class="rd-detalle">{{ p.descripcion_publica|truncatewords:18 }}</p>{% elif p.marca %}<p class="rd-detalle">{{ p.marca }}</p>{% endif %}
-        <div class="rd-cobro">{% include 'catalogo/plantillas/kinetic/_precio.html' %}{% include 'catalogo/plantillas/kinetic/_comprar.html' %}</div>
-    </div>
+{% load catalogo_formato catalogo_ronda catalogo_vidriera %}{% with p=lugar.p %}<article class="rd-pieza{% if centro %} rd-pieza--centro{% endif %}">
+    <div class="rd-apoyo">{% if centro %}<div class="rd-mantel">{% with f=p.imagenes.all.0 %}<div class="rd-plato rd-plato--escrito" data-plato>{% borde p.oferta_info.badge|default:p.nombre 5 %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async"></div>{% endwith %}</div>{% else %}{% include 'catalogo/plantillas/kinetic/_plato.html' with ya=False %}{% endif %}
+        {% if p.oferta_info %}<span class="rd-sello">{{ p.oferta_info.badge }}</span>{% elif lugar.nuevo %}<span class="rd-sello rd-sello--nuevo">Nuevo</span>{% endif %}</div>
+    {% include 'catalogo/plantillas/kinetic/_servir.html' %}
+    <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}" title="{{ p.nombre }}">{{ p.nombre }}</a></h3>
+    {% if p.oferta_info.precio_final and p.oferta_info.precio_final != p.precio_venta %}<p class="rd-nota">Antes <s>${{ p.precio_venta|precio }}</s></p>{% elif p.oferta_info.oferta.tipo == 'nxm' %}<p class="rd-nota">Llevás {{ p.oferta_info.oferta.cantidad_lleva }}, pagás {{ p.oferta_info.oferta.cantidad_paga }}</p>{% elif p.precio_venta and not p.disponible_compra %}<p class="rd-nota">Sin stock por ahora</p>{% elif centro and p.descripcion_publica %}<p class="rd-nota">{{ p.descripcion_publica|truncatewords:14 }}</p>{% elif p.marca %}<p class="rd-nota">{{ p.marca }}</p>{% endif %}
 </article>{% endwith %}

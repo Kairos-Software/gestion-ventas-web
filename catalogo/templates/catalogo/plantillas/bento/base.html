@@ -1,4 +1,4 @@
-{% load static %}
+{% load estaticos static %}
 <!DOCTYPE html>
 <html lang="es-AR">
 <head>
@@ -12,7 +12,7 @@
 {% endif %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'catalogo/css/bento.css' %}">
+<link rel="stylesheet" href="{% estatico 'catalogo/css/bento.css' %}">
 <style>
     /* Campos propios de Bento (color_marca_bento/color_marca_secundario_bento)
        — independientes de los de Almacén, así elegir un color acá no
@@ -264,9 +264,9 @@
     window.KC_OFERTAS_UMBRAL = JSON.parse(document.getElementById('kcOfertasUmbral').textContent) || [];
     window.KC_OFERTAS_NXM = JSON.parse(document.getElementById('kcOfertasNxm').textContent) || [];
 </script>
-<script src="{% static 'catalogo/js/carrito.js' %}"></script>
-<script src="{% static 'catalogo/js/variantes.js' %}"></script>
-<script src="{% static 'catalogo/js/bento.js' %}"></script>
+<script src="{% estatico 'catalogo/js/carrito.js' %}"></script>
+<script src="{% estatico 'catalogo/js/variantes.js' %}"></script>
+<script src="{% estatico 'catalogo/js/bento.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

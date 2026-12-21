@@ -1,13 +1,13 @@
 {% extends 'core/base.html' %}
-{% load static kai_formato %}
+{% load estaticos kai_formato %}
 
 {% block title %}Pedidos del catálogo{% endblock %}
 
 {% block breadcrumb %}Catálogo &rsaquo; <strong>Pedidos</strong>{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'productos/css/productos.css' %}">
-<link rel="stylesheet" href="{% static 'catalogo/css/pedidos_historial.css' %}?v=20260929a">
+<link rel="stylesheet" href="{% estatico 'productos/css/productos.css' %}">
+<link rel="stylesheet" href="{% estatico 'catalogo/css/pedidos_historial.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -192,5 +192,5 @@
         venderBase: "{% url 'catalogo:pedido_vender' 0 %}".replace('/0/vender/', '/'),
     };
 </script>
-<script src="{% static 'catalogo/js/pedidos_historial.js' %}"></script>
+<script src="{% estatico 'catalogo/js/pedidos_historial.js' %}"></script>
 {% endblock %}

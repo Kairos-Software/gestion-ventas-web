@@ -1,4 +1,4 @@
-{% load static catalogo_vidriera %}<!DOCTYPE html>
+{% load estaticos static catalogo_vidriera %}<!DOCTYPE html>
 <html lang="es" style="--chapa:{{ frente.chapa }};--sobre:{{ frente.sobre }};--sombra:{{ frente.sombra }};--cta:{{ frente.cta }};--cta-texto:{{ frente.cta_texto }};--relieve:{{ frente.relieve }};--luz:{{ frente.luz }};--letra:{{ frente.letra }};--sobre-letra:{{ frente.sobre_letra }};--pared:{{ frente.pared }};--texto:{{ frente.texto }};--boton:{{ frente.boton }};--boton-texto:{{ frente.boton_texto }}">
 <head>
     <meta charset="UTF-8">
@@ -11,13 +11,13 @@
     <meta property="og:description" content="{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}">
     {% block og_imagen %}{% with pieza=vidriera.piezas.0 %}{% with foto=pieza.p.imagenes.all.0 %}{% if pieza.imagen_url %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ pieza.imagen_url }}">{% elif foto %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ foto.imagen.url }}">{% endif %}{% endwith %}{% endwith %}{% endblock %}
     <link rel="icon" type="image/png" href="{% if empresa.logo %}{{ empresa.logo.url }}{% else %}{% static 'core/img/kai-cart-icono.png' %}{% endif %}">
-    <link rel="preload" href="{% static 'catalogo/fonts/shrikhand-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{% static 'catalogo/fonts/onest-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% estatico 'catalogo/fonts/shrikhand-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% estatico 'catalogo/fonts/onest-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
     <style>
-        @font-face { font-family: "Shrikhand"; src: url("{% static 'catalogo/fonts/shrikhand-latin.woff2' %}") format("woff2"); font-weight: 400; font-display: swap; }
-        @font-face { font-family: "Onest"; src: url("{% static 'catalogo/fonts/onest-latin-wght.woff2' %}") format("woff2"); font-weight: 100 900; font-display: swap; }
+        @font-face { font-family: "Shrikhand"; src: url("{% estatico 'catalogo/fonts/shrikhand-latin.woff2' %}") format("woff2"); font-weight: 400; font-display: swap; }
+        @font-face { font-family: "Onest"; src: url("{% estatico 'catalogo/fonts/onest-latin-wght.woff2' %}") format("woff2"); font-weight: 100 900; font-display: swap; }
     </style>
-    <link rel="stylesheet" href="{% static 'catalogo/css/lumina.css' %}">
+    <link rel="stylesheet" href="{% estatico 'catalogo/css/lumina.css' %}">
     <script>
         // La primera vez en la visita la persiana arranca baja. Si algo falla, se levanta sola.
         try { if (self === top && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('vd_abierto')) { document.documentElement.classList.add('vd-bajada'); setTimeout(function () { if (!window.vdLista) document.documentElement.classList.remove('vd-bajada'); }, 4000); } } catch (e) {}
@@ -115,9 +115,9 @@
         window.KC_OFERTAS_UMBRAL = JSON.parse(document.getElementById('kcOfertasUmbral').textContent) || [];
         window.KC_OFERTAS_NXM = JSON.parse(document.getElementById('kcOfertasNxm').textContent) || [];
     </script>
-    <script src="{% static 'catalogo/js/carrito.js' %}"></script>
-    <script src="{% static 'catalogo/js/variantes.js' %}"></script>
-    <script src="{% static 'catalogo/js/lumina-persiana.js' %}"></script>
-    <script src="{% static 'catalogo/js/lumina.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/carrito.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/variantes.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/lumina-persiana.js' %}"></script>
+    <script src="{% estatico 'catalogo/js/lumina.js' %}"></script>
 </body>
 </html>

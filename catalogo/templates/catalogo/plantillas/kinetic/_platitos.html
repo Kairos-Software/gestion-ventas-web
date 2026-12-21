@@ -1,0 +1,7 @@
+{# Las categorías, servidas en platitos sobre la orilla de la mesa #}
+<nav class="rd-platitos" data-platitos aria-label="Categorías"><ul>
+    <li><a href="{% url 'catalogo:home' %}#kcCatalogo"{% if not filtros_activos and seccion_activa == 'todos' %} aria-current="true"{% endif %}><span class="rd-platito"><b>{{ total_catalogo }}</b></span>Todo</a></li>
+    {% if hay_ofertas %}<li><a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo"{% if seccion_activa == 'ofertas' %} aria-current="true"{% endif %}><span class="rd-platito"><b>%</b></span>{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a></li>{% endif %}
+    {% for c in categorias %}<li><a href="{{ c.url }}"{% if c.activa %} aria-current="true"{% endif %}><span class="rd-platito" data-plato>{% if c.foto %}<img src="{{ c.foto }}" alt="" loading="lazy" decoding="async">{% else %}<b aria-hidden="true">{{ c.nombre|first }}</b>{% endif %}</span>{{ c.nombre }}</a></li>{% endfor %}
+    {% if hay_combos and armado.secciones.combos.ver %}<li><a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo"{% if seccion_activa == 'paquetes' %} aria-current="true"{% endif %}><span class="rd-platito"><b>+</b></span>{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a></li>{% endif %}
+</ul></nav>
