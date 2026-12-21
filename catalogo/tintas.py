@@ -1,5 +1,5 @@
 """
-Los colores de Imprenta (tintas), de Vidriera (frente), de Atrio (muros) y de
+Los colores de Imprenta (tintas), de Estuche (estuche), de Atrio (muros) y de
 Ronda (mesa): los tonos que salen de los dos colores del negocio y las paletas
 ya armadas que ofrece el panel.
 """
@@ -19,17 +19,19 @@ PALETAS = (
 )
 COLOR_PRINCIPAL, COLOR_SECUNDARIO = PALETAS[0][1:]
 
-# Vidriera: el principal es la chapa de la persiana y los estantes; el
-# secundario, la pintura de las letras y los carteles de oferta.
-PALETAS_VIDRIERA = (
-    ('Bordó y dorado',    '#6E1423', '#F4B942'),
-    ('Negro y rojo',      '#17181C', '#F0372B'),
-    ('Amarillo y negro',  '#F7B801', '#17181C'),
-    ('Azul y crema',      '#17408B', '#FFDCA8'),
-    ('Naranja y azul',    '#F26A1B', '#14213D'),
-    ('Verde y crema',     '#12423A', '#F6E3B4'),
+# Estuche: el principal es la caja (por fuera) y el pie; el secundario, el
+# forro de adentro, las ofertas y lo grabado en la tapa.
+PALETAS_ESTUCHE = (
+    ('Negro y rojo',          '#17161A', '#B3122A'),
+    ('Dorado',                '#C9A13B', '#F3E1A6'),
+    ('Azul noche y plata',    '#16213A', '#C3CAD3'),
+    ('Verde inglés y crema',  '#1E3A2C', '#EADFC8'),
+    ('Blanco y verde agua',   '#F2F3F0', '#1F7A6B'),
+    ('Bordó y oro',           '#5B1020', '#D8B25A'),
+    ('Grafito y amarillo',    '#2A2D31', '#F2C230'),
+    ('Nogal y paño',          '#6A4428', '#2E5E4E'),
 )
-COLOR_CHAPA, COLOR_LETRA = PALETAS_VIDRIERA[0][1:]
+COLOR_CAJA, COLOR_FORRO = PALETAS_ESTUCHE[0][1:]
 
 # Atrio: el principal son los muros; el secundario, los muros de contraste y los botones.
 PALETAS_ATRIO = (
@@ -142,38 +144,48 @@ def _el_que_mas_se_lee(fondo, *colores):
     return max(colores, key=lambda c: contraste(c, fondo))
 
 
-def frente(principal='', secundario=''):
+def estuche(principal='', secundario=''):
     """
-    Vidriera: los tonos del local a partir de los dos colores del negocio.
-    Igual que en `tintas`, cualquier par que se elija tiene que poder leerse.
+    Estuche: los tonos de la caja, el forro y la página a partir de los dos
+    colores del negocio. Igual que en `tintas`, cualquier par que se elija
+    tiene que poder leerse.
     """
     blanco, negro = (255, 255, 255), (0, 0, 0)
-    chapa = a_rgb(principal, COLOR_CHAPA)
-    sobre = _el_que_mas_se_lee(chapa, blanco, negro)
-    letra = _hasta_contrastar(a_rgb(secundario, COLOR_LETRA), chapa, sobre, 3)
-    pared = tuple(round(c) for c in _mezcla(blanco, chapa, 0.07))   # blanca, con el reflejo del color del frente
-    texto = _hasta_contrastar(_el_que_mas_se_lee(pared, chapa, letra), pared, negro, 7)
-    boton = chapa if contraste(chapa, pared) >= 3 else texto
-    sobre_letra = chapa if contraste(chapa, letra) >= 4.5 else _el_que_mas_se_lee(letra, blanco, negro)
-    letra_oscura = contraste(letra, blanco) > contraste(chapa, blanco)
-    # Pie y zócalo llevan texto blanco. Con una chapa clara (amarillo, naranja) se pintan
-    # del color de la letra, que oscurecer la chapa da marrón; y ahí el botón va al revés.
-    al_reves = letra_oscura and contraste(letra, blanco) >= 7
-    sombra = letra if al_reves else _hasta_contrastar(_mezcla(chapa, negro, 0.45), blanco, negro, 7)
+    caja, forro = a_rgb(principal, COLOR_CAJA), a_rgb(secundario, COLOR_FORRO)
+    sobre_caja = _el_que_mas_se_lee(caja, blanco, negro)
+    # Lo grabado en la tapa (y el botón sobre la caja): del color del forro si se
+    # distingue; si no, blanco o negro, como un sello en seco.
+    grabado = forro if contraste(forro, caja) >= 3 else sobre_caja
+    # La página es clara, con apenas el reflejo del más oscuro de los dos:
+    # los productos se ven con sus colores reales sea cual sea el estuche.
+    base = min(caja, forro, key=_luz)
+    fondo, tarjeta, mesa = (tuple(round(c) for c in _mezcla(blanco, base, cuanto)) for cuanto in (0.03, 0.07, 0.11))
+    texto = _hasta_contrastar(base, mesa, negro, 10)
+    marca = next((c for c in (caja, forro) if contraste(c, fondo) >= 4.5), texto)
+    boton = next((c for c in (caja, forro) if contraste(c, fondo) >= 4.5), texto)
+    cinta = next((c for c in (forro, caja) if contraste(c, tarjeta) >= 3), texto)
     return {
-        'chapa': _hex(chapa),
-        'sobre': _hex(sobre),                                                        # texto sobre la chapa
-        'sombra': _hex(sombra),
-        'cta': _hex(chapa if al_reves else letra),                                   # botón sobre `sombra`
-        'cta_texto': _hex(sobre if al_reves else sobre_letra),
-        'letra': _hex(letra),
-        'sobre_letra': _hex(sobre_letra),
-        'relieve': _hex(_mezcla(chapa, blanco if letra_oscura else negro, 0.7)),     # el filete de las letras pintadas
-        'luz': _hex(_mezcla(blanco, chapa if letra_oscura else letra, 0.13)),        # adentro del local
-        'pared': _hex(pared),
+        'caja': _hex(caja),
+        'caja_luz': _hex(_mezcla(caja, blanco, 0.16)),                    # el canto que recibe la luz
+        'caja_sombra': _hex(_mezcla(caja, negro, 0.32)),                  # los lados en sombra
+        'sobre_caja': _hex(sobre_caja),                                   # texto sobre la caja (el pie)
+        'grabado': _hex(grabado),
+        'grabado_texto': _hex(_el_que_mas_se_lee(grabado, blanco, negro)),
+        'forro': _hex(forro),
+        'forro_luz': _hex(_mezcla(forro, blanco, 0.14)),
+        'forro_sombra': _hex(_mezcla(forro, negro, 0.38)),                # el fondo de cada hueco
+        'sobre_forro': _hex(_el_que_mas_se_lee(forro, blanco, negro)),    # texto sobre el forro
+        'sello': _hex(caja if contraste(caja, forro) >= 3 else _el_que_mas_se_lee(forro, blanco, negro)),   # lo grabado en el forro de la tapa
+        'fondo': _hex(fondo),                                             # la página
+        'tarjeta': _hex(tarjeta),                                         # detrás de cada producto
+        'mesa': _hex(mesa),                                               # donde se apoya el estuche
         'texto': _hex(texto),
-        'boton': _hex(boton),                                                        # botón principal sobre la pared
+        'suave': _hex(_hasta_contrastar(_mezcla(texto, blanco, 0.45), mesa, texto, 4.6)),
+        'marca': _hex(marca),                                             # el nombre del negocio arriba
+        'boton': _hex(boton),
         'boton_texto': _hex(_el_que_mas_se_lee(boton, blanco, negro)),
+        'cinta': _hex(cinta),                                             # la cinta de las ofertas
+        'sobre_cinta': _hex(_el_que_mas_se_lee(cinta, blanco, negro)),
     }
 
 
@@ -254,8 +266,8 @@ def paletas():
     return [{'nombre': n, 'principal': p, 'secundario': s, 'tintas': tintas(p, s)} for n, p, s in PALETAS]
 
 
-def paletas_vidriera():
-    return [{'nombre': n, 'principal': p, 'secundario': s, 'frente': frente(p, s)} for n, p, s in PALETAS_VIDRIERA]
+def paletas_estuche():
+    return [{'nombre': n, 'principal': p, 'secundario': s, 'estuche': estuche(p, s)} for n, p, s in PALETAS_ESTUCHE]
 
 
 def paletas_atrio():

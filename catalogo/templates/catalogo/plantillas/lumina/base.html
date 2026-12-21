@@ -1,110 +1,108 @@
 {% load estaticos static catalogo_vidriera %}<!DOCTYPE html>
-<html lang="es" style="--chapa:{{ frente.chapa }};--sobre:{{ frente.sobre }};--sombra:{{ frente.sombra }};--cta:{{ frente.cta }};--cta-texto:{{ frente.cta_texto }};--relieve:{{ frente.relieve }};--luz:{{ frente.luz }};--letra:{{ frente.letra }};--sobre-letra:{{ frente.sobre_letra }};--pared:{{ frente.pared }};--texto:{{ frente.texto }};--boton:{{ frente.boton }};--boton-texto:{{ frente.boton_texto }}">
+<html lang="es" style="--caja:{{ caja.caja }};--caja-luz:{{ caja.caja_luz }};--caja-sombra:{{ caja.caja_sombra }};--forro-luz:{{ caja.forro_luz }};--forro-sombra:{{ caja.forro_sombra }};--sobre-caja:{{ caja.sobre_caja }};--grabado:{{ caja.grabado }};--grabado-texto:{{ caja.grabado_texto }};--forro:{{ caja.forro }};--sobre-forro:{{ caja.sobre_forro }};--sello:{{ caja.sello }};--fondo:{{ caja.fondo }};--tarjeta:{{ caja.tarjeta }};--mesa:{{ caja.mesa }};--texto:{{ caja.texto }};--suave:{{ caja.suave }};--marca:{{ caja.marca }};--boton:{{ caja.boton }};--boton-texto:{{ caja.boton_texto }};--cinta:{{ caja.cinta }};--sobre-cinta:{{ caja.sobre_cinta }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ empresa.nombre_comercial }}{% endblock %}</title>
     <meta name="description" content="{% block descripcion %}{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}{% endblock %}">
-    <meta name="theme-color" content="{{ frente.chapa }}">
+    <meta name="theme-color" content="{{ caja.fondo }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{% block og_titulo %}{{ empresa.nombre_comercial }}{% endblock %}">
     <meta property="og:description" content="{{ config_catalogo.hero_subtitulo|default:default_hero_subtitulo|truncatechars:155 }}">
-    {% block og_imagen %}{% with pieza=vidriera.piezas.0 %}{% with foto=pieza.p.imagenes.all.0 %}{% if pieza.imagen_url %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ pieza.imagen_url }}">{% elif foto %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ foto.imagen.url }}">{% endif %}{% endwith %}{% endwith %}{% endblock %}
+    {% block og_imagen %}{% if estuche.0.foto %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ estuche.0.foto }}">{% endif %}{% endblock %}
     <link rel="icon" type="image/png" href="{% if empresa.logo %}{{ empresa.logo.url }}{% else %}{% static 'core/img/kai-cart-icono.png' %}{% endif %}">
-    <link rel="preload" href="{% estatico 'catalogo/fonts/shrikhand-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% estatico 'catalogo/fonts/onest-latin-wght.woff2' %}" as="font" type="font/woff2" crossorigin>
-    <style>
-        @font-face { font-family: "Shrikhand"; src: url("{% estatico 'catalogo/fonts/shrikhand-latin.woff2' %}") format("woff2"); font-weight: 400; font-display: swap; }
-        @font-face { font-family: "Onest"; src: url("{% estatico 'catalogo/fonts/onest-latin-wght.woff2' %}") format("woff2"); font-weight: 100 900; font-display: swap; }
-    </style>
+    <style>@font-face { font-family: "Onest"; src: url("{% estatico 'catalogo/fonts/onest-latin-wght.woff2' %}") format("woff2"); font-weight: 100 900; font-display: swap; }</style>
     <link rel="stylesheet" href="{% estatico 'catalogo/css/lumina.css' %}">
     <script>
-        // La primera vez en la visita la persiana arranca baja. Si algo falla, se levanta sola.
-        try { if (self === top && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('vd_abierto')) { document.documentElement.classList.add('vd-bajada'); setTimeout(function () { if (!window.vdLista) document.documentElement.classList.remove('vd-bajada'); }, 4000); } } catch (e) {}
+        // Antes de pintar: la tapa arranca cerrada (lumina.js la abre) y, dentro del panel, el alto de pantalla es fijo.
+        document.documentElement.classList.add('es-js');
+        if (window.self !== window.top) document.documentElement.classList.add('es-enmarcada');
     </script>
 </head>
-<body class="kc-vidriera">
-    <a class="vd-saltar" href="#kcCatalogo">Ir al contenido</a>
+<body class="kc-estuche es-{{ armado.material|default:'cuero' }}">
+    <a class="es-saltar" href="#kcCatalogo">Ir al contenido</a>
 
-    <!-- El alero: el cartel del negocio y, colgando, el toldo con las categorías -->
-    <header class="vd-alero" id="vdAlero">
-        <div class="vd-cartel">
-            <a href="{% url 'catalogo:home' %}" class="vd-negocio" style="--largo:{{ empresa.nombre_comercial|palabra_larga }}">{% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}">{% else %}<span>{{ empresa.nombre_comercial|default:"Catálogo" }}</span>{% endif %}</a>
-            <form class="vd-buscar" id="vdBuscar" role="search" method="get" action="{% url 'catalogo:home' %}#kcCatalogo" autocomplete="off">
-                <label class="vd-oculto" for="vdBuscarCampo">Buscar productos</label>
-                <input type="search" id="vdBuscarCampo" name="q" placeholder="¿Qué andás buscando?" value="{{ request.GET.q }}" role="combobox" aria-expanded="false" aria-controls="vdSugerencias" aria-autocomplete="list">
-                <button type="submit" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
-                <div class="vd-sugerencias" id="vdSugerencias" role="listbox" aria-label="Sugerencias" hidden></div>
-            </form>
-            <nav class="vd-enlaces" aria-label="Principal">
-                <a href="{% url 'catalogo:home' %}#kcCatalogo" id="kcNavCatalogo">{{ config_catalogo.nav_catalogo_label|default:default_nav_catalogo }}</a>
-                <a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo" id="kcNavOfertas">{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a>
-                <a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo" id="kcNavCombos">{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a>
-                <a href="{% url 'catalogo:institucional' %}" id="kcNavTienda">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a>
-                <a href="{% url 'core:login' %}" class="vd-boton vd-boton--hueco vd-ingresar" aria-label="Ingresar al sistema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
-            </nav>
-            <button type="button" class="vd-icono vd-lupa" id="vdLupa" aria-label="Buscar" aria-expanded="false" aria-controls="vdBuscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
-            <button type="button" class="vd-boton vd-boton--letra" id="kcBtnCarrito" aria-label="Ver tu pedido">Pedido <span class="vd-cuenta" id="kcCarritoBadge" hidden>0</span></button>
+    <!-- Arriba: el nombre al centro, como en la tapa de una caja -->
+    <header class="es-cabecera" id="esCabecera">
+        <button type="button" class="es-icono es-menu" id="esMenu" aria-label="Menú" aria-expanded="false" aria-controls="esEnlaces"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h18M3 16h18"/></svg></button>
+        <nav class="es-enlaces" id="esEnlaces" aria-label="Principal">
+            <a href="{% url 'catalogo:home' %}#kcCatalogo" id="kcNavCatalogo">{{ config_catalogo.nav_catalogo_label|default:default_nav_catalogo }}</a>
+            <a href="{% url 'catalogo:home' %}?seccion=ofertas#kcCatalogo" id="kcNavOfertas">{{ config_catalogo.nav_ofertas_label|default:default_nav_ofertas }}</a>
+            <a href="{% url 'catalogo:home' %}?seccion=paquetes#kcCatalogo" id="kcNavCombos">{{ config_catalogo.nav_combos_label|default:default_nav_combos }}</a>
+            <a href="{% url 'catalogo:institucional' %}" id="kcNavTienda">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a>
+        </nav>
+        <a href="{% url 'catalogo:home' %}" class="es-negocio" style="--largo:{{ empresa.nombre_comercial|palabra_larga }};--letras:{{ empresa.nombre_comercial|length }}">{% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}">{% else %}<span>{{ empresa.nombre_comercial|default:"Catálogo" }}</span>{% endif %}</a>
+        <div class="es-acciones">
+            <button type="button" class="es-icono es-lupa" id="esLupa" aria-label="Buscar" aria-expanded="false" aria-controls="esBuscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+            <a href="{% url 'core:login' %}" class="es-ingresar" aria-label="Ingresar al sistema"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></svg><span>Ingresar</span></a>
+            <button type="button" class="es-pedido" id="kcBtnCarrito" aria-label="Ver tu pedido"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="es-pedido-texto">Pedido</span><span class="es-cuenta" id="kcCarritoBadge" hidden>0</span></button>
         </div>
-        <nav class="vd-toldo" id="vdToldo" aria-label="Categorías"><div class="vd-toldo-tira">{% block toldo %}<a href="{% url 'catalogo:home' %}#kcCatalogo" class="vd-gajo">Todo</a>
-            {% for c in categorias_publicadas %}<a href="{% url 'catalogo:home' %}?categoria={{ c.slug }}#kcCatalogo" class="vd-gajo{% if producto.categoria_id == c.pk %} vd-gajo--abierto{% endif %}">{{ c.nombre }} <small>{{ c.num_productos }}</small></a>{% endfor %}{% endblock %}</div></nav>
+        <form class="es-buscar" id="esBuscar" role="search" method="get" action="{% url 'catalogo:home' %}#kcCatalogo" autocomplete="off">
+            <label class="es-oculto" for="esBuscarCampo">Buscar productos</label>
+            <input type="search" id="esBuscarCampo" name="q" placeholder="¿Qué estás buscando?" value="{{ request.GET.q }}" role="combobox" aria-expanded="false" aria-controls="esSugerencias" aria-autocomplete="list">
+            <button type="submit" class="es-boton">Buscar</button>
+            <div class="es-sugerencias" id="esSugerencias" role="listbox" aria-label="Sugerencias" hidden></div>
+        </form>
     </header>
 
     {% block content %}{% endblock %}
 
-    <footer class="vd-pie" id="vdContacto">
-        <div class="vd-pie-datos">
-            {% block pie_contacto %}{% if config_catalogo.horarios_texto %}<div class="vd-cartelito"><h2>Horarios</h2><p>{{ config_catalogo.horarios_texto|linebreaksbr }}</p></div>{% endif %}
-            {% if empresa.domicilio %}<div><h2>Dónde</h2><p>{{ empresa.domicilio }}</p></div>{% endif %}
-            {% if whatsapp_url or empresa.telefono or empresa.email %}<div><h2>Contacto</h2>
-                {% if whatsapp_url %}<a href="{{ whatsapp_url }}" target="_blank" rel="noopener">WhatsApp {{ empresa.telefono }}</a>{% endif %}
-                {% if empresa.email %}<a href="mailto:{{ empresa.email }}">{{ empresa.email }}</a>{% endif %}</div>{% endif %}{% endblock %}
-            {% if config_catalogo.instagram_url or config_catalogo.facebook_url or config_catalogo.tiktok_url %}<div><h2>Redes</h2>
-                {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
-                {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
-                {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
-            <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>
+    <!-- El pie: la tapa por fuera, con el nombre grabado -->
+    <footer class="es-pie" id="esContacto">
+        <div class="es-pie-adentro">
+            <p class="es-pie-nombre" aria-hidden="true" style="--letras:{{ empresa.nombre_comercial|length }}">{{ empresa.nombre_comercial }}</p>
+            <div class="es-pie-datos">
+                {% block pie_contacto %}{% if config_catalogo.horarios_texto %}<div><h2>Horarios</h2><p>{{ config_catalogo.horarios_texto|linebreaksbr }}</p></div>{% endif %}
+                {% if empresa.domicilio %}<div><h2>Dónde</h2><p>{{ empresa.domicilio }}</p></div>{% endif %}
+                {% if whatsapp_url or empresa.telefono or empresa.email %}<div><h2>Contacto</h2>
+                    {% if whatsapp_url %}<a href="{{ whatsapp_url }}" target="_blank" rel="noopener">WhatsApp {{ empresa.telefono }}</a>{% elif empresa.telefono %}<a href="tel:{{ empresa.telefono }}">{{ empresa.telefono }}</a>{% endif %}
+                    {% if empresa.email %}<a href="mailto:{{ empresa.email }}">{{ empresa.email }}</a>{% endif %}</div>{% endif %}{% endblock %}
+                {% if config_catalogo.instagram_url or config_catalogo.facebook_url or config_catalogo.tiktok_url %}<div><h2>Redes</h2>
+                    {% if config_catalogo.instagram_url %}<a href="{{ config_catalogo.instagram_url }}" target="_blank" rel="noopener">Instagram</a>{% endif %}
+                    {% if config_catalogo.facebook_url %}<a href="{{ config_catalogo.facebook_url }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
+                    {% if config_catalogo.tiktok_url %}<a href="{{ config_catalogo.tiktok_url }}" target="_blank" rel="noopener">TikTok</a>{% endif %}</div>{% endif %}
+                <div><h2>Catálogo</h2><a href="{% url 'catalogo:home' %}#kcCatalogo">Ver los productos</a><a href="{% url 'catalogo:institucional' %}">{{ config_catalogo.nav_tienda_label|default:default_nav_tienda }}</a></div>
+            </div>
+            <p class="es-legal">© {% now "Y" %} {{ empresa.nombre_comercial }}. Los precios pueden cambiar sin aviso; te los confirmamos por WhatsApp.</p>
         </div>
-        <!-- Se baja la persiana al llegar al final -->
-        <div class="vd-cierre" aria-hidden="true"><div class="vd-local"><div class="vd-cuarto"><i class="vd-techo"></i><i class="vd-lado vd-lado--izq"></i><i class="vd-lado vd-lado--der"></i><i class="vd-piso"></i></div><div class="vd-sombra"></div><div class="vd-persiana" data-persiana="cierra"><div class="vd-hoja"><div class="vd-hoja-cartel"><p data-pintado>{{ empresa.nombre_comercial }}</p></div></div></div></div></div>
-        <p class="vd-legal">© {% now "Y" %} {{ empresa.nombre_comercial }}. Los precios pueden cambiar sin aviso; te los confirmamos por WhatsApp.</p>
     </footer>
 
-    <!-- El mostrador: aparece cuando hay algo en el pedido -->
-    <div class="vd-mostrador" id="vdMostrador" hidden>
-        <p class="vd-oculto" id="vdAviso" aria-live="polite"></p>
-        <button type="button" id="vdMostradorVer"><span class="vd-mostrador-fotos" id="vdMostradorFotos" aria-hidden="true"></span><span class="vd-mostrador-texto"><span id="vdMostradorCuenta"></span><small class="vd-falta" hidden></small></span><strong id="vdMostradorTotal"></strong><em>Ver pedido</em></button>
+    <!-- Resumen: aparece cuando hay algo en el pedido -->
+    <div class="es-resumen" id="esResumen" hidden>
+        <p class="es-oculto" id="esAviso" aria-live="polite"></p>
+        <button type="button" id="esResumenVer"><span><span id="esResumenCuenta"></span><small class="es-falta" hidden></small></span><strong id="esResumenTotal"></strong><em>Ver pedido</em></button>
     </div>
 
     <!-- Carrito: mismos ids que usan carrito.js y el resto de las plantillas -->
-    <div class="vd-velo" id="kcOverlay"></div>
-    <aside class="vd-pedido" id="kcDrawer" aria-label="Tu pedido">
-        <div class="vd-pedido-cabeza"><h2>Tu pedido</h2>
-            <button type="button" class="vd-icono" id="kcDrawerCerrar" aria-label="Cerrar pedido"><svg width="18" height="18" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1 1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-        <div class="vd-pedido-items" id="kcDrawerItems"></div>
-        <div class="vd-pedido-pie" id="kcDrawerFootCarrito">
-            <div class="vd-suma"><span>Subtotal</span><span id="kcDrawerSubtotal">$0</span></div>
-            <div class="vd-suma vd-suma--descuento" id="kcDrawerDescuentoRow" hidden><span id="kcDrawerDescuentoLabel">Descuento</span><span id="kcDrawerDescuentoMonto">-$0</span></div>
-            <div class="vd-suma vd-suma--total" id="kcDrawerTotalRow" hidden><span>Total</span><span id="kcDrawerTotal">$0</span></div>
-            <p class="vd-falta" hidden></p>
+    <div class="es-velo" id="kcOverlay"></div>
+    <aside class="es-cajon" id="kcDrawer" aria-label="Tu pedido">
+        <div class="es-cajon-cabeza"><h2>Tu pedido</h2>
+            <button type="button" class="es-icono" id="kcDrawerCerrar" aria-label="Cerrar pedido"><svg width="18" height="18" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1 1 13" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+        <div class="es-cajon-items" id="kcDrawerItems"></div>
+        <div class="es-cajon-pie" id="kcDrawerFootCarrito">
+            <div class="es-suma"><span>Subtotal</span><span id="kcDrawerSubtotal">$0</span></div>
+            <div class="es-suma" id="kcDrawerDescuentoRow" hidden><span id="kcDrawerDescuentoLabel">Descuento</span><span id="kcDrawerDescuentoMonto">-$0</span></div>
+            <div class="es-suma es-suma--total" id="kcDrawerTotalRow" hidden><span>Total</span><span id="kcDrawerTotal">$0</span></div>
+            <p class="es-falta" hidden></p>
             <p>No se paga acá: dejás tu WhatsApp y coordinamos el pago y la entrega.</p>
-            <button type="button" class="vd-boton vd-boton--grande" id="kcBtnIrAlContacto">Dejar mis datos</button>
+            <button type="button" class="es-boton es-boton--grande" id="kcBtnIrAlContacto">Dejar mis datos</button>
         </div>
-        <div class="vd-pedido-pie" id="kcDrawerFootContacto" hidden>
+        <div class="es-cajon-pie" id="kcDrawerFootContacto" hidden>
             <label for="kcContactoNombre">Tu nombre (opcional)</label>
             <input type="text" id="kcContactoNombre" autocomplete="name" maxlength="150">
             <label for="kcContactoTelefono">Tu WhatsApp</label>
-            <input type="tel" id="kcContactoTelefono" autocomplete="tel" placeholder="Ej: 3624 023093" maxlength="40" required aria-describedby="vdAyudaTel">
-            <small id="vdAyudaTel">Característica y número, sin 0 ni 15 adelante.</small>
+            <input type="tel" id="kcContactoTelefono" autocomplete="tel" placeholder="Ej: 3624 023093" maxlength="40" required aria-describedby="esAyudaTel">
+            <small id="esAyudaTel">Característica y número, sin 0 ni 15 adelante.</small>
             <label for="kcContactoNotas">Aclaraciones (opcional)</label>
             <textarea id="kcContactoNotas" rows="2" placeholder="Horario de entrega, dirección…" maxlength="1000"></textarea>
-            <p class="vd-error" id="kcContactoError" role="alert" hidden></p>
-            <div class="vd-pedido-botones"><button type="button" class="vd-boton vd-boton--hueco" id="kcBtnVolverCarrito">Volver</button><button type="button" class="vd-boton vd-boton--grande" id="kcBtnConfirmarPedido">Confirmar pedido</button></div>
+            <p class="es-error" id="kcContactoError" role="alert" hidden></p>
+            <div class="es-cajon-botones"><button type="button" class="es-boton es-boton--hueco" id="kcBtnVolverCarrito">Volver</button><button type="button" class="es-boton es-boton--grande" id="kcBtnConfirmarPedido">Confirmar pedido</button></div>
         </div>
-        <div class="vd-pedido-pie vd-pedido-exito" id="kcDrawerExito" hidden>
-            <p class="vd-pedido-listo">¡Pedido recibido!</p>
+        <div class="es-cajon-pie es-cajon-exito" id="kcDrawerExito" hidden>
+            <h3>Pedido recibido</h3>
             <p>Te escribimos por WhatsApp para coordinar el pago y la entrega.</p>
-            <button type="button" class="vd-boton vd-boton--grande" id="kcBtnSeguirComprando">Seguir mirando</button>
+            <button type="button" class="es-boton es-boton--grande" id="kcBtnSeguirComprando">Seguir mirando</button>
         </div>
     </aside>
 
@@ -117,7 +115,6 @@
     </script>
     <script src="{% estatico 'catalogo/js/carrito.js' %}"></script>
     <script src="{% estatico 'catalogo/js/variantes.js' %}"></script>
-    <script src="{% estatico 'catalogo/js/lumina-persiana.js' %}"></script>
     <script src="{% estatico 'catalogo/js/lumina.js' %}"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Plantilla Atrio: los nichos, la luz que avanza al bajar, el buscador y el resumen del pedido. */
+/* Plantilla Atrio: los nichos, la portada, la luz que avanza al bajar, el buscador y el resumen del pedido. */
 (function () {
     'use strict';
 
@@ -47,11 +47,13 @@
         else img.addEventListener('load', lista, { once: true });
     });
 
-    /* ── El sol ───────────────────────────────────────────────────────── */
-    var pedido = false;
+    /* ── El sol ───────────────────────────────────────────────────────────
+       Entra del lado que eligió el negocio (data-hora: 0 a la mañana, 100 a la
+       tarde) y avanza un poco al bajar. */
+    var pedido = false, hora = (Number(raiz.dataset.hora) || 12) / 100;
     function sol() {
         pedido = false;
-        var t = Math.max(0, Math.min(1, window.scrollY / Math.max(1, raiz.scrollHeight - window.innerHeight)));
+        var t = hora * 0.65 + 0.35 * Math.max(0, Math.min(1, window.scrollY / Math.max(1, raiz.scrollHeight - window.innerHeight)));
         raiz.style.setProperty('--sx', (1.1 - 0.75 * t).toFixed(3));
         raiz.style.setProperty('--sy', (0.5 + 0.7 * t).toFixed(3));
     }
@@ -63,31 +65,46 @@
         if (!viga.matches('.at-abre, .at-busca')) document.body.style.setProperty('--viga', viga.offsetHeight + 'px');
     }).observe(viga);
 
-    /* ── El recorrido ───────────────────────────────────────────────────
-       La portada queda fija y al bajar se camina de costado por el muro. Esto
-       anda solo con CSS; el muro en 3D se carga después y se pone por detrás. */
+    /* ── La portada ─────────────────────────────────────────────────────
+       Un carrusel común: las flechas, los puntos, el dedo o el teclado llevan de
+       un espacio al otro y, si el negocio quiere, pasa solo. La cámara camina de
+       costado por el muro. Anda solo con CSS; el muro en 3D se carga después y
+       se pone por detrás. */
     (function () {
         var rec = document.querySelector('.at-recorrido');
         if (!rec || !raiz.classList.contains('at-camina')) return;
-        var fijo = rec.firstElementChild, botones = rec.querySelectorAll('[data-ir]');
+        var fijo = rec.firstElementChild, puntos = rec.querySelectorAll('[data-ir]'), pausa = rec.querySelector('[data-pausa]'), numero = rec.querySelector('[data-numero]');
         var tramos = Array.prototype.map.call(rec.querySelectorAll('[data-espacio]'), function (el) {
             return { el: el, foto: el.querySelector('.at-vano img'), vano: el.querySelector('.at-vano'), placa: el.querySelector('.at-placa') };
         });
-        var ultimo = tramos.length - 1, cam = null, meta = 0, pedida = false, antes = 0, paso = 0, escena = null, alba = 1, inicio = 0, lado = 0, puntero = 0, actual = 0, lentos = 0;
-        var cabe = window.matchMedia('(min-height: 34em)');      // la misma altura que pide base.html
+        var ultimo = tramos.length - 1, cam = 0, meta = 0, pedida = false, antes = 0, paso = 0, escena = null, alba = 1, inicio = 0, lado = 0, puntero = 0, lentos = 0;
+        var cabe = window.matchMedia('(min-height: 34em)');    // la misma altura que pide base.html
+        var enmarcada = raiz.classList.contains('at-enmarcada');
+        var CADA = 7000, reloj = null, parado = !rec.hasAttribute('data-pasa') || quieto || !ultimo, encima = false, adentro = false, aLaVista = true;
 
-        function largo() { return rec.offsetHeight - fijo.offsetHeight; }
-        function destino(i) { return rec.offsetTop - viga.offsetHeight + (ultimo ? largo() * i / ultimo : 0); }
-        function calcular() {
-            var p = ultimo ? Math.max(0, Math.min(1, (window.scrollY - destino(0)) / largo())) * ultimo : 0;
-            var i = Math.floor(p), f = Math.max(0, Math.min(1, (p - i - 0.14) / 0.72));      // en cada espacio se frena un poco
-            meta = i + f * f * (3 - 2 * f);
+        function activo() { return enmarcada || cabe.matches; }
+        function ir(i) {
+            meta = Math.max(0, Math.min(ultimo, i));
+            puntos.forEach(function (b, j) { if (j === meta) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+            if (numero) numero.textContent = meta + 1;
+            if (quieto) cam = meta;
+            pedir();
+            programar();
+        }
+        // Pasa solo mientras nadie lo está mirando de cerca: con el mouse encima, el foco adentro
+        // o la portada fuera de la pantalla, espera.
+        function programar() {
+            clearTimeout(reloj);
+            if (parado || encima || adentro || !aLaVista || document.hidden) return;
+            reloj = setTimeout(function () { ir(meta >= ultimo ? 0 : meta + 1); }, CADA);
         }
         function acomodar() {
             var W = fijo.clientWidth, k = escena ? escena.factorTabique : 1;
             tramos.forEach(function (t, i) {
                 var x = (i - cam) * paso;
                 t.el.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,0)';
+                // El que no está a la vista no se puede tocar ni enfocar con el dedo
+                t.el.toggleAttribute('inert', Math.abs(i - meta) > 0.5 && Math.abs(i - cam) > 0.5);
                 if (!escena) return;
                 // Lo que está delante del muro se corre más rápido que el muro
                 if (t.vano && !t.el.classList.contains('at-espacio--lamina')) t.vano.style.transform = 'translate3d(' + (x * (escena.factorFoto - 1)).toFixed(2) + 'px,0,0)';
@@ -99,18 +116,13 @@
                 var a = Math.max(0, izq - x), b = Math.max(0, W + x - der);
                 t.el.style.clipPath = Math.abs(i - cam) < 0.003 ? 'none' : 'inset(0 ' + b.toFixed(1) + 'px 0 ' + a.toFixed(1) + 'px)';
             });
-            var cerca = Math.round(cam);
-            if (cerca !== actual) {
-                actual = cerca;
-                botones.forEach(function (b, i) { if (i === cerca) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-            }
         }
-        function pedir() { if (!pedida && cabe.matches) { pedida = true; requestAnimationFrame(cuadro); } }
+        function pedir() { if (!pedida && activo()) { pedida = true; requestAnimationFrame(cuadro); } }
         function cuadro(t) {
             pedida = false;
-            if (!cabe.matches) return;
+            if (!activo()) return;
             var cuanto = antes ? t - antes : 16, dt = Math.min(0.05, cuanto / 1000), sigue = false;
-            if (Math.abs(meta - cam) > 0.0004) { cam += (meta - cam) * (1 - Math.exp(-dt * 8)); sigue = true; } else cam = meta;
+            if (Math.abs(meta - cam) > 0.0004) { cam += (meta - cam) * (1 - Math.exp(-dt * 6)); sigue = true; } else cam = meta;
             if (Math.abs(puntero - lado) > 0.004) { lado += (puntero - lado) * (1 - Math.exp(-dt * 3)); sigue = true; }
             acomodar();
             if (escena && rec.getBoundingClientRect().bottom > 0) {
@@ -125,16 +137,15 @@
                     lentos = cuanto > 42 ? lentos + 1 : Math.max(0, lentos - 0.5);
                     if (lentos > 14) { lentos = 0; if (!escena.aliviar()) { apagar(); pedir(); return; } }
                 }
-                escena.dibujar(cam, ultimo ? cam / ultimo : 0.3, alba, lado);
+                // El sol avanza un poco de un espacio al otro, alrededor de la hora elegida
+                escena.dibujar(cam, Math.max(0, Math.min(1, hora + (ultimo ? cam / ultimo - 0.5 : 0) * 0.2)), alba, lado);
             }
             antes = sigue ? t : 0;
             if (sigue) pedir();
         }
         function medir() {
-            if (!cabe.matches) return;
+            if (!activo()) return;
             paso = fijo.clientWidth * 0.94;
-            calcular();
-            if (cam === null) cam = meta;
             if (escena) escena.construir(paso);
             pedir();
         }
@@ -145,18 +156,19 @@
             limpiar();
         }
         function limpiar() {
-            tramos.forEach(function (t) { t.el.style.clipPath = ''; [t.el, t.vano, t.placa].forEach(function (e) { if (e) e.style.transform = e.style.translate = ''; }); });
+            tramos.forEach(function (t) { t.el.style.clipPath = ''; t.el.removeAttribute('inert'); [t.el, t.vano, t.placa].forEach(function (e) { if (e) e.style.transform = e.style.translate = ''; }); });
         }
-        // Teléfono acostado: no hay alto para caminar, los espacios se apilan. Al pararlo, vuelve.
-        cabe.addEventListener('change', function () {
+        // Teléfono acostado: no hay alto para el carrusel, los espacios se apilan. Al pararlo, vuelve.
+        if (!enmarcada) cabe.addEventListener('change', function () {
             raiz.classList.toggle('at-camina', cabe.matches);
             rec.classList.toggle('at-luz', cabe.matches && !!escena);
-            if (cabe.matches) medir(); else limpiar();
+            if (cabe.matches) { medir(); programar(); } else { limpiar(); clearTimeout(reloj); }
         });
         function script(url) {
             return new Promise(function (bien, mal) { var s = document.createElement('script'); s.src = url; s.onload = bien; s.onerror = mal; document.head.appendChild(s); });
         }
         function encender() {
+            if (!rec.dataset.tres) return;          // el negocio apagó el 3D: quedan los muros de CSS
             tramos.forEach(function (t) { if (t.foto) t.foto.loading = 'eager'; });
             Promise.all([script(rec.dataset.tres).then(function () { return script(rec.dataset.escena); }), script(rec.dataset.recorte), document.fonts.ready].concat(tramos.map(function (t) {
                 return t.foto && t.foto.decode().catch(function () { t.foto = null; });
@@ -164,14 +176,14 @@
                 escena = window.AtrioEscena(fijo, tramos);
                 fijo.insertBefore(escena.lienzo, fijo.firstChild);
                 escena.lienzo.addEventListener('webglcontextlost', function () { if (escena) apagar(); });
-                rec.classList.toggle('at-luz', cabe.matches);
-                alba = window.scrollY > 80 ? 1 : 0;
+                rec.classList.toggle('at-luz', activo());
+                alba = quieto || window.scrollY > 80 ? 1 : 0;
                 medir();
             }).catch(function () { if (escena) apagar(); });      // sin 3D (o foto de otro dominio): queda el muro de CSS
         }
 
         medir();
-        window.addEventListener('scroll', function () { calcular(); if (Math.abs(meta - cam) > 0.0004) pedir(); fijo.scrollLeft = 0; }, { passive: true });
+        fijo.addEventListener('scroll', function () { fijo.scrollLeft = 0; });        // el foco no corre el muro de costado
         var ancho = fijo.clientWidth, alto = fijo.clientHeight, demora;
         new ResizeObserver(function () {
             if (fijo.clientWidth === ancho && fijo.clientHeight === alto) return;
@@ -180,10 +192,47 @@
             clearTimeout(demora);
             demora = setTimeout(medir, 120);
         }).observe(fijo);
-        window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && escena) { puntero = e.clientX / window.innerWidth * 2 - 1; if (window.scrollY < largo() + 200) pedir(); } }, { passive: true });
-        botones.forEach(function (b) { b.addEventListener('click', function () { window.scrollTo({ top: destino(Number(b.dataset.ir)), behavior: 'smooth' }); }); });
-        // Con teclado o control remoto, el recorrido va hasta el espacio en foco
-        tramos.forEach(function (t, i) { t.el.addEventListener('focusin', function () { if (cabe.matches && Math.abs(meta - i) > 0.3) window.scrollTo({ top: destino(i), behavior: 'smooth' }); }); });
+        window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && escena) { puntero = e.clientX / window.innerWidth * 2 - 1; if (rec.getBoundingClientRect().bottom > 0) pedir(); } }, { passive: true });
+
+        // Los controles
+        puntos.forEach(function (b) { b.addEventListener('click', function () { ir(Number(b.dataset.ir)); }); });
+        rec.querySelectorAll('[data-paso]').forEach(function (b) {
+            b.addEventListener('click', function () { var i = meta + Number(b.dataset.paso); ir(i < 0 ? ultimo : i > ultimo ? 0 : i); });
+        });
+        if (pausa) {
+            pausa.hidden = parado;
+            pausa.addEventListener('click', function () {
+                parado = !parado;
+                pausa.setAttribute('aria-pressed', String(parado));
+                pausa.setAttribute('aria-label', parado ? 'Seguir pasando la portada' : 'Pausar la portada');
+                programar();
+            });
+        }
+        rec.addEventListener('keydown', function (e) {
+            if (e.target.matches('input, textarea, select') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+            e.preventDefault();
+            var i = meta + (e.key === 'ArrowLeft' ? -1 : 1);
+            ir(i < 0 ? ultimo : i > ultimo ? 0 : i);
+        });
+        // Con el dedo: deslizar de costado pasa de espacio; para arriba o abajo, la página baja como siempre.
+        var toque = null;
+        fijo.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') toque = { x: e.clientX, y: e.clientY }; });
+        fijo.addEventListener('pointerup', function (e) {
+            if (!toque) return;
+            var dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+            toque = null;
+            if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) ir(meta + (dx < 0 ? 1 : -1));
+        });
+        fijo.addEventListener('pointercancel', function () { toque = null; });
+        // Con teclado o control remoto, el carrusel va hasta el espacio en foco
+        tramos.forEach(function (t, i) { t.el.addEventListener('focusin', function () { if (activo() && meta !== i) ir(i); }); });
+        // Cuándo esperar
+        fijo.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { encima = true; programar(); } });
+        fijo.addEventListener('pointerleave', function () { encima = false; programar(); });
+        rec.addEventListener('focusin', function () { adentro = true; programar(); });
+        rec.addEventListener('focusout', function (e) { if (!rec.contains(e.relatedTarget)) { adentro = false; programar(); } });
+        document.addEventListener('visibilitychange', programar);
+        new IntersectionObserver(function (q) { aLaVista = q[0].isIntersecting; programar(); }, { threshold: 0.35 }).observe(rec);
         window.addEventListener('catalogo:tonos', medir);
         if (document.readyState === 'complete') encender(); else window.addEventListener('load', encender);
     })();

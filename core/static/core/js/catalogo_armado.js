@@ -1,6 +1,6 @@
-/* Los armadores de "Catálogo online": el plato de Ronda y la revista de
-   Imprenta. Se toca un lugar del plato o una hoja de la revista y se elige qué
-   va ahí. Lo que no se toca se arma solo, y acá se muestra lo que de verdad
+/* Los armadores de "Catálogo online": el plato de Ronda, la revista de
+   Imprenta y el estuche de Estuche. Se toca un lugar del plato, una hoja de la
+   revista o un hueco del estuche y se elige qué va ahí. Lo que no se toca se arma solo, y acá se muestra lo que de verdad
    está saliendo: se lee de la vista previa.
 
    Los campos sueltos (texto del borde, material, títulos de cada parte) están
@@ -12,7 +12,7 @@
        alCambiar(), mostrar(selector, avance) */
     window.ArmadoCatalogo = function (opts) {
         const datos = opts.datos, productos = new Map(opts.productos.map(p => [p.id, p]));
-        const estado = { plato: datos.plato, revista: datos.revista }, fotos = datos.fotos;
+        const estado = { plato: datos.plato, revista: datos.revista, atrio: datos.atrio, estuche: datos.estuche }, fotos = datos.fotos;
         const TODAS = datos.automaticas;
 
         function crear(que, props, ...hijos) {
@@ -197,6 +197,58 @@
             ].filter(Boolean));
         }
 
+        // ── El estuche: los huecos se muestran como en la caja de verdad, según cuántos son ──
+        const cajaEstuche = document.getElementById('coEstuche'), panelEstuche = document.getElementById('coEstuchePanel');
+        let enVistaEstuche = [], hueco = 0, aManoEstuche = estado.estuche.piezas.length > 0;
+
+        async function llenarHueco(i) {
+            const piezas = estado.estuche.piezas, antes = piezas[i];
+            const r = await elegir({ titulo: antes ? 'Cambiar lo que va en este hueco' : 'Sumar al estuche', actual: antes?.producto, foto: true, conFoto: true });
+            if (!r) return;
+            piezas[i] = r.foto ? { producto: null, foto: r.foto } : { producto: r.producto, foto: '' };
+            hueco = i;
+            cambio(PLATO, 0);
+        }
+        function pintarEstuche() {
+            const piezas = aManoEstuche ? estado.estuche.piezas : enVistaEstuche, n = piezas.length, puestos = aManoEstuche && n < datos.maxEstuche ? n + 1 : n;
+            hueco = Math.max(0, Math.min(hueco, n - 1));
+            const modo = (texto, si) => crear('button', { type: 'button', 'aria-pressed': String(aManoEstuche === si), 'data-foco': 'modo' + si, texto: texto, click: function () {
+                if (aManoEstuche === si) return;
+                aManoEstuche = si;
+                estado.estuche.piezas = si ? enVistaEstuche.filter(p => productos.has(p.producto)).map(p => ({ producto: p.producto, foto: '' })) : [];
+                hueco = 0;
+                cambio(PLATO, 0);
+            } });
+            const caja = crear('div', { class: 'co-estuche', 'data-piezas': String(Math.max(1, puestos)) });
+            for (let i = 0; i < puestos; i++) {
+                const p = piezas[i];
+                if (!p) caja.append(crear('button', { type: 'button', class: 'co-hueco-estuche co-hueco-estuche--vacio', dibujo: ICONO.mas, 'aria-label': 'Sumar al estuche', title: 'Sumar al estuche', 'data-foco': 'hueco' + i, click: () => llenarHueco(i) }));
+                else caja.append(crear(aManoEstuche ? 'button' : 'span', {
+                    type: aManoEstuche && 'button', class: 'co-hueco-estuche', title: nombrePieza(p), 'data-foco': 'hueco' + i,
+                    'aria-label': aManoEstuche && `${nombrePieza(p)}, hueco ${i + 1}`, 'aria-pressed': aManoEstuche && String(i === hueco),
+                    click: aManoEstuche && function () { hueco = i; pintarEstuche(); },
+                }, imagen(p.vista || fotoPieza(p))));
+            }
+            const mover = j => { [piezas[hueco], piezas[j]] = [piezas[j], piezas[hueco]]; hueco = j; cambio(PLATO, 0); };
+            const p = aManoEstuche && piezas[hueco], detalle = p && crear('div', { class: 'co-detalle' },
+                crear('div', { class: 'co-ficha' }, crear('span', { class: 'co-mini' }, imagen(fotoPieza(p))),
+                    crear('div', { class: 'co-elegible-texto' }, crear('b', { texto: nombrePieza(p) }),
+                        crear('small', { texto: p.producto ? [productos.get(p.producto)?.precio, p.foto && 'con foto propia'].filter(Boolean).join(' · ') || 'Sin precio' : 'Sin producto: se ve sola, sin precio' }))),
+                crear('div', { class: 'co-botones' },
+                    boton('Cambiar', () => llenarHueco(hueco), { 'data-foco': 'cambiar' }),
+                    p.producto && (p.foto
+                        ? boton('Volver a la foto del producto', () => { p.foto = ''; cambio(PLATO, 0); }, { 'data-foco': 'foto' })
+                        : boton('Usar otra foto', () => pedirFoto(cajaEstuche, foto => { p.foto = foto; cambio(PLATO, 0); }), { 'data-foco': 'foto' })),
+                    n > 1 && icono('antes', 'Pasar a un hueco antes', () => mover((hueco + n - 1) % n), { 'data-foco': 'izq' }),
+                    n > 1 && icono('despues', 'Pasar a un hueco después', () => mover((hueco + 1) % n), { 'data-foco': 'der' }),
+                    crear('button', { type: 'button', class: 'btn btn-sm btn-outline-danger', texto: 'Sacar', 'data-foco': 'sacar', click: () => { piezas.splice(hueco, 1); cambio(PLATO, 0); } })));
+            redibujar(cajaEstuche, [
+                crear('div', { class: 'co-dos', role: 'group', 'aria-label': 'Quién elige lo que va en el estuche' }, modo('Se arma solo', false), modo('Elijo yo', true)),
+                crear('p', { class: 'co-ayuda', texto: !aManoEstuche ? 'Ofertas y destacados con foto, siempre al día.' : n ? `Tocá un hueco para cambiarlo. Entran hasta ${datos.maxEstuche}; la caja se acomoda a cuántos pongas.` : 'Tocá el + para poner lo primero. Mientras esté vacío, el estuche se arma solo.' }),
+                caja, detalle,
+            ].filter(Boolean));
+        }
+
         // ── La revista ──
         const tira = document.getElementById('coRevista'), cajaHoja = document.getElementById('coHoja'), cajaTapa = document.getElementById('coTapa');
         const NOMBRES = Object.fromEntries(datos.tipos);
@@ -311,20 +363,23 @@
             cambio();
         }));
 
-        function pintar() { pintarPlato(); pintarRevista(); }
+        function pintar() { pintarPlato(); pintarRevista(); pintarEstuche(); }
         completar();
         llenarCampos();
         pintar();
 
         return {
-            datos: () => ({ revista: estado.revista, plato: estado.plato }),
+            datos: () => ({ revista: estado.revista, plato: estado.plato, atrio: estado.atrio, estuche: estado.estuche }),
             fotos: () => fotos,
             /* Lo que se estaba editando antes de recargar la pantalla. */
             recuperar: function (guardado) {
                 Object.assign(fotos, guardado.fotos);
                 estado.revista = guardado.revista;
                 estado.plato = guardado.plato;
+                if (guardado.atrio) estado.atrio = guardado.atrio;          // un borrador de antes de que existieran
+                if (guardado.estuche) estado.estuche = guardado.estuche;
                 aMano = estado.plato.piezas.length > 0;
+                aManoEstuche = estado.estuche.piezas.length > 0;
                 completar();
                 llenarCampos();
                 pintar();
@@ -332,6 +387,13 @@
             /* Mira qué está saliendo en la vista previa, para mostrar lo automático tal cual. */
             leer: function (doc) {
                 const puestos = doc.querySelectorAll('[data-puesto]'), datosRevista = doc.getElementById('imRevista');
+                if (doc.body && doc.body.matches('.kc-estuche')) {
+                    const tonos = doc.documentElement.style;
+                    panelEstuche.style.setProperty('--co-caja', tonos.getPropertyValue('--caja'));
+                    panelEstuche.style.setProperty('--co-forro', tonos.getPropertyValue('--forro'));
+                    enVistaEstuche = [...doc.querySelectorAll('[data-pieza]')].map(el => ({ producto: Number((el.getAttribute('href') || '').match(/(\d+)\//)?.[1]) || null, foto: '', vista: el.querySelector('img')?.dataset.foto || el.querySelector('img')?.src }));
+                    if (!aManoEstuche) pintarEstuche();
+                }
                 if (puestos.length) {
                     const tonos = doc.documentElement.style;
                     cajaPlato.style.setProperty('--co-mesa', tonos.getPropertyValue('--fondo'));

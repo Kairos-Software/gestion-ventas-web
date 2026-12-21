@@ -1,7 +1,8 @@
 """
-Lo que cada negocio arma a su gusto en la revista de Imprenta y en el plato
-de Ronda. Se guarda como un dato por plantilla en ConfiguracionCatalogo
-(imprenta_revista y kinetic_plato).
+Lo que cada negocio arma a su gusto en la revista de Imprenta, el plato de
+Ronda, los muros de Atrio y el estuche de Estuche. Se guarda como un dato por
+plantilla en ConfiguracionCatalogo (imprenta_revista, kinetic_plato,
+editorial_muros y lumina_estuche).
 
 Las funciones `limpiar_*` reciben lo que sea (lo que manda el panel, lo
 guardado hace tiempo, nada) y devuelven siempre un dato completo y válido: lo
@@ -15,6 +16,7 @@ CARPETA_FOTOS = 'catalogo/personal/'
 BORRADOR = 'catalogo_borrador'      # en la sesión de quien edita: lo que todavía no guardó (ver _borrador en views.py)
 
 MAX_PIEZAS_PLATO = 7
+MAX_PIEZAS_ESTUCHE = 6
 MAX_PAGINAS_REVISTA = 6
 MAX_GRILLA = 4
 
@@ -37,6 +39,20 @@ GIROS_PLATO = (
     ('lento',  'Gira despacio'),
     ('quieto', 'Quieto'),
 )
+# De qué lado entra el sol en Atrio: mueve las sombras de toda la página.
+LUCES_ATRIO = (
+    ('manana',   'De mañana'),
+    ('mediodia', 'Al mediodía'),
+    ('tarde',    'A la tarde'),
+)
+HORA_DE_LA_LUZ = {'manana': 12, 'mediodia': 50, 'tarde': 90}      # en centésimos: sin coma decimal en la página
+# El estuche de la portada: el material cambia la caja y el forro de adentro.
+MATERIALES_ESTUCHE = (
+    ('cuero',    'Cuero'),
+    ('madera',   'Madera'),
+    ('aluminio', 'Aluminio'),
+    ('carton',   'Cartón'),
+)
 # Las partes de la página que se pueden apagar o titular distinto: (código, qué es, título de siempre,
 # dónde está en la página, para que la vista previa vaya ahí).
 # Los productos no se apagan: son el catálogo.
@@ -54,6 +70,20 @@ SECCIONES_RONDA = (
     ('combos',    'Combos',        'Combos',              '#rdCombos'),
     ('historia',  'Quiénes somos', 'Quiénes somos',       '.rd-historia'),
     ('pedido',    'Cómo se pide',  'Cómo se pide',        '.rd-pasos'),
+)
+SECCIONES_ATRIO = (
+    ('ofertas',   'Ofertas',       'En oferta',        '.at-ofertas'),
+    ('productos', 'Productos',     'Todo el catálogo', '#kcCatalogo'),
+    ('combos',    'Combos',        'Combos',           '#atCombos'),
+    ('historia',  'Quiénes somos', 'Quiénes somos',    '.at-nosotros'),
+    ('pedido',    'Cómo se pide',  'Cómo se compra',   '.at-pasos'),
+)
+SECCIONES_ESTUCHE = (
+    ('ofertas',   'Ofertas',       'En oferta',        '.es-ofertas'),
+    ('productos', 'Productos',     'Todo el catálogo', '#kcCatalogo'),
+    ('combos',    'Combos',        'Combos',           '#esCombos'),
+    ('historia',  'Quiénes somos', 'Quiénes somos',    '.es-historia'),
+    ('pedido',    'Cómo se pide',  'Cómo se pide',     '.es-pasos'),
 )
 
 
@@ -121,15 +151,20 @@ def limpiar_revista(dato):
     }
 
 
-def limpiar_plato(dato):
-    dato = dato if isinstance(dato, dict) else {}
+def _piezas(dato, maximo):
+    """Lo que el negocio puso a mano: un producto, una foto propia o las dos cosas."""
     piezas = []
-    for p in _lista(dato.get('piezas'))[:MAX_PIEZAS_PLATO]:
+    for p in _lista(dato.get('piezas'))[:maximo]:
         pieza = {'producto': _id(p.get('producto')), 'foto': _foto(p.get('foto'))}
         if pieza['producto'] or pieza['foto']:
             piezas.append(pieza)
+    return piezas
+
+
+def limpiar_plato(dato):
+    dato = dato if isinstance(dato, dict) else {}
     return {
-        'piezas': piezas,
+        'piezas': _piezas(dato, MAX_PIEZAS_PLATO),
         'borde': _texto(dato.get('borde'), 60),
         'material': _opcion(dato.get('material'), MATERIALES_PLATO),
         'giro': _opcion(dato.get('giro'), GIROS_PLATO),
@@ -139,9 +174,32 @@ def limpiar_plato(dato):
     }
 
 
+def limpiar_atrio(dato):
+    dato = dato if isinstance(dato, dict) else {}
+    luz = _opcion(dato.get('luz'), LUCES_ATRIO)
+    return {
+        'luz': luz,
+        'hora': HORA_DE_LA_LUZ[luz],
+        'pasa': _si(dato, 'pasa'),          # el carrusel de la portada pasa solo
+        'secciones': _secciones(dato.get('secciones'), SECCIONES_ATRIO),
+    }
+
+
+def limpiar_estuche(dato):
+    dato = dato if isinstance(dato, dict) else {}
+    return {
+        'piezas': _piezas(dato, MAX_PIEZAS_ESTUCHE),
+        'grabado': _texto(dato.get('grabado'), 40),
+        'material': _opcion(dato.get('material'), MATERIALES_ESTUCHE),
+        'precio': _si(dato, 'precio'),
+        'secciones': _secciones(dato.get('secciones'), SECCIONES_ESTUCHE),
+    }
+
+
 def para_el_editor(config):
     """Lo que usa el editor del panel: lo guardado y todo lo que se puede elegir."""
     revista, plato = limpiar_revista(config.imprenta_revista), limpiar_plato(config.kinetic_plato)
+    atrio, estuche = limpiar_atrio(config.editorial_muros), limpiar_estuche(config.lumina_estuche)
 
     def partes(secciones):
         return [{'codigo': codigo, 'que_es': que_es, 'titulo': titulo, 'mira': mira, 'siempre': codigo in SIEMPRE}
@@ -150,14 +208,20 @@ def para_el_editor(config):
     return {
         'revista': revista,
         'plato': plato,
-        'fotos': {ruta: url_foto(ruta) for ruta in fotos_usadas(revista, plato)},
+        'atrio': atrio,
+        'estuche': estuche,
+        'fotos': {ruta: url_foto(ruta) for ruta in fotos_usadas(revista, plato, estuche)},
         'tipos': TIPOS_PAGINA,
         'automaticas': PAGINAS_AUTOMATICAS,
         'materiales': MATERIALES_PLATO,
         'giros': GIROS_PLATO,
         'maxPiezas': MAX_PIEZAS_PLATO,
+        'maxEstuche': MAX_PIEZAS_ESTUCHE,
+        'materialesEstuche': MATERIALES_ESTUCHE,
+        'luces': LUCES_ATRIO,
         'maxGrilla': MAX_GRILLA,
-        'secciones': {'revista': partes(SECCIONES_IMPRENTA), 'plato': partes(SECCIONES_RONDA)},
+        'secciones': {'revista': partes(SECCIONES_IMPRENTA), 'plato': partes(SECCIONES_RONDA),
+                      'atrio': partes(SECCIONES_ATRIO), 'estuche': partes(SECCIONES_ESTUCHE)},
     }
 
 

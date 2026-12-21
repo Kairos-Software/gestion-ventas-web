@@ -6,38 +6,38 @@
 
 {% block content %}
 <main id="kcCatalogo">
-    <!-- El frente del local: la persiana con el título y, detrás, la foto del negocio -->
-    <section class="vd-fachada">
-        <div class="vd-local">
-            {# Sin foto queda vacío y la persiana, baja; el panel mete acá la que se está subiendo #}<div class="vd-fachada-foto kc-inst-portada">{% if config_catalogo.institucional_imagen %}<img class="kc-inst-portada-img" src="{{ config_catalogo.institucional_imagen.url }}" alt="{{ empresa.nombre_comercial }}">{% endif %}</div>
-            <div class="vd-sombra" aria-hidden="true"></div>
-            <div class="vd-persiana" data-persiana="{% if config_catalogo.institucional_imagen %}abre{% else %}quieta{% endif %}"><div class="vd-hoja"><div class="vd-hoja-cartel"><h1 id="kcInstTitulo" data-pintado>{{ config_catalogo.institucional_titulo|default:default_institucional_titulo }}</h1></div></div></div>
+    <!-- La presentación del negocio: la foto enmarcada como en la tapa de un estuche -->
+    <section class="es-presentacion">
+        <div class="es-presentacion-texto">
+            <h1 id="kcInstTitulo">{{ config_catalogo.institucional_titulo|default:default_institucional_titulo }}</h1>
+            <p id="kcInstBajada">{{ config_catalogo.institucional_bajada|default:default_institucional_bajada }}</p>
+            <a href="{% url 'catalogo:home' %}#kcCatalogo" class="es-boton es-boton--grande">Ver el catálogo</a>
         </div>
-        <div class="vd-zocalo"><p id="kcInstBajada">{{ config_catalogo.institucional_bajada|default:default_institucional_bajada }}</p><a href="{% url 'catalogo:home' %}#kcCatalogo" class="vd-boton vd-boton--letra vd-boton--grande">Ver el catálogo</a></div>
+        {# Sin foto queda la tapa con el nombre; el panel mete acá la que se está subiendo #}<div class="es-presentacion-foto kc-inst-portada">{% if config_catalogo.institucional_imagen %}<img class="kc-inst-portada-img" src="{{ config_catalogo.institucional_imagen.url }}" alt="{{ empresa.nombre_comercial }}">{% endif %}<span class="es-presentacion-sello" aria-hidden="true">{{ empresa.nombre_comercial }}</span></div>
     </section>
 
-    <section class="vd-historia">
+    <section class="es-historia es-historia--sola">
         <h2>Quiénes somos</h2>
         <p id="kcHistoriaTexto">{{ config_catalogo.sobre_nosotros|default:default_sobre_nosotros }}</p>
     </section>
 
-    <section class="vd-razones" aria-label="Por qué comprarnos">
-        <div class="vd-cartelito"><h3 id="kcDestacado1Titulo">{{ config_catalogo.destacado1_titulo|default:default_destacado1_titulo }}</h3><p id="kcDestacado1Texto">{{ config_catalogo.destacado1_texto|default:default_destacado1_texto }}</p></div>
-        <div class="vd-cartelito"><h3 id="kcDestacado2Titulo">{{ config_catalogo.destacado2_titulo|default:default_destacado2_titulo }}</h3><p id="kcDestacado2Texto">{{ config_catalogo.destacado2_texto|default:default_destacado2_texto }}</p></div>
-        <div class="vd-cartelito"><h3 id="kcDestacado3Titulo">{{ config_catalogo.destacado3_titulo|default:default_destacado3_titulo }}</h3><p id="kcDestacado3Texto">{{ config_catalogo.destacado3_texto|default:default_destacado3_texto }}</p></div>
+    <section class="es-razones" aria-label="Por qué comprarnos">
+        <div><h3 id="kcDestacado1Titulo">{{ config_catalogo.destacado1_titulo|default:default_destacado1_titulo }}</h3><p id="kcDestacado1Texto">{{ config_catalogo.destacado1_texto|default:default_destacado1_texto }}</p></div>
+        <div><h3 id="kcDestacado2Titulo">{{ config_catalogo.destacado2_titulo|default:default_destacado2_titulo }}</h3><p id="kcDestacado2Texto">{{ config_catalogo.destacado2_texto|default:default_destacado2_texto }}</p></div>
+        <div><h3 id="kcDestacado3Titulo">{{ config_catalogo.destacado3_titulo|default:default_destacado3_titulo }}</h3><p id="kcDestacado3Texto">{{ config_catalogo.destacado3_texto|default:default_destacado3_texto }}</p></div>
     </section>
 
     {% if galeria %}
-    <section class="vd-galeria" data-carrusel>
-        <header class="vd-titulo"><h2>Fotos del negocio</h2><div class="vd-flechas"><button type="button" class="vd-icono" data-mover="-1" aria-label="Fotos anteriores"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button><button type="button" class="vd-icono" data-mover="1" aria-label="Más fotos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-7 7 7-7 7"/></svg></button></div></header>
-        <div class="vd-pista" data-pista tabindex="0" role="group" aria-label="Fotos del negocio">{% for foto in galeria %}<figure><img src="{{ foto.imagen.url }}" alt="{{ foto.titulo|default:empresa.nombre_comercial }}" loading="lazy" decoding="async">{% if foto.titulo %}<figcaption>{{ foto.titulo }}</figcaption>{% endif %}</figure>{% endfor %}</div>
+    <section class="es-galeria" data-carrusel>
+        <header class="es-titulo"><h2>Fotos del negocio</h2>{% include 'catalogo/plantillas/lumina/_flechas.html' with que='fotos' %}</header>
+        <div class="es-pista" data-pista tabindex="0" role="group" aria-label="Fotos del negocio">{% for foto in galeria %}<figure><img src="{{ foto.imagen.url }}" alt="{{ foto.titulo|default:empresa.nombre_comercial }}" loading="lazy" decoding="async">{% if foto.titulo %}<figcaption>{{ foto.titulo }}</figcaption>{% endif %}</figure>{% endfor %}</div>
     </section>
     {% endif %}
 
     {% if empresa.domicilio or empresa.telefono or empresa.email or config_catalogo.horarios_texto or config_catalogo.contacto_texto %}
-    <section class="vd-donde">
-        {% if empresa.domicilio %}<div><h2>Dónde estamos</h2><p class="vd-domicilio">{{ empresa.domicilio }}</p>{% if maps_url %}<a href="{{ maps_url }}" class="vd-boton vd-boton--grande" target="_blank" rel="noopener">Ver en el mapa</a>{% endif %}</div>{% endif %}
-        <div class="vd-donde-datos">
+    <section class="es-donde">
+        {% if empresa.domicilio %}<div><h2>Dónde estamos</h2><p class="es-domicilio">{{ empresa.domicilio }}</p>{% if maps_url %}<a href="{{ maps_url }}" class="es-boton es-boton--grande" target="_blank" rel="noopener">Ver en el mapa</a>{% endif %}</div>{% endif %}
+        <div class="es-donde-datos">
             {% if config_catalogo.horarios_texto %}<div><h3>Horarios</h3><p>{{ config_catalogo.horarios_texto|linebreaksbr }}</p></div>{% endif %}
             <div><h3>Contacto</h3><p id="kcContactoTexto">{{ config_catalogo.contacto_texto }}</p>
                 {% if whatsapp_url %}<a href="{{ whatsapp_url }}" target="_blank" rel="noopener">WhatsApp {{ empresa.telefono }}</a>{% elif empresa.telefono %}<a href="tel:{{ empresa.telefono }}">{{ empresa.telefono }}</a>{% endif %}

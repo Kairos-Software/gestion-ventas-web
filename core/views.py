@@ -26,7 +26,7 @@ from catalogo.models import (
 )
 from catalogo.personalizacion import BORRADOR, para_el_editor
 from catalogo.templatetags.catalogo_formato import precio
-from catalogo.tintas import paletas, paletas_atrio, paletas_ronda, paletas_vidriera
+from catalogo.tintas import paletas, paletas_atrio, paletas_estuche, paletas_ronda
 
 
 class CustomLoginView(LoginView):
@@ -476,7 +476,7 @@ def catalogo_online(request):
         'default_color_marca_imprenta': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_IMPRENTA,
         'default_color_marca_secundario_imprenta': ConfiguracionCatalogo.DEFAULT_COLOR_MARCA_SECUNDARIO_IMPRENTA,
         'paletas_imprenta': paletas(),
-        'paletas_vidriera': paletas_vidriera(),
+        'paletas_estuche': paletas_estuche(),
         'paletas_atrio': paletas_atrio(),
         'paletas_ronda': paletas_ronda(),
         'default_color_marca_actual': default_color_marca_actual,

@@ -1,5 +1,5 @@
 {% extends 'catalogo/plantillas/lumina/base.html' %}
-{% load catalogo_formato catalogo_vidriera kai_formato %}
+{% load catalogo_atrio catalogo_formato catalogo_vidriera kai_formato %}
 
 {% block title %}{{ producto.nombre }} — {{ empresa.nombre_comercial }}{% endblock %}
 {% block descripcion %}{{ producto.descripcion_publica|default:producto.nombre|truncatechars:155 }}{% endblock %}
@@ -8,56 +8,57 @@
 
 {% block content %}
 <main id="kcCatalogo">
-    <article class="vd-ficha">
-        <!-- El producto solo, en la vidriera iluminada -->
-        <div class="vd-escena" data-galeria>
-            <div class="vd-escena-luz">
-                <div class="vd-cuarto" aria-hidden="true"><i class="vd-techo"></i><i class="vd-lado vd-lado--izq"></i><i class="vd-lado vd-lado--der"></i><i class="vd-piso"></i></div>
+    <nav class="es-migas" aria-label="Estás en"><a href="{% url 'catalogo:home' %}#kcCatalogo">Catálogo</a>{% if producto.categoria %}<span aria-hidden="true">/</span><a href="{% url 'catalogo:home' %}?categoria={{ producto.categoria.pk }}#kcCatalogo">{{ producto.categoria.nombre }}</a>{% endif %}</nav>
+    <article class="es-ficha">
+        <!-- El producto solo, en su hueco forrado -->
+        <div class="es-vitrina" data-galeria>
+            <div class="es-vitrina-hueco">
                 {% if imagenes %}
-                <div class="vd-escena-pista" data-pista{% if imagenes|length > 1 %} tabindex="0" role="group" aria-label="Fotos del producto"{% endif %}>{% for img in imagenes %}<div class="vd-escena-foto"><div class="vd-prod" data-prod><img src="{{ img.imagen.url }}" alt="{{ producto.nombre }}{% if imagenes|length > 1 %}, foto {{ forloop.counter }}{% endif %}" decoding="async"{% if not forloop.first %} loading="lazy"{% endif %}></div></div>{% endfor %}</div>
+                <div class="es-vitrina-pista" data-pista{% if imagenes|length > 1 %} tabindex="0" role="group" aria-label="Fotos del producto"{% endif %}>{% for img in imagenes %}<div class="es-vitrina-foto"><img src="{{ img.imagen.url }}" alt="{{ producto.nombre }}{% if imagenes|length > 1 %}, foto {{ forloop.counter }}{% endif %}" decoding="async"{% if not forloop.first %} loading="lazy"{% endif %}></div>{% endfor %}</div>
                 {% elif producto.es_paquete and componentes %}
-                <div class="vd-escena-grupo" aria-hidden="true">{% for c in componentes|slice:":3" %}<div class="vd-parte">{% include 'catalogo/plantillas/lumina/_producto.html' with p=c.producto foto='' ya=True %}{% if c.cantidad > 1 %}<i>×{{ c.cantidad|cantidad }}</i>{% endif %}</div>{% endfor %}</div>
+                <div class="es-vitrina-grupo" aria-hidden="true">{% for c in componentes|slice:":4" %}{% with g=c.producto.imagenes.all.0 %}<span class="es-set-hueco">{% if g %}<img src="{{ g.imagen.url }}" alt="" decoding="async">{% else %}<em>{{ c.producto.nombre }}</em>{% endif %}{% if c.cantidad > 1 %}<i>×{{ c.cantidad|cantidad }}</i>{% endif %}</span>{% endwith %}{% endfor %}</div>
                 {% else %}
-                <div class="vd-escena-pista"><div class="vd-escena-foto">{% include 'catalogo/plantillas/lumina/_producto.html' with p=producto foto='' ya=True %}</div></div>
+                <div class="es-vitrina-pista"><div class="es-vitrina-foto es-vitrina-foto--sin"><span style="--largo:{{ producto.nombre|palabra_larga }}">{{ producto.nombre }}</span></div></div>
                 {% endif %}
-                {% if oferta_info %}<span class="vd-saliente">{{ oferta_info.badge }}</span>{% elif es_nuevo %}<span class="vd-saliente vd-saliente--nuevo">Nuevo</span>{% endif %}
+                {% if oferta_info %}<span class="es-cinta">{{ oferta_info.badge }}</span>{% elif es_nuevo %}<span class="es-cinta es-cinta--nuevo">Nuevo</span>{% endif %}
             </div>
-            <div class="vd-escena-riel">{% if imagenes|length > 1 %}{% for img in imagenes %}<button type="button" data-foto="{{ forloop.counter0 }}" aria-label="Ver foto {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}><img src="{{ img.imagen.url }}" alt="" loading="lazy" decoding="async"></button>{% endfor %}{% endif %}</div>
+            {% if imagenes|length > 1 %}<div class="es-vitrina-riel">{% for img in imagenes %}<button type="button" data-foto="{{ forloop.counter0 }}" aria-label="Ver foto {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}><img src="{{ img.imagen.url }}" alt="" loading="lazy" decoding="async"></button>{% endfor %}</div>{% endif %}
         </div>
 
-        <div class="vd-datos">
-            {% if producto.marca or producto.modelo %}<p class="vd-datos-marca">{{ producto.marca }}{% if producto.marca and producto.modelo %}, {% endif %}{{ producto.modelo }}</p>{% endif %}
+        <!-- Los datos, en una tarjeta como la que viene adentro de la caja -->
+        <div class="es-certificado">
+            {% if producto.marca or producto.modelo %}<p class="es-marca">{{ producto.marca }}{% if producto.marca and producto.modelo %} · {% endif %}{{ producto.modelo }}</p>{% endif %}
             <h1>{{ producto.nombre }}</h1>
 
-            <div class="vd-datos-precio">
-                <p class="vd-cartulina{% if not producto.precio_venta %} vd-cartulina--consultar{% endif %}"><b style="--largo:{{ oferta_info.precio_final|default:producto.precio_venta|precio|length }}">{% if oferta_info.precio_final and oferta_info.precio_final != producto.precio_venta %}${{ oferta_info.precio_final|precio }}{% elif producto.precio_venta %}${{ producto.precio_venta|precio }}{% else %}Precio a consultar{% endif %}</b></p>
+            <div class="es-ficha-precio">
+                <p class="es-importe">{% if oferta_info.precio_final and oferta_info.precio_final != producto.precio_venta %}${{ oferta_info.precio_final|precio }}{% elif producto.precio_venta %}${{ producto.precio_venta|precio }}{% else %}Precio a consultar{% endif %}</p>
+                {% if oferta_info.precio_final and oferta_info.precio_final != producto.precio_venta %}<p><s><span class="es-oculto">Antes </span>${{ producto.precio_venta|precio }}</s>{% if ahorro_pct %} · Ahorrás {{ ahorro_pct }}%{% endif %}</p>{% endif %}
                 {% if oferta_info.oferta.tipo == 'nxm' %}<p>Llevás {{ oferta_info.oferta.cantidad_lleva }}, pagás {{ oferta_info.oferta.cantidad_paga }}</p>{% endif %}
-                {% if oferta_info.precio_final and oferta_info.precio_final != producto.precio_venta %}<p><s><span class="vd-oculto">Antes </span>${{ producto.precio_venta|precio }}</s>{% if ahorro_pct %} Ahorrás {{ ahorro_pct }}%{% endif %}</p>{% endif %}
                 {% if ahorro %}<p>Ahorrás ${{ ahorro.ahorro|precio }} contra comprarlos sueltos</p>{% endif %}
             </div>
 
-            {% if producto.gestiona_variantes %}<div class="vd-variantes">
-                {% for tipo in variantes_json.tipos %}<div data-variante-tipo="{{ tipo.id }}" role="group" aria-label="{{ tipo.nombre }}"><span>{{ tipo.nombre }}</span><div>{% for opcion in tipo.opciones %}<button type="button" class="vd-opcion" data-variante-opcion="{{ opcion.id }}" aria-pressed="false">{{ opcion.nombre }}</button>{% endfor %}</div></div>{% endfor %}
+            {% if producto.gestiona_variantes %}<div class="es-variantes">
+                {% for tipo in variantes_json.tipos %}<div data-variante-tipo="{{ tipo.id }}" role="group" aria-label="{{ tipo.nombre }}"><span>{{ tipo.nombre }}</span><div>{% for opcion in tipo.opciones %}<button type="button" class="es-opcion" data-variante-opcion="{{ opcion.id }}" aria-pressed="false">{{ opcion.nombre }}</button>{% endfor %}</div></div>{% endfor %}
                 <p id="kcVarianteEstado" role="status">Elegí una opción</p></div>
             {{ variantes_json.combinaciones|json_script:"kcVariantesCombinaciones" }}{% endif %}
 
-            <div class="vd-acciones">
-                {% if disponible_compra %}<div data-carrito-slot><button type="button" id="btnAgregarDetalle" class="vd-boton vd-boton--grande" {% if not producto.gestiona_variantes %}data-carrito-agregar="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}"{% endif %} data-id-base="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}" data-producto-id="{{ producto.pk }}" data-nombre="{{ producto.nombre }}" data-precio="{{ oferta_info.precio_final|default:producto.precio_venta|precio_dato }}" data-precio-lista="{{ producto.precio_venta|precio_dato }}" data-categoria-id="{{ producto.categoria.pk|default:'' }}" data-imagen="{% if imagenes %}{{ imagenes.0.imagen.url }}{% endif %}" {% if producto.gestiona_variantes %}disabled{% endif %}>Agregar al pedido</button></div>
-                {% elif producto.precio_venta %}<p class="vd-sinstock">Sin stock por ahora</p>{% endif %}
-                {% if whatsapp_url %}<a href="{{ whatsapp_url }}?text={{ 'Hola, te consulto por '|add:producto.nombre|urlencode:'' }}" class="vd-boton vd-boton--grande{% if disponible_compra %} vd-boton--hueco{% endif %}" target="_blank" rel="noopener">Preguntar por WhatsApp</a>{% endif %}
+            <div class="es-ficha-acciones">
+                {% if disponible_compra %}<div data-carrito-slot><button type="button" id="btnAgregarDetalle" class="es-boton es-boton--grande" {% if not producto.gestiona_variantes %}data-carrito-agregar="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}"{% endif %} data-id-base="{% if producto.es_paquete %}paq{% else %}prod{% endif %}-{{ producto.pk }}" data-producto-id="{{ producto.pk }}" data-nombre="{{ producto.nombre }}" data-precio="{{ oferta_info.precio_final|default:producto.precio_venta|precio_dato }}" data-precio-lista="{{ producto.precio_venta|precio_dato }}" data-categoria-id="{{ producto.categoria.pk|default:'' }}" data-imagen="{% if imagenes %}{{ imagenes.0.imagen.url }}{% endif %}" {% if producto.gestiona_variantes %}disabled{% endif %}>Agregar al pedido</button></div>
+                {% elif producto.precio_venta %}<p class="es-sinstock">Sin stock por ahora</p>{% endif %}
+                {% if whatsapp_url %}<a href="{{ whatsapp_url }}?text={{ 'Hola, te consulto por '|add:producto.nombre|urlencode:'' }}" class="es-boton es-boton--grande{% if disponible_compra %} es-boton--hueco{% endif %}" target="_blank" rel="noopener">Preguntar por WhatsApp</a>{% endif %}
             </div>
 
-            {% if producto.es_paquete and componentes %}<section><h2>Qué trae</h2><ul class="vd-lista">{% for c in componentes %}<li><b>{{ c.cantidad|cantidad }}×</b> {{ c.producto.nombre }}{% if c.combinacion %}, {{ c.combinacion.descripcion_legible }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+            {% if producto.es_paquete and componentes %}<section><h2>Qué trae</h2><ul class="es-lista">{% for c in componentes %}<li><b>{{ c.cantidad|cantidad }}×</b> {{ c.producto.nombre }}{% if c.combinacion %}, {{ c.combinacion.descripcion_legible }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
             {% if producto.descripcion_publica or producto.descripcion %}<section><h2>Descripción</h2><p>{{ producto.descripcion_publica|default:producto.descripcion|linebreaksbr }}</p></section>{% endif %}
-            {% if producto.caracteristicas.all %}<section><h2>Características</h2><ul class="vd-lista">{% for c in producto.caracteristicas.all %}<li>{{ c.texto }}</li>{% endfor %}</ul></section>{% endif %}
-            {% if producto.codigo or tags_producto %}<section class="vd-datos-pie">{% if producto.codigo %}<p>Código {{ producto.codigo }}{% if not producto.es_paquete %}. Se vende por {{ producto.get_unidad_medida_display|lower }}{% endif %}.</p>{% endif %}
-                {% if tags_producto %}<p class="vd-activos">{% for tag in tags_producto %}<a href="{% url 'catalogo:home' %}?q={{ tag|urlencode }}#kcCatalogo">{{ tag }}</a>{% endfor %}</p>{% endif %}</section>{% endif %}
+            {% if producto.caracteristicas.all %}<section><h2>Características</h2><ul class="es-lista">{% for c in producto.caracteristicas.all %}<li>{{ c.texto }}</li>{% endfor %}</ul></section>{% endif %}
+            {% if producto.codigo or tags_producto %}<section class="es-ficha-pie">{% if producto.codigo %}<p>Código {{ producto.codigo }}{% if not producto.es_paquete %} · Se vende por {{ producto.get_unidad_medida_display|lower }}{% endif %}</p>{% endif %}
+                {% if tags_producto %}<p class="es-activos">{% for tag in tags_producto %}<a href="{% url 'catalogo:home' %}?q={{ tag|urlencode }}#kcCatalogo">{{ tag }}</a>{% endfor %}</p>{% endif %}</section>{% endif %}
         </div>
     </article>
 
-    {% if relacionados %}<div class="vd-gondolas"><section class="vd-gondola">
-        <header class="vd-titulo"><h2>También puede servirte</h2></header>
-        {% estantes relacionados True as parecidos %}<div class="vd-estantes">{% for lugar in parecidos %}{% include 'catalogo/plantillas/lumina/_lugar.html' %}{% endfor %}</div>
-    </section></div>{% endif %}
+    {% if relacionados %}<section class="es-relacionados" data-carrusel>
+        <header class="es-titulo"><h2>También puede interesarte</h2>{% include 'catalogo/plantillas/lumina/_flechas.html' with que='productos' %}</header>
+        <div class="es-pista" data-pista tabindex="-1" style="--formato:{% formato_fotos relacionados %}">{% for p in relacionados %}{% include 'catalogo/plantillas/lumina/_tarjeta.html' with nuevo=False %}{% endfor %}</div>
+    </section>{% endif %}
 </main>
 {% endblock %}

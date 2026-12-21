@@ -23,9 +23,9 @@ from .models import (
     ConfiguracionCatalogo, PlantillaCatalogo, PosicionBanner, PosicionBannerBento,
     TipoSeleccionEditorial, TipoTileDestacado,
 )
-from .personalizacion import BORRADOR, limpiar_plato, limpiar_revista, url_foto
+from .personalizacion import BORRADOR, limpiar_atrio, limpiar_estuche, limpiar_plato, limpiar_revista, url_foto
 from .templatetags.catalogo_formato import precio
-from .tintas import frente, mesa, muros, tintas
+from .tintas import estuche, mesa, muros, tintas
 from .utils import google_maps_link, wa_link_ar
 
 # Estados de producto que se muestran en el catálogo público. INACTIVO y
@@ -152,19 +152,26 @@ def _contexto_base(request):
     if plantilla in TONOS_POR_PLANTILLA:
         nombre, calcular = TONOS_POR_PLANTILLA[plantilla]
         ctx[nombre] = calcular(getattr(config, f'color_marca_{plantilla}'), getattr(config, f'color_marca_secundario_{plantilla}'))
-    # Lo que el negocio armó a su gusto en la revista o en el plato.
-    if plantilla == PlantillaCatalogo.IMPRENTA:
-        ctx['armado'] = limpiar_revista(config.imprenta_revista)
-    elif plantilla == PlantillaCatalogo.KINETIC:
-        ctx['armado'] = limpiar_plato(config.kinetic_plato)
+    # Lo que el negocio armó a su gusto: la revista, el plato, los muros o el estuche.
+    if plantilla in ARMADOS:
+        campo, limpiar = ARMADOS[plantilla]
+        ctx['armado'] = limpiar(getattr(config, campo))
     return ctx, ofertas
 
 
 TONOS_POR_PLANTILLA = {
     PlantillaCatalogo.IMPRENTA: ('tinta', tintas),
-    PlantillaCatalogo.LUMINA: ('frente', frente),
+    PlantillaCatalogo.LUMINA: ('caja', estuche),
     PlantillaCatalogo.EDITORIAL: ('muros', muros),
     PlantillaCatalogo.KINETIC: ('mesa', mesa),
+}
+
+
+ARMADOS = {
+    PlantillaCatalogo.IMPRENTA: ('imprenta_revista', limpiar_revista),
+    PlantillaCatalogo.KINETIC: ('kinetic_plato', limpiar_plato),
+    PlantillaCatalogo.EDITORIAL: ('editorial_muros', limpiar_atrio),
+    PlantillaCatalogo.LUMINA: ('lumina_estuche', limpiar_estuche),
 }
 
 
@@ -468,34 +475,31 @@ def _hero_producto(ofertas, elegido_id):
     return candidato
 
 
-def _vidriera(config, ofertas, *listas):
+def _estuche(config, ofertas, *listas):
     """
-    Lo que aparece al levantar la persiana (plantilla Vidriera): las tres
-    piezas del frente y, en el estante de arriba, más productos.
-
-    Cada pieza: foto propia, producto elegido en el panel o, si no hay nada
-    cargado, el siguiente de `listas` (primero los que tienen foto). Un
-    producto elegido que ya no está a la venta cuenta como no elegido. Con
-    foto propia, el precio va solo si además se eligió el producto: el
-    automático no tiene por qué ser el de la foto.
+    Lo que va en el estuche abierto de la portada (plantilla Estuche): lo que
+    puso el negocio en el panel, con su foto propia si la cargó. Si no puso
+    nada, hasta seis productos con foto: primero los tres que había elegido
+    para la vidriera (la plantilla que estaba antes) y después los de `listas`.
     """
-    numeros = (1, 2, 3)
-    ids = [getattr(config, f'directo_hero_producto{n}_id') for n in numeros]
-    elegidos = {p.pk: p for p in _productos_publicados_base().filter(pk__in=[pk for pk in ids if pk])} if any(ids) else {}
-    for p in elegidos.values():
-        p.oferta_info = _info_oferta(p, ofertas)
-        p.disponible_compra = _disponible_compra(p)
-    otros = {p.pk: p for lista in listas for p in lista if p.pk not in elegidos}
-    otros = sorted(otros.values(), key=lambda p: not p.imagenes.all())
-    piezas = []
-    for n, pk in zip(numeros, ids):
-        imagen = getattr(config, f'directo_hero_imagen{n}')
-        producto = elegidos.pop(pk, None)
-        if not producto and not imagen and otros:
-            producto = otros.pop(0)
-        if producto or imagen:
-            piezas.append({'p': producto, 'imagen_url': imagen.url if imagen else ''})
-    return {'piezas': piezas, 'estante': otros[:6]}
+    puestas = limpiar_estuche(config.lumina_estuche)['piezas']
+    if puestas:
+        elegidos = _elegidos(ofertas, [pieza['producto'] for pieza in puestas])
+        armadas = []
+        for pieza in puestas:
+            p = elegidos.get(pieza['producto'])
+            foto = url_foto(pieza['foto']) or (p.imagenes.all()[0].imagen.url if p and p.imagenes.all() else '')
+            if foto:
+                armadas.append({'p': p, 'foto': foto})
+        if armadas:
+            return armadas
+    antes = _elegidos(ofertas, [config.directo_hero_producto1_id, config.directo_hero_producto2_id, config.directo_hero_producto3_id])
+    piezas = {pk: p for pk in (config.directo_hero_producto1_id, config.directo_hero_producto2_id, config.directo_hero_producto3_id)
+              if (p := antes.get(pk))}
+    for lista in listas:
+        for p in lista:
+            piezas.setdefault(p.pk, p)
+    return [{'p': p, 'foto': p.imagenes.all()[0].imagen.url} for p in piezas.values() if p.imagenes.all()][:6]
 
 
 def _espacios(config, ofertas, selecciones, *listas):
@@ -901,7 +905,7 @@ class CatalogoHomeView(TemplateView):
              'url': '?' + _url_toggle(get, 'categoria', c.slug) + '#kcCatalogo', 'cantidad': c.num_productos}
             for c in categorias_qs
         ]
-        if plantilla == PlantillaCatalogo.KINETIC:     # en Ronda cada categoría es un platito con un producto suyo
+        if plantilla in (PlantillaCatalogo.KINETIC, PlantillaCatalogo.EDITORIAL):     # un producto de cada categoría: en Ronda un platito, en Atrio una puerta
             fotos = _fotos_de_categorias()
             for c in categorias:
                 c['foto'] = fotos.get(c['slug'], '')
@@ -1084,7 +1088,7 @@ class CatalogoHomeView(TemplateView):
             self._tarjetas_bento(ctx, config, destacados, paquetes_destacados)
 
         if mostrar_vidriera and plantilla == PlantillaCatalogo.LUMINA:
-            ctx['vidriera'] = _vidriera(config, ofertas, destacados_amplio, ofertas_destacadas_amplio, productos)
+            ctx['estuche'] = _estuche(config, ofertas, destacados_amplio, ofertas_destacadas_amplio, productos)
 
         ctx['total_catalogo'] = total_catalogo
         ctx['orden_activo'] = orden

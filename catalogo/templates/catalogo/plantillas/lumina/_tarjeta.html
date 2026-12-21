@@ -1,0 +1,9 @@
+{# Una pieza del catálogo: la foto en su marco, el nombre y el precio. La cinta cruza la esquina si hay oferta. #}{% load catalogo_vidriera %}{% with f=p.imagenes.all.0 %}<article class="es-tarjeta">
+    <a class="es-marco{% if not f %} es-marco--sin{% endif %}" href="{% url 'catalogo:producto_detalle' p.pk %}" tabindex="-1" aria-hidden="true">{% if f %}<img src="{{ f.imagen.url }}" alt="" loading="lazy" decoding="async">{% else %}<span style="--largo:{{ p.nombre|palabra_larga }}">{{ p.nombre }}</span>{% endif %}</a>
+    {% if p.oferta_info %}<span class="es-cinta">{{ p.oferta_info.badge }}</span>{% elif nuevo %}<span class="es-cinta es-cinta--nuevo">Nuevo</span>{% endif %}
+    <div class="es-tarjeta-datos">
+        {% if p.marca %}<p class="es-marca">{{ p.marca }}</p>{% endif %}
+        <h3><a href="{% url 'catalogo:producto_detalle' p.pk %}">{{ p.nombre }}</a></h3>
+        <div class="es-cobro">{% include 'catalogo/plantillas/lumina/_precio.html' %}{% include 'catalogo/plantillas/lumina/_comprar.html' %}</div>
+    </div>
+</article>{% endwith %}

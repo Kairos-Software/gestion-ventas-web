@@ -1,5 +1,5 @@
 {% load estaticos static catalogo_vidriera %}<!DOCTYPE html>
-<html lang="es" style="--muro:{{ muros.muro }};--sobre:{{ muros.sobre }};--muro-sombra:{{ muros.muro_sombra }};--acento:{{ muros.acento }};--sobre-acento:{{ muros.sobre_acento }};--cta:{{ muros.cta }};--cta-texto:{{ muros.cta_texto }};--cal:{{ muros.cal }};--nicho:{{ muros.nicho }};--reborde:{{ muros.reborde }};--texto:{{ muros.texto }};--suave:{{ muros.suave }};--boton:{{ muros.boton }};--boton-texto:{{ muros.boton_texto }}"{% block camina %}{% endblock %}>
+<html lang="es" style="--muro:{{ muros.muro }};--sobre:{{ muros.sobre }};--muro-sombra:{{ muros.muro_sombra }};--acento:{{ muros.acento }};--sobre-acento:{{ muros.sobre_acento }};--cta:{{ muros.cta }};--cta-texto:{{ muros.cta_texto }};--cal:{{ muros.cal }};--nicho:{{ muros.nicho }};--reborde:{{ muros.reborde }};--texto:{{ muros.texto }};--suave:{{ muros.suave }};--boton:{{ muros.boton }};--boton-texto:{{ muros.boton_texto }}" data-hora="{{ armado.hora }}"{% block camina %}{% endblock %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,10 +15,11 @@
     <style>@font-face { font-family: "Instrument Sans"; src: url("{% estatico 'catalogo/fonts/instrument-sans-latin-standard.woff2' %}") format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; }</style>
     <link rel="stylesheet" href="{% estatico 'catalogo/css/editorial.css' %}">
     <script>
-        // Se decide antes de dibujar, para que la página no salte: ¿la portada se recorre o va quieta?
+        // Se decide antes de dibujar, para que la página no salte: ¿la portada es un carrusel o
+        // los espacios van uno abajo del otro (teléfono acostado, sin alto para el carrusel)?
         (function (r) {
             if (self !== top) r.classList.add('at-enmarcada');
-            else if (r.hasAttribute('data-camina') && matchMedia('(min-height: 34em) and (prefers-reduced-motion: no-preference)').matches) r.classList.add('at-camina');
+            if (r.hasAttribute('data-camina') && (self !== top || matchMedia('(min-height: 34em)').matches)) r.classList.add('at-camina');
         })(document.documentElement);
     </script>
 </head>

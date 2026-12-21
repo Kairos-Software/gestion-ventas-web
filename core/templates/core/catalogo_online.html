@@ -49,7 +49,7 @@
                                 <span class="co-card-check">
                                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2 8.5L6 12.5L14 3.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                 </span>
-                                <img class="co-card-muestra" src="{% static 'core/img/plantillas/'|add:valor|add:'.webp' %}" alt="" width="640" height="400" loading="lazy" decoding="async">
+                                <img class="co-card-muestra" src="{% estatico 'core/img/plantillas/'|add:valor|add:'.webp' %}" alt="" width="640" height="400" loading="lazy" decoding="async">
                                 <span class="co-card-nombre">{{ etiqueta }}</span>
                             </button>
                             {% endfor %}
@@ -57,7 +57,7 @@
                     </div>
                 </div>
 
-                <!-- ── Panel: Hero — propio de la plantilla "Almacén"; Imprenta, Vidriera, Atrio y Ronda usan solo el título ── -->
+                <!-- ── Panel: Hero — propio de la plantilla "Almacén"; Imprenta, Estuche, Atrio y Ronda usan solo el título ── -->
                 <div class="co-panel" data-panel="hero" data-plantilla="almacen,imprenta,lumina,editorial,kinetic" style="display:none;">
                     <div class="config-section">
                         <div class="config-section-header">
@@ -67,7 +67,7 @@
                                 <p data-plantilla-oculta="almacen,lumina,editorial,kinetic">Las palabras más grandes de la portada</p>
                                 <p data-plantilla-oculta="almacen,imprenta,lumina,editorial">Lo que se lee arriba de la mesa. Vacío = el nombre del negocio</p>
                                 <p data-plantilla-oculta="almacen,imprenta,lumina,kinetic">Lo que se lee en el muro de entrada. Vacío = el nombre del negocio</p>
-                                <p data-plantilla-oculta="almacen,imprenta,editorial,kinetic">Lo que se lee pintado en la persiana. Cuanto más corto, más grande sale</p>
+                                <p data-plantilla-oculta="almacen,imprenta,editorial,kinetic">Lo que se lee al lado del estuche. Vacío = el nombre del negocio</p>
                             </div>
                         </div>
                         <div class="config-row" data-plantilla-oculta="imprenta,lumina,editorial,kinetic" style="flex-direction:column; align-items:flex-start; gap:0.6rem;">
@@ -591,30 +591,33 @@
 
                 </div>
 
-                <!-- ── Panel: Apariencia — hero + color de marca + menú superior (todas las plantillas) ── -->
-                <div class="co-panel" data-panel="hero" data-plantilla="lumina" style="display:none;">
+                <!-- ── Panel: Portada — propio de la plantilla "Estuche" (lumina en la base) ── -->
+                <div class="co-panel" data-panel="hero" data-plantilla="lumina" id="coEstuchePanel" style="display:none;">
                     <div class="config-section">
-                        <div class="config-section-header"><div><h2>Los tres productos de la vidriera</h2><p>Los que se ven al levantarse la persiana. Elegí un producto, subí una foto propia o las dos cosas: la foto reemplaza a la del producto y el precio queda. Lo que dejes en automático se completa solo.</p></div></div>
-                        <div class="config-row" style="flex-direction:column;align-items:stretch;gap:.75rem;">
-                            <div class="config-row-label">Al centro, el más grande</div>
-                            <select class="form-control" id="idCatalogoDirectoHeroProducto1"><option value="">Automático (primer destacado)</option>{% for p in productos_para_hero %}<option value="{{ p.pk }}" {% if configuracion_catalogo.directo_hero_producto1_id == p.pk %}selected{% endif %}>{{ p.nombre }}{% if p.es_paquete %} (combo){% endif %}</option>{% endfor %}</select>
-                            <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;"><div class="config-logo-box" id="catalogoDirectoHero1PreviewBox">{% if configuracion_catalogo.directo_hero_imagen1 %}<img src="{{ configuracion_catalogo.directo_hero_imagen1.url }}" alt="">{% else %}<span style="font-size:.7rem;color:var(--text-muted);">Sin imagen</span>{% endif %}</div><input type="file" id="inputCatalogoDirectoHero1" accept=".jpg,.jpeg,.png,.webp" style="display:none;"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('inputCatalogoDirectoHero1').click()">Subir / cambiar</button><button type="button" id="btnEliminarCatalogoDirectoHero1" class="btn btn-sm btn-outline-danger" {% if not configuracion_catalogo.directo_hero_imagen1 %}style="display:none;"{% endif %}>Eliminar</button></div>
+                        <div class="config-section-header"><div><h2>Qué va en el estuche</h2><p>Los productos que se ven en sus huecos al abrirse la tapa</p></div></div>
+                        <div class="config-row co-armador" id="coEstuche" data-mira="#kcHero"></div>
+                        <div class="config-row"><span class="config-row-desc">Las fotos con fondo blanco se recortan solas y el producto queda apoyado en el forro. Las que tienen fondo propio llenan el hueco.</span></div>
+                        <div class="config-row"><label class="co-llave"><input type="checkbox" role="switch" data-armado="estuche.precio"><span>Mostrar el precio en cada hueco</span></label></div>
+                        {# Lo elegido para la plantilla anterior (Vidriera): se conserva y el estuche lo usa mientras no se arme a mano #}
+                        <input type="hidden" id="idCatalogoDirectoHeroProducto1" value="{{ configuracion_catalogo.directo_hero_producto1_id|default:'' }}">
+                        <input type="hidden" id="idCatalogoDirectoHeroProducto2" value="{{ configuracion_catalogo.directo_hero_producto2_id|default:'' }}">
+                        <input type="hidden" id="idCatalogoDirectoHeroProducto3" value="{{ configuracion_catalogo.directo_hero_producto3_id|default:'' }}">
+                    </div>
+                    <div class="config-section" data-mira="#kcHero">
+                        <div class="config-section-header"><div><h2>Cómo es el estuche</h2><p>De qué está hecho y qué dice la tapa</p></div></div>
+                        <div class="config-row co-armador">
+                            <div class="co-materiales" role="radiogroup" aria-label="Material del estuche">{% for codigo, nombre in armado.materialesEstuche %}
+                                <label class="co-material"><input type="radio" name="coMaterialEstuche" value="{{ codigo }}" data-armado="estuche.material"><span class="co-material-muestra co-material-muestra--estuche" data-material="{{ codigo }}"></span>{{ nombre }}</label>{% endfor %}
+                            </div>
+                            <span class="config-row-desc">El material se ve en la caja, en las ofertas, en el pedido y en el pie. Los colores de la caja y del forro se eligen en Apariencia.</span>
+                        </div>
+                        <div class="config-row" style="flex-direction:column; align-items:stretch;">
+                            <label class="config-row-label" for="coEstucheGrabado">Lo que dice la tapa</label>
+                            <input class="form-control" id="coEstucheGrabado" data-armado="estuche.grabado" maxlength="40" placeholder="{{ datos_empresa.nombre_comercial }}">
+                            <span class="config-row-desc">Va grabado por dentro de la tapa. Vacío, el nombre del negocio.</span>
                         </div>
                     </div>
-                    <div class="config-section">
-                        <div class="config-section-header"><div><h2>A la izquierda</h2><p>El segundo producto de la vidriera.</p></div></div>
-                        <div class="config-row" style="flex-direction:column;align-items:stretch;gap:.75rem;">
-                            <select class="form-control" id="idCatalogoDirectoHeroProducto2"><option value="">Automático (segundo destacado)</option>{% for p in productos_para_hero %}<option value="{{ p.pk }}" {% if configuracion_catalogo.directo_hero_producto2_id == p.pk %}selected{% endif %}>{{ p.nombre }}{% if p.es_paquete %} (combo){% endif %}</option>{% endfor %}</select>
-                            <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;"><div class="config-logo-box" id="catalogoDirectoHero2PreviewBox">{% if configuracion_catalogo.directo_hero_imagen2 %}<img src="{{ configuracion_catalogo.directo_hero_imagen2.url }}" alt="">{% else %}<span style="font-size:.7rem;color:var(--text-muted);">Sin imagen</span>{% endif %}</div><input type="file" id="inputCatalogoDirectoHero2" accept=".jpg,.jpeg,.png,.webp" style="display:none;"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('inputCatalogoDirectoHero2').click()">Subir / cambiar</button><button type="button" id="btnEliminarCatalogoDirectoHero2" class="btn btn-sm btn-outline-danger" {% if not configuracion_catalogo.directo_hero_imagen2 %}style="display:none;"{% endif %}>Eliminar</button></div>
-                        </div>
-                    </div>
-                    <div class="config-section">
-                        <div class="config-section-header"><div><h2>A la derecha</h2><p>El tercer producto de la vidriera.</p></div></div>
-                        <div class="config-row" style="flex-direction:column;align-items:stretch;gap:.75rem;">
-                            <select class="form-control" id="idCatalogoDirectoHeroProducto3"><option value="">Automático (tercer destacado)</option>{% for p in productos_para_hero %}<option value="{{ p.pk }}" {% if configuracion_catalogo.directo_hero_producto3_id == p.pk %}selected{% endif %}>{{ p.nombre }}{% if p.es_paquete %} (combo){% endif %}</option>{% endfor %}</select>
-                            <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;"><div class="config-logo-box" id="catalogoDirectoHero3PreviewBox">{% if configuracion_catalogo.directo_hero_imagen3 %}<img src="{{ configuracion_catalogo.directo_hero_imagen3.url }}" alt="">{% else %}<span style="font-size:.7rem;color:var(--text-muted);">Sin imagen</span>{% endif %}</div><input type="file" id="inputCatalogoDirectoHero3" accept=".jpg,.jpeg,.png,.webp" style="display:none;"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('inputCatalogoDirectoHero3').click()">Subir / cambiar</button><button type="button" id="btnEliminarCatalogoDirectoHero3" class="btn btn-sm btn-outline-danger" {% if not configuracion_catalogo.directo_hero_imagen3 %}style="display:none;"{% endif %}>Eliminar</button></div>
-                        </div>
-                    </div>
+                    {% include 'core/_partes_catalogo.html' with que='estuche' partes=armado.secciones.estuche %}
                 </div>
 
                 <!-- ── Panel: Portada — propio de la plantilla "Atrio" (editorial en la base) ── -->
@@ -635,15 +638,28 @@
                             </div>
                             <span class="config-row-desc">Con fondo blanco, el producto se recorta solo y se apoya en un pie; si ya viene sin fondo (PNG), queda todavía mejor. Con fondo propio (el local, un ambiente), la foto se ve como una ventana en el muro. El precio aparece solo si arriba elegiste un producto.</span>
                         </div>
-                        <div class="config-row" style="gap:0.6rem; justify-content:flex-start; flex-wrap:nowrap;">
-                            <input type="checkbox" id="idCatalogoEditorialRecorrido3d" {% if configuracion_catalogo.editorial_recorrido_3d %}checked{% endif %} style="width:auto; margin:0;">
-                            <label class="config-row-label" for="idCatalogoEditorialRecorrido3d" style="margin:0;">Al bajar se camina por los espacios en 3D</label>
+                    </div>
+                    <div class="config-section" data-mira="#kcHero">
+                        <div class="config-section-header"><div><h2>Cómo se ve la portada</h2><p>Un carrusel de espacios: se pasa con las flechas, los puntos o el dedo</p></div></div>
+                        <div class="config-row co-armador">
+                            <span class="config-row-label">De dónde entra la luz</span>
+                            <div class="co-dos" role="radiogroup" aria-label="De dónde entra la luz">{% for codigo, nombre in armado.luces %}
+                                <label><input type="radio" name="coLuzAtrio" value="{{ codigo }}" data-armado="atrio.luz"><span>{{ nombre }}</span></label>{% endfor %}
+                            </div>
+                            <span class="config-row-desc">Cambia las sombras de los muros y de toda la página.</span>
                         </div>
-                        <span class="config-row-desc" style="display:block; padding:0 1.1rem 0.65rem;">Sin tildar, los espacios se ven quietos, uno abajo del otro. La vista previa de acá siempre los muestra así: para verlos moverse, guardá y tocá "Ver catálogo".</span>
+                        <div class="config-row co-llave-fila">
+                            <label class="co-llave"><input type="checkbox" role="switch" data-armado="atrio.pasa"><span>Pasar sola de un espacio al otro</span></label>
+                            <span class="config-row-desc">Cada 7 segundos. Se frena cuando alguien la está mirando de cerca y tiene un botón para pausarla.</span>
+                        </div>
+                        <div class="config-row co-llave-fila">
+                            <label class="co-llave"><input type="checkbox" role="switch" id="idCatalogoEditorialRecorrido3d" {% if configuracion_catalogo.editorial_recorrido_3d %}checked{% endif %}><span>Muros en 3D</span></label>
+                            <span class="config-row-desc">Apagado, los muros se dibujan planos y la página carga más liviana.</span>
+                        </div>
                     </div>
                     <div class="config-section">
                         <div class="config-section-header">
-                            <div><h2>Espacios del recorrido</h2><p>Los que siguen a la entrada. Cada uno lleva a una categoría o a un producto.</p></div>
+                            <div><h2>Espacios del recorrido</h2><p>Los que siguen a la entrada en el carrusel. Cada uno lleva a una categoría o a un producto.</p></div>
                             <button type="button" class="btn btn-sm" style="background:var(--brand-orange);color:white;margin-left:auto;" data-bs-toggle="modal" data-bs-target="#seleccionEditorialModal" id="btnNuevaSeleccionEditorial">+ Nuevo espacio</button>
                         </div>
                         <div class="config-row" style="flex-direction:column;align-items:stretch;">
@@ -662,6 +678,7 @@
                         </div>
                         <div class="config-row-desc co-almacen-limite">{{ configuracion_catalogo.selecciones_editorial.all|length }}/6 espacios cargados.</div>
                     </div>
+                    {% include 'core/_partes_catalogo.html' with que='atrio' partes=armado.secciones.atrio %}
                 </div>
 
                 <div class="co-panel" data-panel="apariencia" style="display:none;">
@@ -905,8 +922,8 @@
                                 </button>{% endfor %}
                             </div>
                             <div class="co-paletas" role="group" aria-labelledby="coPaletasTitulo" data-plantilla-oculta="imprenta,editorial,kinetic">
-                                {% for p in paletas_vidriera %}<button type="button" class="co-paleta co-paleta--vidriera" data-principal="{{ p.principal }}" data-secundario="{{ p.secundario }}" aria-pressed="false" style="--chapa:{{ p.frente.chapa }};--letra:{{ p.frente.letra }};--pared:{{ p.frente.pared }};--texto:{{ p.frente.texto }}">
-                                    <span class="co-paleta-muestra" aria-hidden="true"><b>Abierto</b><i>$880</i></span>
+                                {% for p in paletas_estuche %}<button type="button" class="co-paleta co-paleta--estuche" data-principal="{{ p.principal }}" data-secundario="{{ p.secundario }}" aria-pressed="false" style="--caja:{{ p.estuche.caja }};--forro:{{ p.estuche.forro }};--sello:{{ p.estuche.sello }};--fondo:{{ p.estuche.fondo }};--texto:{{ p.estuche.texto }}">
+                                    <span class="co-paleta-muestra" aria-hidden="true"><b>Nuevo</b><i>$880</i></span>
                                     <span class="co-paleta-nombre">{{ p.nombre }}</span>
                                 </button>{% endfor %}
                             </div>
@@ -924,7 +941,7 @@
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,lumina,editorial,imprenta">La mesa: portada, ofertas, botones y pie</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,imprenta">Los muros de la portada, los combos y el pie</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,editorial">Portada, ofertas y pie</span>
-                                <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,editorial,imprenta">La persiana, los estantes y los botones</span>
+                                <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,editorial,imprenta">La caja: el estuche por fuera, las ofertas, el pedido y el pie</span>
                                 <div class="co-color-control">
                                     <input type="color" id="idCatalogoColorMarca" value="{{ color_marca_actual|default:default_color_marca_actual }}">
                                     <button type="button" id="btnResetColorMarca" class="btn btn-sm btn-outline-secondary">Restablecer</button>
@@ -936,7 +953,7 @@
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,lumina,editorial,imprenta">Los platos y lo que se lee sobre la mesa. Si no se llega a leer, se ajusta solo.</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,imprenta">Los tabiques, las ofertas y los botones. Si no se llega a leer, se ajusta solo.</span>
                                 <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,lumina,editorial">Textos, precios y botones. Si no se llega a leer, se oscurece solo.</span>
-                                <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,editorial,imprenta">Las letras pintadas, el toldo y los carteles de oferta. Si no se llega a leer, se ajusta solo.</span>
+                                <span class="config-row-desc" data-plantilla-oculta="almacen,bento,kinetic,editorial,imprenta">El forro de adentro y las cintas de oferta. Lo grabado en la tapa se ajusta solo para que se lea.</span>
                                 <div class="co-color-control">
                                     <input type="color" id="idCatalogoColorMarcaSecundario" value="{{ color_marca_secundario_actual|default:default_color_marca_secundario_actual }}">
                                     <button type="button" id="btnResetColorMarcaSecundario" class="btn btn-sm btn-outline-secondary">Restablecer</button>

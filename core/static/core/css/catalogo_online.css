@@ -312,10 +312,10 @@
 .co-paleta-muestra b { display: block; padding: 0.55rem 0.6rem 0.5rem; font-size: 1.5rem; font-weight: 900; letter-spacing: -0.03em; }
 .co-paleta-muestra i { display: block; padding: 0.35rem 0.6rem; border-bottom: 0.4rem solid var(--t1); background: var(--papel); color: var(--t1); font-size: 0.95rem; font-style: normal; font-weight: 800; }
 .co-paleta-nombre { padding: 0.45rem 0.6rem 0.5rem; font-size: 0.78rem; font-weight: 650; }
-/* Vidriera: la chapa pintada arriba y la etiqueta del estante abajo */
-.co-paleta--vidriera .co-paleta-muestra { background: repeating-linear-gradient(#ffffff2b 0 1px, transparent 4px 7px, #00000059 10px 11px) var(--chapa); color: var(--letra); }
-.co-paleta--vidriera .co-paleta-muestra b { font-style: italic; font-size: 1.35rem; }
-.co-paleta--vidriera .co-paleta-muestra i { border-color: var(--chapa); background: var(--pared); color: var(--texto); }
+/* Estuche: la caja abierta, el nombre grabado en el forro y el precio en la página */
+.co-paleta--estuche .co-paleta-muestra { padding: 0.35rem 0.35rem 0; background: var(--caja); }
+.co-paleta--estuche .co-paleta-muestra b { padding: 0.6rem 0.3rem; border-radius: 0.2rem; background: var(--forro); color: var(--sello); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; }
+.co-paleta--estuche .co-paleta-muestra i { margin: 0.35rem -0.35rem 0; border: 0; background: var(--fondo); color: var(--texto); font-weight: 650; }
 /* Atrio: el muro con el sol entrando de costado, el tabique y el precio sobre el muro claro */
 .co-paleta--atrio .co-paleta-muestra { border-right: 0.8rem solid var(--acento); background: linear-gradient(62deg, var(--sombra) 34%, var(--muro) 34.5%); color: var(--sobre); }
 .co-paleta--atrio .co-paleta-muestra b { font-size: 1.35rem; font-weight: 600; }
@@ -517,6 +517,25 @@ button.co-lugar:hover { scale: 1.06; }
 .co-plato[data-material="madera"] .co-plato-cara, .co-material-muestra[data-material="madera"] { background: repeating-linear-gradient(94deg, #0000 0 5px, #5a341426 5px 7px, #0000 7px 13px, #fff1 13px 15px), linear-gradient(120deg, #c08a55, #a8713f 60%, #bb8450); }
 .co-plato[data-material="metal"] .co-plato-cara, .co-material-muestra[data-material="metal"] { background: conic-gradient(from 30deg, #f3f4f5, #a9aeb4, #eceeef, #9fa5ab, #f3f4f5, #a9aeb4, #f3f4f5); }
 .co-materiales { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+/* Estuche: el material sobre el color de la caja */
+.co-material-muestra.co-material-muestra--estuche { border-radius: 0.5rem; background: var(--co-caja, #17161A); }
+.co-material-muestra--estuche[data-material="cuero"] { background: radial-gradient(130% 110% at 18% 0%, #ffffff4d, #fff0 55%), radial-gradient(#00000024 1px, #0000 1.5px) 0 0 / 0.3rem 0.3rem, var(--co-caja, #17161A); }
+.co-material-muestra--estuche[data-material="madera"] { background: repeating-linear-gradient(96deg, #0000 0 5px, #00000033 5px 6px, #0000 6px 12px, #ffffff26 12px 14px), linear-gradient(90deg, #ffffff1a, #0000003d), var(--co-caja, #17161A); }
+.co-material-muestra--estuche[data-material="aluminio"] { background: repeating-linear-gradient(90deg, #ffffff2e 0 1px, #fff0 1px 3px), linear-gradient(#ffffff59, #fff0 45%, #00000038), var(--co-caja, #17161A); }
+.co-material-muestra--estuche[data-material="carton"] { background: repeating-linear-gradient(3deg, #ffffff17 0 2px, #0000 2px 6px), repeating-linear-gradient(91deg, #00000012 0 1px, #0000 1px 5px), var(--co-caja, #17161A); }
+/* El estuche visto desde arriba, con un hueco por producto */
+.co-estuche { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 0.3rem; width: min(100%, 19rem); aspect-ratio: 3 / 2; margin: 0 auto 0.75rem; padding: 0.55rem; border-radius: 0.5rem; background: var(--co-forro, #B3122A); box-shadow: inset 0 0 0 0.4rem var(--co-caja, #17161A), 0 0.6rem 1.4rem rgba(13, 27, 42, 0.18); }
+.co-estuche[data-piezas="1"] { grid-template-columns: minmax(0, 1fr); aspect-ratio: 4 / 3; }
+.co-estuche:is([data-piezas="2"], [data-piezas="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); aspect-ratio: 4 / 3; }
+.co-estuche[data-piezas="3"] { aspect-ratio: 16 / 9; }
+.co-estuche[data-piezas="5"] { grid-template-columns: 2fr 1fr 1fr; }
+.co-estuche[data-piezas="5"] > :first-child { grid-row: span 2; }
+.co-hueco-estuche { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 8%; overflow: hidden; border: 2px solid transparent; border-radius: 0.25rem; background: #fff; color: var(--text-secondary); }
+button.co-hueco-estuche { cursor: pointer; }
+.co-hueco-estuche img { width: 100%; height: 100%; object-fit: contain; }
+.co-hueco-estuche[aria-pressed="true"] { border-color: var(--brand-orange); box-shadow: 0 0 0 3px var(--brand-orange-mid); }
+.co-hueco-estuche--vacio { border: 2px dashed rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.14); color: #fff; }
+.co-hueco-estuche:focus-visible { outline: 3px solid var(--brand-orange); outline-offset: 2px; }
 .co-material { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
 .co-material input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .co-material-muestra { width: 3.5rem; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 0.35rem rgba(13, 27, 42, 0.07), inset 0 0 0 1px rgba(13, 27, 42, 0.18); }

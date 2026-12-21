@@ -12,11 +12,11 @@ from .models import (
     BannerCatalogo, ColeccionImprentaCatalogo, ConfiguracionCatalogo, GondolaAlmacenCatalogo, PlantillaCatalogo,
     SeleccionEditorialCatalogo, TileDestacadoCatalogo,
 )
-from .personalizacion import limpiar_plato, limpiar_revista
+from .personalizacion import limpiar_atrio, limpiar_estuche, limpiar_plato, limpiar_revista
 from .templatetags.catalogo_formato import precio, precio_dato
 from .templatetags.catalogo_imprenta import laminas
 from .templatetags.catalogo_ronda import borde, mesas
-from .tintas import PALETAS, PALETAS_ATRIO, PALETAS_RONDA, PALETAS_VIDRIERA, a_rgb, contraste, frente, mesa, muros, tintas
+from .tintas import PALETAS, PALETAS_ATRIO, PALETAS_ESTUCHE, PALETAS_RONDA, a_rgb, contraste, estuche, mesa, muros, tintas
 from .views_config import (
     CatalogoBannerGuardarAjax,
     CatalogoColeccionImprentaEliminarAjax,
@@ -342,67 +342,74 @@ class PlantillaImprentaTests(TestCase):
                         self.assertEqual({x['p'].pk for x in h['cortes']}, {x['p'].pk for x in h['piezas'] if x['p'].imagenes.all()})
 
 
-class PlantillaVidrieraTests(TestCase):
-    """Los tres productos de la vidriera y los colores del frente (la plantilla que antes era Directo)."""
+class PlantillaEstucheTests(TestCase):
+    """Lo que va en el estuche de la portada y los colores de la caja (la plantilla que antes era Vidriera)."""
 
     def setUp(self):
-        from productos.models import EstadoProducto, ModoPrecio, Producto
+        from productos.models import EstadoProducto, ModoPrecio, Producto, ProductoImagen
         entrar_al_sistema(self)
         self.categoria = CategoriaProducto.objects.create(nombre='Bebidas')
         self.productos = [Producto.objects.create(
             nombre=f'Gaseosa {n}', precio_venta=Decimal(100 + n), categoria=self.categoria, modo_precio=ModoPrecio.MANUAL,
-            estado=EstadoProducto.ACTIVO, publicado=True, destacado=n > 2, stock_actual=Decimal('9')) for n in range(6)]
+            estado=EstadoProducto.ACTIVO, publicado=True, destacado=n > 2, stock_actual=Decimal('9')) for n in range(8)]
+        for p in self.productos[:7]:      # el último no tiene foto
+            ProductoImagen.objects.create(producto=p, imagen=f'productos/{p.pk}.jpg')
         self.config = ConfiguracionCatalogo.get_solo()
 
-    def _vidriera(self):
+    def _home(self):
         respuesta = self.client.get(reverse('catalogo:home'), {'preview_plantilla': 'lumina'})
         self.assertEqual(respuesta.status_code, 200)
-        return respuesta.context['vidriera']
+        return respuesta
 
-    def test_muestra_lo_elegido_y_completa_el_resto_sin_repetir(self):
-        self.config.directo_hero_producto2 = self.productos[0]
+    def test_sin_armarlo_lleva_seis_con_foto_y_empieza_por_lo_que_tenia_la_vidriera(self):
+        self.config.directo_hero_producto1 = self.productos[1]
         self.config.save()
-        vidriera = self._vidriera()
-        en_vidriera = [x['p'].pk for x in vidriera['piezas']]
-        self.assertEqual(en_vidriera[1], self.productos[0].pk)
-        self.assertEqual(len(set(en_vidriera)), 3)
-        self.assertFalse(set(en_vidriera) & {p.pk for p in vidriera['estante']})
+        pks = [x['p'].pk for x in self._home().context['estuche']]
+        self.assertEqual(pks[0], self.productos[1].pk)
+        self.assertEqual(len(set(pks)), 6)
+        self.assertNotIn(self.productos[7].pk, pks)
 
-    def test_un_elegido_que_ya_no_se_vende_no_se_muestra(self):
-        self.config.directo_hero_producto1 = self.productos[5]
+    def test_lo_armado_va_en_ese_orden_con_su_foto_y_saltea_lo_que_ya_no_se_vende(self):
+        a, b, c = self.productos[5], self.productos[1], self.productos[2]
+        self.config.lumina_estuche = {'piezas': [{'producto': a.pk}, {'producto': b.pk}, {'producto': None, 'foto': 'catalogo/personal/propia.png'},
+                                                 {'producto': c.pk, 'foto': 'catalogo/personal/otra.jpg'}], 'material': 'madera', 'grabado': 'Desde 1984'}
         self.config.save()
-        self.productos[5].publicado = False
-        self.productos[5].save()
-        vidriera = self._vidriera()
-        self.assertEqual(len(vidriera['piezas']), 3)
-        self.assertNotIn(self.productos[5].pk, [p.pk for p in [x['p'] for x in vidriera['piezas']] + vidriera['estante']])
+        b.publicado = False
+        b.save()
+        pagina = self._home()
+        estuche = pagina.context['estuche']
+        self.assertEqual([x['p'] for x in estuche], [a, None, c])
+        self.assertEqual([x['foto'].rsplit('/', 1)[-1] for x in estuche[1:]], ['propia.png', 'otra.jpg'])
+        self.assertContains(pagina, 'data-piezas="3"')
+        self.assertContains(pagina, 'es-madera')
+        self.assertContains(pagina, 'Desde 1984')
 
-    def test_una_foto_propia_sin_producto_va_sin_precio(self):
-        ConfiguracionCatalogo.objects.filter(pk=self.config.pk).update(directo_hero_imagen1='catalogo/propia.jpg')
-        pieza = self._vidriera()['piezas'][0]
-        self.assertIsNone(pieza['p'])
-        self.assertIn('propia.jpg', pieza['imagen_url'])
+    def test_lo_que_no_se_entiende_queda_como_siempre(self):
+        raro = limpiar_estuche({'piezas': 'x', 'material': 'oro', 'grabado': ' Casa   Norte ' * 9, 'precio': 'no'})
+        self.assertEqual((raro['piezas'], raro['material'], raro['precio']), ([], 'cuero', True))
+        self.assertLessEqual(len(raro['grabado']), 40)
+        self.assertEqual(len(limpiar_estuche({'piezas': [{'producto': p.pk} for p in self.productos]})['piezas']), 6)
 
-    def test_sin_productos_no_se_rompe(self):
+    def test_sin_productos_la_tapa_queda_cerrada(self):
         from productos.models import Producto
         Producto.objects.all().delete()
-        self.assertEqual(self._vidriera()['piezas'], [])
-        respuesta = self.client.get(reverse('catalogo:home'), {'preview_plantilla': 'lumina'})
-        self.assertContains(respuesta, 'Todavía no hay productos publicados')
-        self.assertContains(respuesta, 'data-persiana="quieta"')   # nada para mostrar: la persiana no se levanta
+        pagina = self._home()
+        self.assertEqual(pagina.context['estuche'], [])
+        self.assertContains(pagina, 'Todavía no hay productos publicados')
+        self.assertContains(pagina, 'data-piezas="0"')       # el CSS la deja cerrada, con el nombre grabado
 
     def test_cualquier_par_de_colores_se_puede_leer(self):
-        pares = [p[1:] for p in PALETAS_VIDRIERA] + [('#FFFFFF', '#FFFFFF'), ('#000000', '#000000'), ('#777777', '#808080'),
-                                                     ('#FFFF00', '#FFFFFF'), ('#1E3A5F', '#FF5A3C'), ('', ''), ('cualquiera', None)]
+        pares = [p[1:] for p in PALETAS_ESTUCHE] + [('#FFFFFF', '#FFFFFF'), ('#000000', '#000000'), ('#777777', '#808080'),
+                                                    ('#FFFF00', '#FFFFFF'), ('#1E3A5F', '#FF5A3C'), ('', ''), ('cualquiera', None)]
         for principal, secundario in pares:
             with self.subTest(principal=principal, secundario=secundario):
-                c = {k: a_rgb(v, v) for k, v in frente(principal, secundario).items()}
-                for texto, fondo in (('sobre', 'chapa'), ('sobre_letra', 'letra'), ('texto', 'pared'), ('boton_texto', 'boton'), ('cta_texto', 'cta')):
+                c = {k: a_rgb(v, v) for k, v in estuche(principal, secundario).items()}
+                for texto, fondo in (('sobre_caja', 'caja'), ('sobre_forro', 'forro'), ('texto', 'mesa'), ('suave', 'mesa'), ('marca', 'fondo'),
+                                     ('boton_texto', 'boton'), ('boton', 'fondo'), ('sobre_cinta', 'cinta'), ('grabado_texto', 'grabado')):
                     self.assertGreaterEqual(round(contraste(c[texto], c[fondo]), 2), 4.5, (texto, fondo))
-                self.assertGreaterEqual(contraste((255, 255, 255), c['sombra']), 4.5)
-                self.assertGreaterEqual(contraste(c['cta'], c['sombra']), 2)
-                self.assertGreaterEqual(contraste(c['letra'], c['chapa']), 3)   # letra pintada: siempre grande
-                self.assertGreaterEqual(contraste(c['boton'], c['pared']), 3)
+                # Lo grabado es siempre grande; la cinta y el forro, avisos sobre la tarjeta
+                for texto, fondo in (('grabado', 'caja'), ('sello', 'forro'), ('cinta', 'tarjeta')):
+                    self.assertGreaterEqual(round(contraste(c[texto], c[fondo]), 2), 3, (texto, fondo))
 
 
 class PlantillaAtrioTests(TestCase):
@@ -431,6 +438,17 @@ class PlantillaAtrioTests(TestCase):
         self.assertEqual(len(set(pks)), 4)
         self.assertNotIn(self.productos[5].pk, pks)
 
+    def test_la_luz_y_si_pasa_sola_los_elige_el_negocio(self):
+        pagina = self.client.get(reverse('catalogo:home')).content.decode()
+        self.assertIn('data-hora="12"', pagina)
+        self.assertIn('Pausar la portada', pagina)
+        self.config.editorial_muros = {'luz': 'tarde', 'pasa': False}
+        self.config.save()
+        pagina = self.client.get(reverse('catalogo:home')).content.decode()
+        self.assertIn('data-hora="90"', pagina)
+        self.assertNotIn('Pausar la portada', pagina)
+        self.assertEqual(limpiar_atrio({'luz': 'noche', 'pasa': 'no'})['luz'], 'manana')
+
     def test_usa_el_producto_elegido_y_los_espacios_del_negocio(self):
         self.config.editorial_portada_producto = self.productos[5]
         self.config.save()
@@ -458,10 +476,13 @@ class PlantillaAtrioTests(TestCase):
         self.assertEqual(len(self._espacios()), 1)
         self.assertContains(self.client.get(reverse('catalogo:home')), 'Todavía no hay productos publicados')
 
-    def test_el_recorrido_en_3d_se_puede_apagar(self):
-        self.assertContains(self.client.get(reverse('catalogo:home')), 'data-camina>')
+    def test_los_muros_en_3d_se_pueden_apagar_y_el_carrusel_sigue(self):
+        self.assertContains(self.client.get(reverse('catalogo:home')), 'data-tres=')
         ConfiguracionCatalogo.objects.update(editorial_recorrido_3d=False)
-        self.assertNotContains(self.client.get(reverse('catalogo:home')), 'data-camina>')
+        pagina = self.client.get(reverse('catalogo:home'))
+        self.assertNotContains(pagina, 'data-tres=')          # ni se descarga el dibujo 3D
+        self.assertContains(pagina, 'data-camina>')
+        self.assertContains(pagina, 'data-paso="1"')
 
     def test_cualquier_par_de_colores_se_puede_leer(self):
         pares = [p[1:] for p in PALETAS_ATRIO] + [('#FFFFFF', '#FFFFFF'), ('#000000', '#000000'), ('#777777', '#808080'), ('#888888', '#888888'),
@@ -675,7 +696,8 @@ class ArmadoPorElNegocioTests(TestCase):
         self.assertContains(self._plato(borrador=1), 'Ahora sí')
 
     def test_las_secciones_apagadas_no_salen(self):
-        for plantilla, campo, codigo, titulo in (('kinetic', 'kinetic_plato', 'pedido', 'Cómo se pide'), ('imprenta', 'imprenta_revista', 'pedido', 'Cómo se pide')):
+        for plantilla, campo, codigo, titulo in (('kinetic', 'kinetic_plato', 'pedido', 'Cómo se pide'), ('imprenta', 'imprenta_revista', 'pedido', 'Cómo se pide'),
+                                                 ('lumina', 'lumina_estuche', 'pedido', 'Cómo se pide'), ('editorial', 'editorial_muros', 'pedido', 'Cómo se compra')):
             with self.subTest(plantilla=plantilla):
                 self._mandar('config_guardar', plantilla=plantilla, **{campo: {'secciones': {codigo: {'titulo': 'Así se compra'}}}})
                 self.assertContains(self._plato(), 'Así se compra')
@@ -791,7 +813,7 @@ class PanelImprentaTests(TestCase):
         _, tonos = self._pedir(CatalogoConfigTonosAjax, consulta={'principal': '#FFD400', 'secundario': '#1E3A8A'})
         self.assertEqual(tonos, tintas('#FFD400', '#1E3A8A'))
         _, tonos = self._pedir(CatalogoConfigTonosAjax, consulta={'plantilla': 'lumina', 'principal': '#FFD400', 'secundario': '#1E3A8A'})
-        self.assertEqual(tonos, frente('#FFD400', '#1E3A8A'))
+        self.assertEqual(tonos, estuche('#FFD400', '#1E3A8A'))
         _, tonos = self._pedir(CatalogoConfigTonosAjax, consulta={'plantilla': 'editorial', 'principal': '#FFD400', 'secundario': '#1E3A8A'})
         self.assertEqual(tonos, muros('#FFD400', '#1E3A8A'))
         _, tonos = self._pedir(CatalogoConfigTonosAjax, consulta={'plantilla': 'kinetic', 'principal': '#FFD400', 'secundario': '#1E3A8A'})
@@ -861,7 +883,7 @@ class PanelImprentaTests(TestCase):
         from django.contrib.auth import get_user_model
         self.client.force_login(get_user_model().objects.create_superuser('duena', password='x'))
         respuesta = self.client.get(reverse('core:catalogo_online'))
-        for nombre, principal, secundario in PALETAS + PALETAS_VIDRIERA + PALETAS_ATRIO + PALETAS_RONDA:
+        for nombre, principal, secundario in PALETAS + PALETAS_ESTUCHE + PALETAS_ATRIO + PALETAS_RONDA:
             self.assertContains(respuesta, nombre)
             self.assertContains(respuesta, f'data-principal="{principal}" data-secundario="{secundario}"')
         self.assertContains(respuesta, 'data-plantilla-valor="imprenta"')

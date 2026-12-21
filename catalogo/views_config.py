@@ -23,8 +23,9 @@ from .models import (
     TickerMensajeKineticCatalogo, TileDestacadoCatalogo, TipoTileDestacado,
     TipoSeleccionEditorial,
 )
-from .personalizacion import BORRADOR, CARPETA_FOTOS, fotos_usadas, limpiar_plato, limpiar_revista, url_foto
-from .tintas import frente, mesa, muros, tintas
+from .personalizacion import (BORRADOR, CARPETA_FOTOS, fotos_usadas, limpiar_atrio, limpiar_estuche, limpiar_plato,
+                              limpiar_revista, url_foto)
+from .tintas import estuche, mesa, muros, tintas
 from .views import _productos_publicados_base
 
 EXTENSIONES_PERMITIDAS = {'.jpg', '.jpeg', '.png', '.webp'}
@@ -131,7 +132,8 @@ def aplicar_al_catalogo(config, body):
     for campo in ('imprenta_revista_3d', 'editorial_recorrido_3d', 'kinetic_giro_3d'):
         if campo in body:
             imprenta[campo] = bool(body[campo])
-    for campo, limpiar in (('imprenta_revista', limpiar_revista), ('kinetic_plato', limpiar_plato)):
+    for campo, limpiar in (('imprenta_revista', limpiar_revista), ('kinetic_plato', limpiar_plato),
+                           ('editorial_muros', limpiar_atrio), ('lumina_estuche', limpiar_estuche)):
         if campo in body:
             imprenta[campo] = limpiar(body[campo])
 
@@ -203,19 +205,19 @@ class CatalogoConfigGuardarAjax(LoginRequiredMixin, View):
             return JsonResponse({'error': 'JSON inválido.'}, status=400)
 
         config = ConfiguracionCatalogo.get_solo()
-        fotos_antes = fotos_usadas(config.imprenta_revista, config.kinetic_plato)
+        fotos_antes = fotos_usadas(config.imprenta_revista, config.kinetic_plato, config.lumina_estuche)
         try:
             aplicar_al_catalogo(config, body)
         except DatoInvalido as e:
             return JsonResponse({'error': str(e)}, status=400)
         config.save()
         request.session.pop(BORRADOR, None)
-        _borrar_fotos_sueltas(fotos_antes, fotos_usadas(config.imprenta_revista, config.kinetic_plato))
+        _borrar_fotos_sueltas(fotos_antes, fotos_usadas(config.imprenta_revista, config.kinetic_plato, config.lumina_estuche))
         return JsonResponse({'ok': True})
 
 
 def _borrar_fotos_sueltas(antes, ahora):
-    """Las que se sacaron de la revista o del plato, y las que se subieron hace días y nunca se guardaron."""
+    """Las que se sacaron de la revista, del plato o del estuche, y las que se subieron hace días y nunca se guardaron."""
     sueltas = antes - ahora
     if default_storage.exists(CARPETA_FOTOS):
         ayer = timezone.now() - timedelta(days=1)
@@ -441,12 +443,12 @@ class CatalogoConfigEditorialPortadaImagenAjax(CatalogoConfigDirectoHeroImagenAj
 
 
 class CatalogoConfigTonosAjax(LoginRequiredMixin, View):
-    """GET = los tonos que tendría Imprenta, Vidriera o Atrio con dos colores todavía sin guardar (vista previa en vivo del panel)."""
+    """GET = los tonos que tendría Imprenta, Estuche, Atrio o Ronda con dos colores todavía sin guardar (vista previa en vivo del panel)."""
 
     def get(self, request):
         if not chequear_permiso(request.user, 'editar_catalogo'):
             return JsonResponse({'error': 'Sin permiso.'}, status=403)
-        tonos = {PlantillaCatalogo.LUMINA: frente, PlantillaCatalogo.EDITORIAL: muros, PlantillaCatalogo.KINETIC: mesa}.get(request.GET.get('plantilla'), tintas)
+        tonos = {PlantillaCatalogo.LUMINA: estuche, PlantillaCatalogo.EDITORIAL: muros, PlantillaCatalogo.KINETIC: mesa}.get(request.GET.get('plantilla'), tintas)
         return JsonResponse(tonos(request.GET.get('principal'), request.GET.get('secundario')))
 
 

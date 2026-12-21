@@ -103,11 +103,11 @@ class PlantillaCatalogo(models.TextChoices):
     BENTO     = 'bento',     'Bento'
     KINETIC   = 'kinetic',   'Ronda'
     # El slug interno sigue siendo 'lumina' (campos de color, carpeta de
-    # templates, CSS/JS): antes se llamó Lumina y después Directo, y los
-    # campos directo_hero_* son hoy los tres productos de la vidriera.
-    # Renombrarlos implicaría migrar datos sin ganar nada para el dueño,
-    # que solo ve la etiqueta.
-    LUMINA    = 'lumina',    'Vidriera'
+    # templates, CSS/JS): antes se llamó Lumina, Directo y Vidriera. Los
+    # campos directo_hero_* quedaron de Vidriera: el estuche arranca con esos
+    # productos si el negocio no armó el suyo. Renombrarlos implicaría migrar
+    # datos sin ganar nada para el dueño, que solo ve la etiqueta.
+    LUMINA    = 'lumina',    'Estuche'
     # Mismo caso: 'editorial' es el nombre interno de Atrio y 'kinetic', el de Ronda.
     EDITORIAL = 'editorial', 'Atrio'
     IMPRENTA  = 'imprenta',  'Imprenta'
@@ -320,6 +320,12 @@ class ConfiguracionCatalogo(models.Model):
         'Recorrido en 3D (Atrio)', default=True,
         help_text='Apagado, la portada muestra los mismos espacios quietos.',
     )
+    # La luz, si el carrusel de la portada pasa solo y las partes de la página.
+    # Vacío = todo como viene. El formato está en personalizacion.py.
+    editorial_muros = models.JSONField('Muros armados por el negocio (Atrio)', default=dict, blank=True)
+    # ── Estuche (nombre interno: lumina): un estuche abierto con los productos.
+    #    Lo que lleva, el material y lo grabado en la tapa; el formato, en personalizacion.py. ──
+    lumina_estuche = models.JSONField('Estuche armado por el negocio', default=dict, blank=True)
     # ── Imprenta: un catálogo impreso a dos tintas. Las paletas ya armadas
     #    y los tonos que salen de estos dos colores están en tintas.py. ──
     color_marca_imprenta = models.CharField(
@@ -426,8 +432,8 @@ class ConfiguracionCatalogo(models.Model):
     DEFAULT_COLOR_FONDO_BENTO_OSCURO = '#121320'
     DEFAULT_COLOR_MARCA_KINETIC = tintas.COLOR_MESA
     DEFAULT_COLOR_MARCA_SECUNDARIO_KINETIC = tintas.COLOR_PLATO
-    DEFAULT_COLOR_MARCA_LUMINA = tintas.COLOR_CHAPA
-    DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA = tintas.COLOR_LETRA
+    DEFAULT_COLOR_MARCA_LUMINA = tintas.COLOR_CAJA
+    DEFAULT_COLOR_MARCA_SECUNDARIO_LUMINA = tintas.COLOR_FORRO
     DEFAULT_COLOR_MARCA_EDITORIAL = tintas.COLOR_MURO
     DEFAULT_COLOR_MARCA_SECUNDARIO_EDITORIAL = tintas.COLOR_ACENTO
     DEFAULT_COLOR_MARCA_IMPRENTA = tintas.COLOR_PRINCIPAL

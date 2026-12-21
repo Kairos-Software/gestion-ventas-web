@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ── Default de color por plantilla — cada plantilla tiene su propia
     //    identidad (naranja/navy en "almacen", verde lima/índigo en "bento",
     //    oliva/celeste en "kinetic", que el dueño ve como Ronda, y
-    //    bordó/dorado en "lumina", que ve como Vidriera). ──
+    //    negro/rojo en "lumina", que ve como Estuche). ──
     function colorDefaultPara(plantilla, campo) {
         if (plantilla === 'bento') {
             return campo === 'marca' ? (defaults.colorMarcaBento || '#6fa525') : (defaults.colorMarcaSecundarioBento || '#262b52');
@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return campo === 'marca' ? (defaults.colorMarcaKinetic || '#4A5320') : (defaults.colorMarcaSecundarioKinetic || '#D3E3F3');
         }
         if (plantilla === 'lumina') {
-            return campo === 'marca' ? (defaults.colorMarcaLumina || '#6E1423') : (defaults.colorMarcaSecundarioLumina || '#F4B942');
+            return campo === 'marca' ? (defaults.colorMarcaLumina || '#17161A') : (defaults.colorMarcaSecundarioLumina || '#B3122A');
         }
         if (plantilla === 'editorial') {
             return campo === 'marca' ? (defaults.colorMarcaEditorial || '#DDA63A') : (defaults.colorMarcaSecundarioEditorial || '#1E2126');
@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         const color = document.getElementById('idCatalogoColorMarca').value || colorDefaultActual('marca');
         const colorSecundario = document.getElementById('idCatalogoColorMarcaSecundario')?.value || colorDefaultActual('secundario');
-        if (doc.body && doc.body.matches('.kc-imprenta, .kc-vidriera, .kc-atrio, .kc-ronda')) pintarTonos(doc, color, colorSecundario);
+        if (doc.body && doc.body.matches('.kc-imprenta, .kc-estuche, .kc-atrio, .kc-ronda')) pintarTonos(doc, color, colorSecundario);
         if (doc.documentElement) {
             doc.documentElement.style.setProperty('--primary', color);
             doc.documentElement.style.setProperty('--primary-dark', `color-mix(in srgb, ${color} 80%, black)`);
@@ -211,11 +211,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // ── Imprenta, Vidriera y Atrio: de dos colores salen todos los tonos y siempre se
+    // ── Imprenta, Estuche y Atrio: de dos colores salen todos los tonos y siempre se
     //    leen. La cuenta vive en el servidor (catalogo/tintas.py); acá solo se aplica. ──
     let tonosPedidos = '';
     function pintarTonos(doc, principal, secundario) {
-        const plantilla = doc.body.matches('.kc-atrio') ? 'editorial' : doc.body.matches('.kc-vidriera') ? 'lumina' : doc.body.matches('.kc-ronda') ? 'kinetic' : 'imprenta';
+        const plantilla = doc.body.matches('.kc-atrio') ? 'editorial' : doc.body.matches('.kc-estuche') ? 'lumina' : doc.body.matches('.kc-ronda') ? 'kinetic' : 'imprenta';
         const consulta = new URLSearchParams({ plantilla: plantilla, principal: principal, secundario: secundario }).toString();
         if (doc.documentElement.dataset.tonos === consulta) return;
         doc.documentElement.dataset.tonos = tonosPedidos = consulta;
@@ -411,6 +411,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return {
                 imprenta_revista:   armados.revista,
                 kinetic_plato:      armados.plato,
+                editorial_muros:    armados.atrio,
+                lumina_estuche:     armados.estuche,
                 plantilla:          document.getElementById('idCatalogoPlantilla').value,
                 hero_titulo:        document.getElementById('idCatalogoHeroTitulo').value,
                 hero_subtitulo:     document.getElementById('idCatalogoHeroSubtitulo').value,
@@ -696,9 +698,6 @@ document.addEventListener('DOMContentLoaded', function () {
     cajaDeFoto('inputCatalogoHero', 'btnEliminarCatalogoHero', 'catalogoHeroPreviewBox', urls.heroImagen);
     cajaDeFoto('inputCatalogoHeroSpot1', 'btnEliminarCatalogoHeroSpot1', 'catalogoHeroSpot1PreviewBox', urls.heroSpot1Imagen);
     cajaDeFoto('inputCatalogoHeroSpot2', 'btnEliminarCatalogoHeroSpot2', 'catalogoHeroSpot2PreviewBox', urls.heroSpot2Imagen);
-    cajaDeFoto('inputCatalogoDirectoHero1', 'btnEliminarCatalogoDirectoHero1', 'catalogoDirectoHero1PreviewBox', urls.directoHeroImagen1);
-    cajaDeFoto('inputCatalogoDirectoHero2', 'btnEliminarCatalogoDirectoHero2', 'catalogoDirectoHero2PreviewBox', urls.directoHeroImagen2);
-    cajaDeFoto('inputCatalogoDirectoHero3', 'btnEliminarCatalogoDirectoHero3', 'catalogoDirectoHero3PreviewBox', urls.directoHeroImagen3);
     cajaDeFoto('inputCatalogoImprentaTapa', 'btnEliminarCatalogoImprentaTapa', 'catalogoImprentaTapaPreviewBox', urls.imprentaTapaImagen);
     cajaDeFoto('inputCatalogoEditorialPortada', 'btnEliminarCatalogoEditorialPortada', 'catalogoEditorialPortadaPreviewBox', urls.editorialPortadaImagen);
     cajaDeFoto('inputCatalogoCtaFinalImagen', 'btnEliminarCatalogoCtaFinalImagen', 'catalogoCtaFinalImagenPreviewBox', urls.ctaFinalImagen);
