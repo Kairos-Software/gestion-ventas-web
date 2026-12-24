@@ -119,6 +119,19 @@
             </div>
             {% endif %}
 
+            {% with desc=producto.descripcion_publica|default:producto.descripcion %}{% if desc %}
+            <div class="kc-detalle-resumen">
+                <h2>Descripción</h2>
+                <p>{{ desc|linebreaksbr }}</p>
+            </div>
+            {% endif %}{% endwith %}
+
+            {% if tags_producto %}
+            <div class="kc-detalle-tags">
+                {% for tag in tags_producto %}<span class="kc-tag-chip">{{ tag }}</span>{% endfor %}
+            </div>
+            {% endif %}
+
             <div class="kc-detalle-trust">
                 <div class="kc-detalle-trust-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.3"/><circle cx="18.5" cy="18.5" r="2.3"/></svg><span>Coordinamos el envío</span></div>
                 <div class="kc-detalle-trust-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Pago a coordinar</span></div>
@@ -128,7 +141,9 @@
     </div>
 
     <div class="kc-detalle-contenido">
+        {% if producto.es_paquete and componentes or producto.caracteristicas.all %}
         <section class="kc-detalle-editorial" aria-label="Información del producto">
+            {% if producto.es_paquete and componentes %}
             <div class="kc-detalle-editorial-copy">
                 <span class="kc-detalle-editorial-eyebrow">Información del producto</span>
 
@@ -142,20 +157,8 @@
                     </ul>
                 </div>
                 {% endif %}
-
-                {% if producto.descripcion_publica or producto.descripcion %}
-                <div class="kc-detalle-descripcion kc-detalle-descripcion--principal">
-                    <h2>Descripción</h2>
-                    <p>{{ producto.descripcion_publica|default:producto.descripcion|linebreaksbr }}</p>
-                </div>
-                {% endif %}
-
-                {% if tags_producto %}
-                <div class="kc-detalle-tags">
-                    {% for tag in tags_producto %}<span class="kc-tag-chip">{{ tag }}</span>{% endfor %}
-                </div>
-                {% endif %}
             </div>
+            {% endif %}
 
             {% if producto.caracteristicas.all %}
             <aside class="kc-detalle-caracteristicas">
@@ -171,6 +174,7 @@
             </aside>
             {% endif %}
         </section>
+        {% endif %}
 
         <section class="kc-detalle-ficha-wrap" aria-labelledby="kcDetalleFichaTitulo">
             <div class="kc-detalle-ficha-head">
@@ -181,24 +185,24 @@
                 <div class="kc-specs-grupo">
                     <h3>Información general</h3>
                     <div class="kc-detalle-specs">
-                        <div><span>Marca</span><strong>{{ producto.marca|default:"—" }}</strong></div>
-                        <div><span>Modelo</span><strong>{{ producto.modelo|default:"—" }}</strong></div>
-                        <div><span>Fabricante</span><strong>{{ producto.fabricante|default:"—" }}</strong></div>
-                        <div><span>Origen</span><strong>{{ producto.pais_origen|default:"—" }}</strong></div>
-                        <div><span>SKU</span><strong>{{ producto.sku|default:"—" }}</strong></div>
+                        {% if producto.marca %}<div><span>Marca</span><strong>{{ producto.marca }}</strong></div>{% endif %}
+                        {% if producto.modelo %}<div><span>Modelo</span><strong>{{ producto.modelo }}</strong></div>{% endif %}
+                        {% if producto.fabricante %}<div><span>Fabricante</span><strong>{{ producto.fabricante }}</strong></div>{% endif %}
+                        {% if producto.pais_origen %}<div><span>Origen</span><strong>{{ producto.pais_origen }}</strong></div>{% endif %}
+                        {% if producto.sku %}<div><span>SKU</span><strong>{{ producto.sku }}</strong></div>{% endif %}
                         <div><span>Unidad</span><strong>{{ producto.get_unidad_medida_display }}</strong></div>
-                        <div><span>Contenido neto</span><strong>{% if producto.contenido_neto %}{{ producto.contenido_neto|floatformat:"-2" }}{% else %}—{% endif %}</strong></div>
-                        <div><span>Unidades por presentación</span><strong>{{ producto.unidades_por_presentacion|default:"—" }}</strong></div>
+                        {% if producto.contenido_neto %}<div><span>Contenido neto</span><strong>{{ producto.contenido_neto|floatformat:"-2" }}</strong></div>{% endif %}
+                        {% if producto.unidades_por_presentacion %}<div><span>Unidades por presentación</span><strong>{{ producto.unidades_por_presentacion }}</strong></div>{% endif %}
                     </div>
                 </div>
 
                 <div class="kc-specs-grupo">
                     <h3>Envío y cuidados</h3>
                     <div class="kc-detalle-specs">
-                        <div><span>Peso</span><strong>{% if producto.peso_kg %}{{ producto.peso_kg|floatformat:"-2" }} kg{% else %}—{% endif %}</strong></div>
-                        <div><span>Alto</span><strong>{% if producto.alto_cm %}{{ producto.alto_cm|floatformat:"-2" }} cm{% else %}—{% endif %}</strong></div>
-                        <div><span>Ancho</span><strong>{% if producto.ancho_cm %}{{ producto.ancho_cm|floatformat:"-2" }} cm{% else %}—{% endif %}</strong></div>
-                        <div><span>Profundidad</span><strong>{% if producto.profundidad_cm %}{{ producto.profundidad_cm|floatformat:"-2" }} cm{% else %}—{% endif %}</strong></div>
+                        {% if producto.peso_kg %}<div><span>Peso</span><strong>{{ producto.peso_kg|floatformat:"-2" }} kg</strong></div>{% endif %}
+                        {% if producto.alto_cm %}<div><span>Alto</span><strong>{{ producto.alto_cm|floatformat:"-2" }} cm</strong></div>{% endif %}
+                        {% if producto.ancho_cm %}<div><span>Ancho</span><strong>{{ producto.ancho_cm|floatformat:"-2" }} cm</strong></div>{% endif %}
+                        {% if producto.profundidad_cm %}<div><span>Profundidad</span><strong>{{ producto.profundidad_cm|floatformat:"-2" }} cm</strong></div>{% endif %}
                         <div><span>Frágil</span><strong class="{% if producto.es_fragil %}kc-spec-si{% else %}kc-spec-no{% endif %}">{% if producto.es_fragil %}Sí{% else %}No{% endif %}</strong></div>
                         <div><span>Requiere refrigeración</span><strong class="{% if producto.requiere_refrigeracion %}kc-spec-si{% else %}kc-spec-no{% endif %}">{% if producto.requiere_refrigeracion %}Sí{% else %}No{% endif %}</strong></div>
                         <div><span>Peligroso / Hazmat</span><strong class="{% if producto.es_peligroso %}kc-spec-si{% else %}kc-spec-no{% endif %}">{% if producto.es_peligroso %}Sí{% else %}No{% endif %}</strong></div>

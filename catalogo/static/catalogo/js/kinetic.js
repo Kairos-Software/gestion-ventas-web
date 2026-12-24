@@ -44,6 +44,7 @@
         var carteles = portada.querySelectorAll('[data-cartel]'), pausa = document.getElementById('rdPausa'), borde = portada.querySelector('.rd-borde');
         var n = puestos.length, actual = 0, escena = null, lento = mesa.dataset.giro === 'lento', fijada = mesa.dataset.giro === 'quieto';      // lo elige el negocio en el panel
         var giro = 0, meta = 0, alto = 0, metaAlto = 0, alba = 1, inicio = 0, lado = 0, puntero = 0, pedida = false, antes = 0, lentos = 0, agarre = null, vueltas = 0, reloj = 0;
+        var fija = false, medida = false;       // sin placa de video o sin animaciones: la mesa se dibuja una vez por producto, sin movimiento
 
         function mostrar(i) {
             actual = (i % n + n) % n;
@@ -56,7 +57,7 @@
             if (d > L / 2) d -= L;
             meta = Math.round(meta + d);
             mostrar(i);
-            borde.style.rotate = -meta * 360 / L + 'deg';
+            borde.style.transform = 'rotate(' + -meta * 360 / L + 'deg)';
             pedir();
         }
         function pasar(d) { girarA(((actual + d) % n + n) % n); }
@@ -66,17 +67,19 @@
             pedida = false;
             if (!escena) return;
             var cuanto = antes ? t - antes : 16, dt = Math.min(0.05, cuanto / 1000), sigue = false;
+            if (fija) { giro = meta; lado = puntero = 0; }
             if (Math.abs(meta - giro) > 0.0006) { if (!agarre) giro += (meta - giro) * (1 - Math.exp(-dt * (lento && reloj ? 1.8 : 4.2))); sigue = true; } else giro = meta;
             if (Math.abs(metaAlto - alto) > 0.0006) { alto += (metaAlto - alto) * (1 - Math.exp(-dt * 9)); sigue = true; } else alto = metaAlto;
             if (Math.abs(puntero - lado) > 0.004) { lado += (puntero - lado) * (1 - Math.exp(-dt * 3)); sigue = true; }
             if (alba < 1) { inicio = inicio || t; alba = Math.min(1, (t - inicio) / 2300); sigue = true; }
             if (portada.getBoundingClientRect().bottom > 0) {
-                if (antes && alba === 1) {       // equipo lento: menos detalle y, si no alcanza, queda el plato sin 3D
+                if (antes && alba === 1 && !fija) {       // equipo lento: menos detalle y, si no alcanza, queda el plato sin 3D
                     lentos = cuanto > 42 ? lentos + 1 : Math.max(0, lentos - 0.5);
-                    if (lentos > 14) { lentos = 0; if (!escena.aliviar()) { apagar(); return; } }
+                    if (lentos > 14) { lentos = 0; if (!escena.aliviar()) aquietar(); }
                 }
                 // La entrada: el plato llega girando y frena. Y al subir la cámara, da un cuarto de vuelta.
                 escena.dibujar(giro - Math.pow(1 - alba, 3) * 1.6 + alto * escena.lugares * 0.16, alto, alba, lado);
+                if (fija && !medida) { medida = true; if (escena.esperar() > 3000) { apagar(); return; } }      // ni una quieta: el plato plano
                 acomodar();
             }
             antes = sigue ? t : 0;
@@ -105,6 +108,15 @@
             var largo = portada.offsetHeight - fijo.offsetHeight;
             metaAlto = largo > 40 ? Math.max(0, Math.min(1, (window.scrollY - portada.offsetTop) / largo * 1.12 - 0.04)) : 0;
         }
+        function aquietar() {
+            fija = true;
+            raiz.classList.remove('rd-sube');
+            fijo.classList.add('rd-fija');
+            alba = 1;
+            subir();
+            alto = metaAlto;
+            parar();
+        }
         function apagar() {
             if (escena) escena.soltar();
             escena = null;
@@ -129,9 +141,10 @@
                 raiz.classList.add('rd-luz');
                 puestos.forEach(function (p) { p.el.hidden = false; });
                 alba = window.scrollY > 80 ? 1 : 0;
+                if (quieto || escena.quieta) aquietar();
                 medir();
                 alto = metaAlto;
-                arrancar();
+                if (!fija) arrancar();
             }).catch(apagar);      // sin 3D (o foto de otro dominio): queda el plato visto desde arriba
         }
 
@@ -153,14 +166,14 @@
             if (!pausa) return;
             pausa.classList.toggle('rd-parado', !reloj);
             pausa.setAttribute('aria-label', reloj ? 'Detener el giro' : 'Que gire sola');
-            if (!escena) pausa.hidden = true;
+            if (!escena || fija) pausa.hidden = true;
         }
         if (pausa) pausa.addEventListener('click', function () { if (reloj) parar(); else { arrancar(); pasar(1); } });
         portada.querySelectorAll('[data-girar]').forEach(function (b) { b.addEventListener('click', function () { parar(); pasar(Number(b.dataset.girar)); }); });
 
         /* Con el dedo o el mouse: se agarra la mesa y se la hace girar */
         fijo.addEventListener('pointerdown', function (e) {
-            if (!escena || n < 2 || alto > 0.3 || e.button || e.target.closest('.rd-cartel, .rd-titular')) return;
+            if (!escena || fija || n < 2 || alto > 0.3 || e.button || e.target.closest('.rd-cartel, .rd-titular')) return;
             agarre = { x: e.clientX, y: e.clientY, giro: giro, movio: false, v: 0, t: e.timeStamp, id: e.pointerId };
         });
         window.addEventListener('pointermove', function (e) {

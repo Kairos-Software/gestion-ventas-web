@@ -78,6 +78,7 @@
             return { el: el, foto: el.querySelector('.at-vano img'), vano: el.querySelector('.at-vano'), placa: el.querySelector('.at-placa') };
         });
         var ultimo = tramos.length - 1, cam = 0, meta = 0, pedida = false, antes = 0, paso = 0, escena = null, alba = 1, inicio = 0, lado = 0, puntero = 0, lentos = 0;
+        var fija = false, pintada = false;      // sin placa de video: la escena se dibuja una vez por espacio, sin movimiento
         var cabe = window.matchMedia('(min-height: 34em)');    // la misma altura que pide base.html
         var enmarcada = raiz.classList.contains('at-enmarcada');
         var CADA = 7000, reloj = null, parado = !rec.hasAttribute('data-pasa') || quieto || !ultimo, encima = false, adentro = false, aLaVista = true;
@@ -87,7 +88,7 @@
             meta = Math.max(0, Math.min(ultimo, i));
             puntos.forEach(function (b, j) { if (j === meta) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
             if (numero) numero.textContent = meta + 1;
-            if (quieto) cam = meta;
+            if (quieto || fija) cam = meta;
             pedir();
             programar();
         }
@@ -108,7 +109,7 @@
                 if (!escena) return;
                 // Lo que está delante del muro se corre más rápido que el muro
                 if (t.vano && !t.el.classList.contains('at-espacio--lamina')) t.vano.style.transform = 'translate3d(' + (x * (escena.factorFoto - 1)).toFixed(2) + 'px,0,0)';
-                if (t.placa && !t.el.classList.contains('at-espacio--lamina')) t.placa.style.transform = 'translate3d(' + (x * (escena.factorPlaca - 1)).toFixed(2) + 'px,0,0)';
+                if (t.placa && !t.el.classList.contains('at-espacio--lamina')) t.placa.style.transform = 'translate3d(' + (x * (escena.factorPlaca - 1) + (t.corre ? t.corre[0] : 0)).toFixed(2) + 'px,' + (t.corre ? t.corre[1] : 0).toFixed(1) + 'px,0)';
                 // Los tabiques tapan el texto que les queda atrás
                 var izq = (i - 0.5 - cam) * paso, der = (i + 0.5 - cam) * paso;
                 izq = W / 2 + izq * (izq > 0 ? k : 1);
@@ -132,13 +133,17 @@
                     alba = 1 - Math.pow(1 - q, 3);
                     sigue = true;
                 }
-                if (escena.hornear(5)) sigue = true;
-                else if (antes) {       // equipo lento: menos detalle y, si no alcanza, queda el muro de CSS
+                if (escena.hornear(fija ? 14 : 5)) {
+                    sigue = true;
+                    if (fija && pintada) { antes = t; pedir(); return; }
+                } else if (antes && !fija) {       // equipo lento: menos detalle y, si no alcanza, queda el muro de CSS
                     lentos = cuanto > 42 ? lentos + 1 : Math.max(0, lentos - 0.5);
-                    if (lentos > 14) { lentos = 0; if (!escena.aliviar()) { apagar(); pedir(); return; } }
+                    if (lentos > 14) { lentos = 0; if (!escena.aliviar()) { fija = true; cam = meta; lado = puntero = 0; acomodar(); } }
                 }
                 // El sol avanza un poco de un espacio al otro, alrededor de la hora elegida
                 escena.dibujar(cam, Math.max(0, Math.min(1, hora + (ultimo ? cam / ultimo - 0.5 : 0) * 0.2)), alba, lado);
+                if (fija && !pintada && escena.esperar() > 3000) { apagar(); pedir(); return; }       // ni una quieta: quedan los muros de CSS
+                pintada = true;
             }
             antes = sigue ? t : 0;
             if (sigue) pedir();
@@ -146,6 +151,7 @@
         function medir() {
             if (!activo()) return;
             paso = fijo.clientWidth * 0.94;
+            pintada = false;
             if (escena) escena.construir(paso);
             pedir();
         }
@@ -156,7 +162,7 @@
             limpiar();
         }
         function limpiar() {
-            tramos.forEach(function (t) { t.el.style.clipPath = ''; t.el.removeAttribute('inert'); [t.el, t.vano, t.placa].forEach(function (e) { if (e) e.style.transform = e.style.translate = ''; }); });
+            tramos.forEach(function (t) { t.el.style.clipPath = ''; t.el.removeAttribute('inert'); [t.el, t.vano, t.placa].forEach(function (e) { if (e) e.style.transform = ''; }); });
         }
         // Teléfono acostado: no hay alto para el carrusel, los espacios se apilan. Al pararlo, vuelve.
         if (!enmarcada) cabe.addEventListener('change', function () {
@@ -177,7 +183,8 @@
                 fijo.insertBefore(escena.lienzo, fijo.firstChild);
                 escena.lienzo.addEventListener('webglcontextlost', function () { if (escena) apagar(); });
                 rec.classList.toggle('at-luz', activo());
-                alba = quieto || window.scrollY > 80 ? 1 : 0;
+                fija = escena.quieta;
+                alba = quieto || fija || window.scrollY > 80 ? 1 : 0;
                 medir();
             }).catch(function () { if (escena) apagar(); });      // sin 3D (o foto de otro dominio): queda el muro de CSS
         }
@@ -192,7 +199,7 @@
             clearTimeout(demora);
             demora = setTimeout(medir, 120);
         }).observe(fijo);
-        window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && escena) { puntero = e.clientX / window.innerWidth * 2 - 1; if (rec.getBoundingClientRect().bottom > 0) pedir(); } }, { passive: true });
+        window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && escena && !fija) { puntero = e.clientX / window.innerWidth * 2 - 1; if (rec.getBoundingClientRect().bottom > 0) pedir(); } }, { passive: true });
 
         // Los controles
         puntos.forEach(function (b) { b.addEventListener('click', function () { ir(Number(b.dataset.ir)); }); });

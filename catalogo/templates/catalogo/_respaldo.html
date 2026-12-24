@@ -1,0 +1,10 @@
+{% load estaticos %}<script>
+        // Navegadores viejos: no entienden parte del CSS (color-mix, inset, :has…) y la página se ve en blanco
+        // o encimada. Solo ellos bajan el respaldo, que les traduce el diseño. En los actuales no pasa nada.
+        (function (d, s) {
+            var va = function (p, v) { try { return v ? s.supports(p, v) : s.supports(p); } catch (e) { return false; } };
+            if (!s || !s.supports || !window.Promise || !window.fetch) return;
+            if (va('color', 'color-mix(in srgb, red 50%, blue)') && va('height', '1dvh') && va('width', '1cqw') && va('scale', '1') && va('inset', '0') && va('aspect-ratio', '1') && va('selector(:has(a))')) return;
+            var j = d.createElement('script'); j.src = "{% estatico 'catalogo/js/respaldo.js' %}"; j.async = false; d.head.appendChild(j);
+        })(document, window.CSS);
+    </script>

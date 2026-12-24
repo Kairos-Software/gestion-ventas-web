@@ -11,7 +11,10 @@ window.RondaEscena = function (fijo, puestos, texto, material) {
 
     var lienzo = document.createElement('canvas');
     lienzo.setAttribute('aria-hidden', 'true');
-    var render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    // Sin placa de video la dibuja el procesador: alcanza para una escena quieta, no para una que se mueve
+    var sonda = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }), quieta = !sonda;
+    if (sonda) { sonda = sonda.getExtension('WEBGL_lose_context'); if (sonda) sonda.loseContext(); }
+    var render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' });
     render.toneMapping = T.NoToneMapping;                    // el plato tiene que ser del color del negocio
     render.outputColorSpace = T.SRGBColorSpace;
     render.shadowMap.enabled = true;
@@ -31,7 +34,7 @@ window.RondaEscena = function (fijo, puestos, texto, material) {
     s.far = 8;
     escena.add(sol, ambiente);
 
-    var W = 1, H = 1, detalle = Math.min(window.devicePixelRatio || 1, 1.75), cuadroA, cuadroB, inclina;
+    var W = 1, H = 1, detalle = quieta ? 1 : Math.min(window.devicePixelRatio || 1, 1.75), cuadroA, cuadroB, inclina;
 
     function color(nombre) { return new T.Color(getComputedStyle(document.documentElement).getPropertyValue(nombre).trim()); }
 
@@ -280,6 +283,9 @@ window.RondaEscena = function (fijo, puestos, texto, material) {
     escribir();
     return {
         lienzo: lienzo,
+        quieta: quieta,
+        // Cuánto tarda en serio un cuadro: leer un punto obliga a terminar de dibujarlo
+        esperar: function () { var t = performance.now(), gl = render.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t; },
         encuadrar: encuadrar,
         dibujar: dibujar,
         lugar: lugar,

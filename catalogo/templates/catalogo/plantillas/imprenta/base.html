@@ -14,6 +14,7 @@
     <link rel="preload" href="{% estatico 'catalogo/fonts/archivo-latin-wdth.woff2' %}" as="font" type="font/woff2" crossorigin>
     <style>@font-face { font-family: "Archivo"; src: url("{% estatico 'catalogo/fonts/archivo-latin-wdth.woff2' %}") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }</style>
     <link rel="stylesheet" href="{% estatico 'catalogo/css/imprenta.css' %}">
+    {% include 'catalogo/_respaldo.html' %}
 </head>
 <body class="kc-imprenta">
     <a class="im-saltar" href="#kcCatalogo">Ir al contenido</a>

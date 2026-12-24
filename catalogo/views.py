@@ -905,7 +905,7 @@ class CatalogoHomeView(TemplateView):
              'url': '?' + _url_toggle(get, 'categoria', c.slug) + '#kcCatalogo', 'cantidad': c.num_productos}
             for c in categorias_qs
         ]
-        if plantilla in (PlantillaCatalogo.KINETIC, PlantillaCatalogo.EDITORIAL):     # un producto de cada categoría: en Ronda un platito, en Atrio una puerta
+        if plantilla in (PlantillaCatalogo.KINETIC, PlantillaCatalogo.EDITORIAL, PlantillaCatalogo.BENTO, PlantillaCatalogo.ALMACEN):     # un producto de cada categoría: en Ronda un platito, en Atrio una puerta, en Bento su círculo, en Almacén el mosaico de «Conocé»
             fotos = _fotos_de_categorias()
             for c in categorias:
                 c['foto'] = fotos.get(c['slug'], '')
@@ -1064,6 +1064,7 @@ class CatalogoHomeView(TemplateView):
         ctx['productos'] = productos
         ctx['paquetes'] = paquetes
         ctx['categorias'] = categorias
+        ctx['historia_mosaico'] = [c for c in categorias if c.get('foto')][:4] if plantilla == PlantillaCatalogo.ALMACEN else []
         ctx['tipos'] = tipos
         ctx['marcas'] = list(marcas)
         ctx['url_todas_categorias'] = '?' + _url_sin(get, 'categoria') + '#kcCatalogo'
@@ -1284,4 +1285,6 @@ class TiendaInstitucionalView(TemplateView):
                 productos__in=_productos_publicados_base()
             ).distinct().count()
             ctx['total_ofertas_activas'] = len(ofertas)
+        if _plantilla_activa(self.request) == PlantillaCatalogo.ALMACEN and not config.institucional_imagen:
+            ctx['fotos_portada'] = list(_fotos_de_categorias().values())[:4]     # sin foto propia, la portada muestra productos reales
         return ctx

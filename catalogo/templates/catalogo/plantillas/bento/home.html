@@ -108,7 +108,8 @@
     </a>
     {% for cat in categorias %}
     <a href="{{ cat.url }}" class="story {% if cat.activa %}active{% endif %}" title="{{ cat.nombre }}">
-      <div class="story-ring"><div class="story-ring-inner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg></div></div>
+      {# La foto de un producto de la categoría (la trae la vista); sin foto, su inicial #}
+      <div class="story-ring"><div class="story-ring-inner">{% if cat.foto %}<img src="{{ cat.foto }}" alt="" loading="lazy">{% else %}<span class="story-inicial">{{ cat.nombre|first|upper }}</span>{% endif %}</div></div>
       <div class="story-label">{{ cat.nombre }}</div>
     </a>
     {% endfor %}
@@ -187,19 +188,20 @@
 
 <div class="shell">
   {% if filtros_activos %}
-  <div style="display:flex; gap:8px; flex-wrap:wrap; padding:14px 0 0;">
+  <div class="chips">
     {% for f in filtros_activos %}
-      <a href="?{{ f.quitar }}" style="font-size:12px; background:var(--surface-2); border-radius:var(--r-pill); padding:5px 10px;">{{ f.etiqueta }} ✕</a>
+      <a href="?{{ f.quitar }}" class="chip" aria-label="Quitar filtro {{ f.etiqueta }}">{{ f.etiqueta }} <span aria-hidden="true">✕</span></a>
     {% endfor %}
   </div>
   {% endif %}
 
   {% if total_productos == 0 %}
-    <p style="text-align:center; padding:60px 0; color:var(--ink-faint);">No hay resultados para mostrar con estos filtros.</p>
+    <p class="sin-resultados">No hay resultados para mostrar con estos filtros.</p>
   {% endif %}
 
+  {# data-n: cuántas hay (máx. 4). Con pocas, las tarjetas se acuestan y llenan el ancho #}
   {% if mostrar_vidriera and ofertas_destacadas %}
-  <div class="flash" id="kcFlash">
+  <div class="flash" id="kcFlash" data-n="{{ ofertas_destacadas|length }}">
     <div class="rail-head">
       <div><span class="rail-eyebrow">Por tiempo limitado</span><div class="rail-title rail-title--ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 14h6l-1.5 8L19 10h-6l1.5-8z"/></svg>Ofertas de la semana</div></div>
       <a href="?seccion=ofertas#kcCatalogo" class="rail-link">Ver todas →</a>
@@ -237,13 +239,14 @@
     <div class="rail-head">
       <div><span class="rail-eyebrow">Lo más elegido</span><div class="rail-title">Destacados</div></div>
     </div>
-    <div class="destacados-row hide-scrollbar">
+    {# Compartimentos de una caja bento: el primero grande y el resto se reparte para llenar el ancho (data-n, máx. 4) #}
+    <div class="destacados-row" data-n="{{ destacados|length }}">
       {% for p in destacados %}
       <div class="destacado-card">
         <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="tile-media">
-          <span class="tile-tag tag-featured">Destacado</span>
+          <span class="tile-tags">{% if p.oferta_info %}<span class="tile-tag tag-offer">{{ p.oferta_info.badge }}</span>{% endif %}<span class="tile-tag tag-featured">Destacado</span></span>
           {% with portada=p.imagenes.first %}
-            {% if portada %}<img src="{{ portada.imagen.url }}" alt="{{ p.nombre }}" loading="lazy">{% endif %}
+            {% if portada %}<img src="{{ portada.imagen.url }}" alt="{{ p.nombre }}" loading="lazy">{% else %}<svg class="tile-sin-foto" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8L12 3.5L21 8V16L12 20.5L3 16V8Z"/><path d="M3 8L12 12.5L21 8M12 12.5V20.5"/></svg>{% endif %}
           {% endwith %}
         </a>
         <div class="tile-body">
@@ -286,13 +289,12 @@
     {% for p in productos %}
     <div class="tile">
       <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="tile-media">
-        {% if p.destacado %}<span class="tile-tag tag-featured">Destacado</span>{% endif %}
-        {% if p.oferta_info %}<span class="tile-tag tag-offer">{{ p.oferta_info.badge }}</span>{% elif p.es_nuevo %}<span class="tile-tag tag-new">Nuevo</span>{% endif %}
+        {% if p.destacado or p.oferta_info or p.es_nuevo %}<span class="tile-tags">{% if p.oferta_info %}<span class="tile-tag tag-offer">{{ p.oferta_info.badge }}</span>{% elif p.es_nuevo %}<span class="tile-tag tag-new">Nuevo</span>{% endif %}{% if p.destacado %}<span class="tile-tag tag-featured">Destacado</span>{% endif %}</span>{% endif %}
         {% with portada=p.imagenes.first %}
           {% if portada %}
             <img src="{{ portada.imagen.url }}" alt="{{ p.nombre }}" loading="lazy">
           {% else %}
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="margin:auto;"><path d="M3 8L12 3.5L21 8V16L12 20.5L3 16V8Z"/></svg>
+            <svg class="tile-sin-foto" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8L12 3.5L21 8V16L12 20.5L3 16V8Z"/><path d="M3 8L12 12.5L21 8M12 12.5V20.5"/></svg>
           {% endif %}
         {% endwith %}
       </a>
@@ -331,12 +333,12 @@
   </div>
 
   {% if mostrar_productos and paginas|length > 1 %}
-  <nav style="display:flex; justify-content:center; gap:6px; padding:10px 0 40px;">
-    {% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" class="icon-btn">‹</a>{% endif %}
+  <nav class="paginas" aria-label="Páginas del catálogo">
+    {% if pagina.has_previous %}<a href="{{ url_pagina_anterior }}" aria-label="Página anterior">‹</a>{% endif %}
     {% for p in paginas %}
-      <a href="{{ p.url }}" class="icon-btn" style="width:auto; padding:0 12px; {% if p.activa %}background:var(--indigo); color:#fff;{% endif %}">{{ p.numero }}</a>
+      <a href="{{ p.url }}"{% if p.activa %} class="activa" aria-current="page"{% endif %}>{{ p.numero }}</a>
     {% endfor %}
-    {% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" class="icon-btn">›</a>{% endif %}
+    {% if pagina.has_next %}<a href="{{ url_pagina_siguiente }}" aria-label="Página siguiente">›</a>{% endif %}
   </nav>
   {% endif %}
 </div>
@@ -377,7 +379,7 @@
     <div><span class="rail-eyebrow">Rinde más</span><div class="rail-title">Combos armados</div></div>
     {% if mostrar_vidriera and paquetes|length > 4 %}<a href="?seccion=paquetes" class="rail-link">Ver todos ({{ paquetes|length }}) →</a>{% endif %}
   </div>
-  <div class="combos-grid">
+  <div class="combos-grid" data-n="{% if mostrar_vidriera %}{{ paquetes_destacados|length }}{% else %}{{ paquetes|length }}{% endif %}">
     {% if mostrar_vidriera %}
       {% for pq in paquetes_destacados %}{% include 'catalogo/plantillas/bento/_combo_spot.html' %}{% endfor %}
     {% else %}

@@ -168,31 +168,34 @@
             en Paquetes) — mostrarlas acá era una ficha de "—" y "No" sin ningún
             dato real detrás. Solo se muestra lo que el combo sí tiene de verdad.
             {% endcomment %}
+            {% if producto.codigo or producto.codigo_barras %}
             <div class="kc-detalle-ficha">
                 <h3>Datos del combo</h3>
                 <div class="kc-detalle-specs">
-                    <div><span>Código</span><strong>{{ producto.codigo|default:"—" }}</strong></div>
-                    <div><span>Código de barras</span><strong>{{ producto.codigo_barras|default:"—" }}</strong></div>
+                    {% if producto.codigo %}<div><span>Código</span><strong>{{ producto.codigo }}</strong></div>{% endif %}
+                    {% if producto.codigo_barras %}<div><span>Código de barras</span><strong>{{ producto.codigo_barras }}</strong></div>{% endif %}
                 </div>
             </div>
+            {% endif %}
             {% else %}
+            {# Solo los datos cargados: una fila con "—" no le dice nada al cliente. Las 4 banderas de cuidado van siempre (un "No" también informa). #}
             <div class="kc-detalle-ficha">
                 <h3>Especificaciones</h3>
                 <div class="kc-detalle-specs">
-                    <div><span>Marca</span><strong>{{ producto.marca|default:"—" }}</strong></div>
-                    <div><span>Modelo</span><strong>{{ producto.modelo|default:"—" }}</strong></div>
-                    <div><span>Fabricante</span><strong>{{ producto.fabricante|default:"—" }}</strong></div>
-                    <div><span>Origen</span><strong>{{ producto.pais_origen|default:"—" }}</strong></div>
-                    <div><span>Tipo</span><strong>{{ producto.tipo.nombre|default:"—" }}</strong></div>
-                    <div><span>SKU</span><strong>{{ producto.sku|default:"—" }}</strong></div>
-                    <div><span>Código de barras</span><strong>{{ producto.codigo_barras|default:"—" }}</strong></div>
+                    {% if producto.marca %}<div><span>Marca</span><strong>{{ producto.marca }}</strong></div>{% endif %}
+                    {% if producto.modelo %}<div><span>Modelo</span><strong>{{ producto.modelo }}</strong></div>{% endif %}
+                    {% if producto.fabricante %}<div><span>Fabricante</span><strong>{{ producto.fabricante }}</strong></div>{% endif %}
+                    {% if producto.pais_origen %}<div><span>Origen</span><strong>{{ producto.pais_origen }}</strong></div>{% endif %}
+                    {% if producto.tipo %}<div><span>Tipo</span><strong>{{ producto.tipo.nombre }}</strong></div>{% endif %}
+                    {% if producto.sku %}<div><span>SKU</span><strong>{{ producto.sku }}</strong></div>{% endif %}
+                    {% if producto.codigo_barras %}<div><span>Código de barras</span><strong>{{ producto.codigo_barras }}</strong></div>{% endif %}
                     <div><span>Unidad</span><strong>{{ producto.get_unidad_medida_display }}</strong></div>
-                    <div><span>Contenido neto</span><strong>{% if producto.contenido_neto %}{{ producto.contenido_neto|floatformat:"-2" }}{% else %}—{% endif %}</strong></div>
-                    <div><span>Unidades por presentación</span><strong>{{ producto.unidades_por_presentacion|default:"—" }}</strong></div>
-                    <div><span>Peso</span><strong>{% if producto.peso_kg %}{{ producto.peso_kg|floatformat:"-2" }} kg{% else %}—{% endif %}</strong></div>
-                    <div><span>Alto</span><strong>{% if producto.alto_cm %}{{ producto.alto_cm|floatformat:"-2" }} cm{% else %}—{% endif %}</strong></div>
-                    <div><span>Ancho</span><strong>{% if producto.ancho_cm %}{{ producto.ancho_cm|floatformat:"-2" }} cm{% else %}—{% endif %}</strong></div>
-                    <div><span>Profundidad</span><strong>{% if producto.profundidad_cm %}{{ producto.profundidad_cm|floatformat:"-2" }} cm{% else %}—{% endif %}</strong></div>
+                    {% if producto.contenido_neto %}<div><span>Contenido neto</span><strong>{{ producto.contenido_neto|floatformat:"-2" }}</strong></div>{% endif %}
+                    {% if producto.unidades_por_presentacion %}<div><span>Unidades por presentación</span><strong>{{ producto.unidades_por_presentacion }}</strong></div>{% endif %}
+                    {% if producto.peso_kg %}<div><span>Peso</span><strong>{{ producto.peso_kg|floatformat:"-2" }} kg</strong></div>{% endif %}
+                    {% if producto.alto_cm %}<div><span>Alto</span><strong>{{ producto.alto_cm|floatformat:"-2" }} cm</strong></div>{% endif %}
+                    {% if producto.ancho_cm %}<div><span>Ancho</span><strong>{{ producto.ancho_cm|floatformat:"-2" }} cm</strong></div>{% endif %}
+                    {% if producto.profundidad_cm %}<div><span>Profundidad</span><strong>{{ producto.profundidad_cm|floatformat:"-2" }} cm</strong></div>{% endif %}
                     <div><span>Frágil</span><strong class="{% if producto.es_fragil %}kc-spec-si{% else %}kc-spec-no{% endif %}">{% if producto.es_fragil %}Sí{% else %}No{% endif %}</strong></div>
                     <div><span>Requiere refrigeración</span><strong class="{% if producto.requiere_refrigeracion %}kc-spec-si{% else %}kc-spec-no{% endif %}">{% if producto.requiere_refrigeracion %}Sí{% else %}No{% endif %}</strong></div>
                     <div><span>Peligroso / Hazmat</span><strong class="{% if producto.es_peligroso %}kc-spec-si{% else %}kc-spec-no{% endif %}">{% if producto.es_peligroso %}Sí{% else %}No{% endif %}</strong></div>
@@ -212,9 +215,11 @@
   <div class="rail-track hide-scrollbar">
     {% for p in relacionados %}
     <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="rail-card">
+      <span class="rail-card-media">
       {% with portada=p.imagenes.first %}
-        {% if portada %}<img src="{{ portada.imagen.url }}" alt="{{ p.nombre }}">{% endif %}
+        {% if portada %}<img src="{{ portada.imagen.url }}" alt="{{ p.nombre }}" loading="lazy">{% else %}<svg class="tile-sin-foto" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8L12 3.5L21 8V16L12 20.5L3 16V8Z"/><path d="M3 8L12 12.5L21 8M12 12.5V20.5"/></svg>{% endif %}
       {% endwith %}
+      </span>
       <div class="rail-card-body">
         <div class="rail-card-name">{{ p.nombre }}</div>
         <div class="rail-card-price">${{ p.oferta_info.precio_final|default:p.precio_venta|precio }}</div>

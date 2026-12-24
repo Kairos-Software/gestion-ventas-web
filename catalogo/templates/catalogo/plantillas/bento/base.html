@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>/* Televisores: la página se agranda (ver .kc-tv en la hoja) para leerse desde lejos */if(/SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android TV|GoogleTV|CrKey|AFT[A-Z]|Roku|VIDAA|Viera|AppleTV/i.test(navigator.userAgent))document.documentElement.classList.add('kc-tv');</script>
 <title>{% block title %}{{ empresa.nombre_comercial }}{% endblock %}</title>
 {% if empresa.logo %}
     <link rel="icon" type="image/png" href="{{ empresa.logo.url }}">
@@ -36,6 +37,7 @@
     }
 </style>
 {% block extra_css %}{% endblock %}
+    {% include 'catalogo/_respaldo.html' %}
 </head>
 <body class="kc-bento">
 
@@ -53,7 +55,7 @@
 
 <header class="topbar" id="kcTopbar">
   <div class="shell topbar-inner">
-    <a href="{% url 'catalogo:home' %}" class="brand">
+    <a href="{% url 'catalogo:home' %}" class="brand{% if not empresa.logo %} brand--sin-logo{% endif %}">
       <div class="brand-mark">
         {% if empresa.logo %}
           <img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}">
@@ -105,7 +107,7 @@
            acá ya no se repite, para no duplicar el mismo contenido en dos lugares. OJO al retomar Configuración
            para Bento: el sync en vivo del panel "Textos" (catalogo_online.js) apuntaba a #kcFooterSobreNosotros,
            que ya no existe en esta página — revisar a qué preview/nodo debe apuntar ese panel para Bento. -->
-      <div class="foot-brand-head">
+      <div class="foot-brand-head{% if not empresa.logo %} foot-brand-head--kaicart{% endif %}">
         <div class="foot-brand-mark">
           {% if empresa.logo %}
             <img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}">

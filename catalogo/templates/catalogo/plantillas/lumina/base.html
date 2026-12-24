@@ -19,6 +19,7 @@
         document.documentElement.classList.add('es-js');
         if (window.self !== window.top) document.documentElement.classList.add('es-enmarcada');
     </script>
+    {% include 'catalogo/_respaldo.html' %}
 </head>
 <body class="kc-estuche es-{{ armado.material|default:'cuero' }}">
     <a class="es-saltar" href="#kcCatalogo">Ir al contenido</a>

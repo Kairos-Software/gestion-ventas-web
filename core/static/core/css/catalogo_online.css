@@ -590,6 +590,7 @@ button.co-hueco-estuche { cursor: pointer; }
 .co-llave--fija { cursor: default; padding-left: 3.15rem; }
 .co-panel .config-row.co-llave-fila { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
 .co-llave-fila .config-row-desc { padding-left: 3.15rem; }
+.co-sin-placa:not([hidden]) { display: block; margin-top: 0.3rem; color: var(--text-primary); }
 .co-panel .config-row.co-parte { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0.75rem; }
 .co-panel .config-row.co-row-grid2 { gap: 0.9rem 1.1rem; }
 .co-parte:has(input[role="switch"]:not(:checked)) .form-control { opacity: 0.5; }

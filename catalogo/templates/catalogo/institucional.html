@@ -21,16 +21,16 @@
                 {% if config_catalogo.institucional_imagen %}
                     <img src="{{ config_catalogo.institucional_imagen.url }}" alt="" class="kc-inst-portada-img">
                 {% else %}
+                    {% if fotos_portada %}
+                    <div class="kc-inst-portada-mosaico" data-n="{{ fotos_portada|length }}" aria-hidden="true">
+                        {% for foto in fotos_portada %}<span class="kc-story-pieza-foto"><img src="{{ foto }}" alt=""></span>{% endfor %}
+                    </div>
+                    {% else %}
                     <div class="kc-inst-portada-fallback">
                         {% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="">{% endif %}
-                        <span>{{ empresa.nombre_comercial }}</span>
-                        <strong data-kc-count="{{ total_catalogo }}">{{ total_catalogo }}</strong>
-                        <small>productos publicados</small>
-                        <div class="kc-inst-portada-fallback-data">
-                            <span><b data-kc-count="{{ total_categorias }}">{{ total_categorias }}</b> categorías</span>
-                            {% if total_ofertas_activas %}<span><b data-kc-count="{{ total_ofertas_activas }}">{{ total_ofertas_activas }}</b> ofertas activas</span>{% endif %}
-                        </div>
+                        <strong class="kc-inst-portada-nombre">{{ empresa.nombre_comercial }}</strong>
                     </div>
+                    {% endif %}
                 {% endif %}
                 <div class="kc-inst-portada-media-caption">
                     <span>{{ empresa.nombre_comercial }}</span>
@@ -69,17 +69,17 @@
             {% endif %}
             <div class="kc-inst-destacados-grid">
             <div class="kc-destacado-card">
-                <span class="kc-destacado-num">01</span>
+                <span class="kc-destacado-num" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l2.4 1.7 2.9-.1.9 2.8 2.3 1.8-.9 2.8.9 2.8-2.3 1.8-.9 2.8-2.9-.1L12 21.2l-2.4-1.7-2.9.1-.9-2.8-2.3-1.8.9-2.8-.9-2.8 2.3-1.8.9-2.8 2.9.1z"/><path d="M8.6 12.2l2.3 2.3 4.6-4.8"/></svg></span>
                 <h3 id="kcDestacado1Titulo">{{ config_catalogo.destacado1_titulo|default:default_destacado1_titulo }}</h3>
                 <p id="kcDestacado1Texto">{{ config_catalogo.destacado1_texto|default:default_destacado1_texto }}</p>
             </div>
             <div class="kc-destacado-card">
-                <span class="kc-destacado-num">02</span>
+                <span class="kc-destacado-num" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l2.4 1.7 2.9-.1.9 2.8 2.3 1.8-.9 2.8.9 2.8-2.3 1.8-.9 2.8-2.9-.1L12 21.2l-2.4-1.7-2.9.1-.9-2.8-2.3-1.8.9-2.8-.9-2.8 2.3-1.8.9-2.8 2.9.1z"/><path d="M8.6 12.2l2.3 2.3 4.6-4.8"/></svg></span>
                 <h3 id="kcDestacado2Titulo">{{ config_catalogo.destacado2_titulo|default:default_destacado2_titulo }}</h3>
                 <p id="kcDestacado2Texto">{{ config_catalogo.destacado2_texto|default:default_destacado2_texto }}</p>
             </div>
             <div class="kc-destacado-card">
-                <span class="kc-destacado-num">03</span>
+                <span class="kc-destacado-num" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l2.4 1.7 2.9-.1.9 2.8 2.3 1.8-.9 2.8.9 2.8-2.3 1.8-.9 2.8-2.9-.1L12 21.2l-2.4-1.7-2.9.1-.9-2.8-2.3-1.8.9-2.8-.9-2.8 2.3-1.8.9-2.8 2.9.1z"/><path d="M8.6 12.2l2.3 2.3 4.6-4.8"/></svg></span>
                 <h3 id="kcDestacado3Titulo">{{ config_catalogo.destacado3_titulo|default:default_destacado3_titulo }}</h3>
                 <p id="kcDestacado3Texto">{{ config_catalogo.destacado3_texto|default:default_destacado3_texto }}</p>
             </div>

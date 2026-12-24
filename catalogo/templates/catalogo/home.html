@@ -27,11 +27,13 @@
                     </a>
                     <a href="?seccion=ofertas#kcCatalogo" class="kc-hero-cta kc-hero-cta--secondary">Ofertas de hoy &rarr;</a>
                 </div>
+                {% if total_productos %}
                 <div class="kc-hero-metrics" aria-label="Resumen del catálogo">
-                    <div><strong data-kc-count="{{ total_productos }}">{{ total_productos }}</strong><span>productos</span></div>
-                    <div><strong data-kc-count="{{ categorias|length }}">{{ categorias|length }}</strong><span>categorías</span></div>
-                    <div><strong data-kc-count="{{ marcas|length }}">{{ marcas|length }}</strong><span>marcas</span></div>
+                    <div><strong data-kc-count="{{ total_productos }}">{{ total_productos }}</strong><span>producto{{ total_productos|pluralize }}</span></div>
+                    {% if categorias %}<div><strong data-kc-count="{{ categorias|length }}">{{ categorias|length }}</strong><span>categoría{{ categorias|length|pluralize }}</span></div>{% endif %}
+                    {% if marcas %}<div><strong data-kc-count="{{ marcas|length }}">{{ marcas|length }}</strong><span>marca{{ marcas|length|pluralize }}</span></div>{% endif %}
                 </div>
+                {% endif %}
             </div>
             <div class="kc-hero-tilt-wrap" id="kcHeroTiltWrap">
                 <div class="kc-hero-float-chip kc-hero-float-chip--top" aria-hidden="true">
@@ -117,24 +119,29 @@
 
     {% if config_catalogo.mostrar_historia_en_home and config_catalogo.sobre_nosotros %}
     <section class="kc-home-story" aria-labelledby="kcHomeStoryTitle">
-        <div class="kc-home-story-visual">
+        <div class="kc-home-story-visual{% if historia_mosaico %} kc-home-story-visual--mosaico{% endif %}">
             <canvas id="kcStoryCanvas" aria-hidden="true"></canvas>
+            {% if historia_mosaico %}
+            <nav class="kc-story-mosaico" data-n="{{ historia_mosaico|length }}" aria-label="Categorías de la tienda">
+                {% for cat in historia_mosaico %}
+                <a href="{{ cat.url }}" class="kc-story-pieza">
+                    <span class="kc-story-pieza-foto"><img src="{{ cat.foto }}" alt="" loading="lazy"></span>
+                    <span class="kc-story-pieza-nombre">{{ cat.nombre }} <span aria-hidden="true">→</span></span>
+                </a>
+                {% endfor %}
+            </nav>
+            {% else %}
             <div class="kc-home-story-orbit" aria-hidden="true"></div>
             <div class="kc-home-story-brand">
                 {% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="">{% endif %}
-                <strong data-kc-count="{{ total_productos }}">{{ total_productos }}</strong>
-                <span>productos publicados</span>
+                <strong class="kc-home-story-nombre">{{ empresa.nombre_comercial }}</strong>
             </div>
+            {% endif %}
         </div>
         <div class="kc-home-story-copy">
             <span class="kc-home-story-eyebrow">Sobre nosotros</span>
             <h2 id="kcHomeStoryTitle">Conocé {{ empresa.nombre_comercial }}</h2>
             <p>{{ config_catalogo.sobre_nosotros|linebreaksbr }}</p>
-            <div class="kc-home-story-stats" aria-label="Datos de la tienda">
-                <span><b data-kc-count="{{ total_productos }}">{{ total_productos }}</b> productos</span>
-                <span><b data-kc-count="{{ categorias|length }}">{{ categorias|length }}</b> categorías</span>
-                <span><b data-kc-count="{{ marcas|length }}">{{ marcas|length }}</b> marcas</span>
-            </div>
             <a href="{% url 'catalogo:institucional' %}">Conocer la tienda <span>→</span></a>
         </div>
     </section>
@@ -253,7 +260,7 @@
                 <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 11-13h-7l1-7z"/></svg></span>Ofertas del momento</h2>
             </div>
             <div class="kc-carrusel" data-carrusel>
-                <div class="kc-flash-row">
+                <div class="kc-flash-row" data-n="{{ ofertas_destacadas_amplio|length }}">
                     {% for p in ofertas_destacadas_amplio %}
                     <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="kc-flash-card">
                         <div class="kc-flash-media">
@@ -433,9 +440,8 @@
                             {% endif %}
                         {% endwith %}
                         <div class="kc-card-badges">
-                            {% if p.oferta_info %}<span class="kc-badge-oferta">{{ p.oferta_info.badge }}</span>{% endif %}
+                            {% if p.oferta_info %}<span class="kc-badge-oferta">{{ p.oferta_info.badge }}</span>{% elif p.es_nuevo %}<span class="kc-badge kc-badge--nuevo">Nuevo</span>{% endif %}
                             {% if p.destacado %}<span class="kc-badge kc-badge--destacado">Destacado</span>{% endif %}
-                            {% if p.es_nuevo %}<span class="kc-badge kc-badge--nuevo">Nuevo</span>{% endif %}
                         </div>
                         {% if p.estado == 'agotado' or p.stock_actual <= 0 and p.gestiona_stock %}
                             <span class="kc-badge-stock">Sin stock</span>
@@ -614,7 +620,7 @@
     <section class="kc-sec-vidriera">
         <div class="kc-sec-head"><h2>Destacados</h2><span class="kc-sec-sub">los que nunca faltan</span></div>
         <div class="kc-carrusel" data-carrusel>
-        <div class="kc-feat-row">
+        <div class="kc-feat-row" data-n="{{ destacados_amplio|length }}">
             {% for p in destacados_amplio %}
             <div class="kc-feat-card">
                 <a href="{% url 'catalogo:producto_detalle' p.pk %}" class="kc-feat-media {% if not p.imagenes.all %}kc-card-img--vacia{% endif %}">
@@ -681,7 +687,7 @@
             {% if paquetes|length > 4 %}<a href="?seccion=paquetes" class="kc-sec-vertodos">Ver todos ({{ paquetes|length }})</a>{% endif %}
         </div>
         <div class="kc-carrusel" data-carrusel>
-        <div class="kc-combo-row">
+        <div class="kc-combo-row" data-n="{{ paquetes_destacados_amplio|length }}">
             {% for pq in paquetes_destacados_amplio %}
             <div class="kc-combo-card">
                 <a href="{% url 'catalogo:producto_detalle' pq.pk %}" class="kc-combo-top">

@@ -20,7 +20,10 @@ window.AtrioEscena = function (fijo, espacios) {
 
     var lienzo = document.createElement('canvas');
     lienzo.setAttribute('aria-hidden', 'true');
-    var render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    // Sin placa de video la dibuja el procesador: alcanza para una escena quieta, no para una que se mueve
+    var sonda = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }), quieta = !sonda;
+    if (sonda) { sonda = sonda.getExtension('WEBGL_lose_context'); if (sonda) sonda.loseContext(); }
+    var render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     render.toneMapping = T.NoToneMapping;                    // los muros tienen que ser exactamente del color del negocio
     render.outputColorSpace = T.SRGBColorSpace;
     render.shadowMap.enabled = true;
@@ -34,7 +37,7 @@ window.AtrioEscena = function (fijo, espacios) {
     sol.shadow.normalBias = 0.012;
     escena.add(sol, sol.target);
 
-    var W, H, U, ancho, paso, ojo, cajas, mallas, horno, detalle = Math.min(window.devicePixelRatio || 1, 1.75);
+    var W, H, U, ancho, paso, ojo, cajas, mallas, horno, detalle = quieta ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
 
     /* ── Los materiales ─────────────────────────────────────────────── */
     function revoque(color) {
@@ -240,7 +243,7 @@ window.AtrioEscena = function (fijo, espacios) {
                     medio = Math.min(medio, r.w / U / factor(PIE_FRENTE) / 2 * 1.02);
                     caja(i, [px - medio, 0, PIE_ATRAS], [px + medio, py, PIE_FRENTE], par ? color.cal : color.muro, null, 0.11);
                     // El precio va escrito en el medio del frente del pie
-                    if (placa) placa.style.translate = ((px - cx) * U * factor(PIE_FRENTE) + W / 2 - placa.offsetLeft - placa.offsetWidth / 2).toFixed(1) + 'px ' + (H / 2 - (py / 2 - ojo) * U * factor(PIE_FRENTE) - placa.offsetTop - placa.offsetHeight / 2).toFixed(1) + 'px';
+                    if (placa) e.corre = [(px - cx) * U * factor(PIE_FRENTE) + W / 2 - placa.offsetLeft - placa.offsetWidth / 2, H / 2 - (py / 2 - ojo) * U * factor(PIE_FRENTE) - placa.offsetTop - placa.offsetHeight / 2];
                     // Sobre un muro muy oscuro el producto no se vería: atrás se abre un hueco claro.
                     if (claridad(muro) < 0.1) vano = { x0: cx + (r.x - W / 2) / U, x1: cx + (r.x + r.w - W / 2) / U, y0: Y(r.y + r.h) - 0.1, y1: Y(r.y) + 0.06, hondo: 0.4, fondo: color.cal };
                 }
@@ -295,6 +298,9 @@ window.AtrioEscena = function (fijo, espacios) {
 
     return {
         lienzo: lienzo,
+        quieta: quieta,
+        // Cuánto tarda en serio un cuadro: leer un punto obliga a terminar de dibujarlo
+        esperar: function () { var t = performance.now(), gl = render.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t; },
         construir: construir,
         dibujar: dibujar,
         hornear: hornear,

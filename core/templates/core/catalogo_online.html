@@ -135,6 +135,7 @@
                         <div class="config-row co-llave-fila">
                             <label class="co-llave"><input type="checkbox" role="switch" id="idCatalogoImprentaRevista3d" {% if configuracion_catalogo.imprenta_revista_3d %}checked{% endif %}><span>La revista se abre en 3D al bajar</span></label>
                             <span class="config-row-desc">Apagado, queda solo la tapa, quieta.</span>
+                            <span class="config-row-desc co-sin-placa" data-sin-placa hidden>En esta computadora el navegador no usa la placa de video: vas a ver solo la tapa. En los demás equipos se mueve normal.</span>
                         </div>
                     </div>
                     <div class="config-section" data-mira=".im-titulo--catalogo">
@@ -197,6 +198,7 @@
                         <div class="config-row co-llave-fila">
                             <label class="co-llave"><input type="checkbox" role="switch" id="idCatalogoKineticGiro3d" {% if configuracion_catalogo.kinetic_giro_3d %}checked{% endif %}><span>Plato en 3D</span></label>
                             <span class="config-row-desc">Apagado, se ve desde arriba, quieto, y los productos pasan con las flechas.</span>
+                            <span class="config-row-desc co-sin-placa" data-sin-placa hidden>En esta computadora el navegador no usa la placa de video: vas a ver el plato en 3D pero quieto. En los demás equipos se mueve normal.</span>
                         </div>
                         <div class="config-row co-armador co-solo-3d">
                             <div class="co-dos" role="radiogroup" aria-label="Cómo gira">{% for codigo, nombre in armado.giros %}
@@ -655,6 +657,7 @@
                         <div class="config-row co-llave-fila">
                             <label class="co-llave"><input type="checkbox" role="switch" id="idCatalogoEditorialRecorrido3d" {% if configuracion_catalogo.editorial_recorrido_3d %}checked{% endif %}><span>Muros en 3D</span></label>
                             <span class="config-row-desc">Apagado, los muros se dibujan planos y la página carga más liviana.</span>
+                            <span class="config-row-desc co-sin-placa" data-sin-placa hidden>En esta computadora el navegador no usa la placa de video: vas a ver los muros en 3D pero quietos. En los demás equipos se mueve normal.</span>
                         </div>
                     </div>
                     <div class="config-section">

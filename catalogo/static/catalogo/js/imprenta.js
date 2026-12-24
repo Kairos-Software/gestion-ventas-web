@@ -440,6 +440,7 @@
         clearTimeout(espera);
         espera = setTimeout(ajustarTodo, 120);
     });
+    window.addEventListener('catalogo:respaldo', ajustarTodo);   // navegador viejo: recién ahora tiene el diseño puesto (respaldo.js)
 
     /* ── Láminas ──────────────────────────────────────────────────────── */
     // La letra une el recorte con su renglón: al pasar por uno se marca el otro.

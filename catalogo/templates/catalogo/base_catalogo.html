@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>/* Televisores: la página se agranda (ver .kc-tv en la hoja) para leerse desde lejos */if(/SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android TV|GoogleTV|CrKey|AFT[A-Z]|Roku|VIDAA|Viera|AppleTV/i.test(navigator.userAgent))document.documentElement.classList.add('kc-tv');</script>
     <title>{% block title %}{{ empresa.nombre_comercial }}{% endblock %}</title>
     {% if empresa.logo %}
         <link rel="icon" type="image/png" href="{{ empresa.logo.url }}">
@@ -22,12 +23,13 @@
         }
     </style>
     {% block extra_css %}{% endblock %}
+    {% include 'catalogo/_respaldo.html' %}
 </head>
 <body>
 
     <header class="kc-header" id="kcHeader">
         <div class="kc-header-inner">
-            <a href="{% url 'catalogo:home' %}" class="kc-brand">
+            <a href="{% url 'catalogo:home' %}" class="kc-brand{% if not empresa.logo %} kc-brand--sin-logo{% endif %}">
                 {% if empresa.logo %}
                     <img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre_comercial }}" class="kc-brand-logo">
                 {% else %}

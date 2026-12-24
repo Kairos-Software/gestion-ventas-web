@@ -969,3 +969,322 @@ footer.kc-bento-footer .foot-bottom{ max-width:1320px; margin:36px auto 0; paddi
   .kc-bento .tile-price,
   .kc-bento .tile-price-off{ font-size:13px; }
 }
+
+/* ================= Segunda pasada (21/12/2026) =================
+   La portada no se toca. Del resto, una sola idea tomada del nombre: una
+   caja bento es una bandeja con compartimentos. Cada sección es una
+   bandeja (superficie con borde fino) y lo que contiene va en
+   compartimentos que llenan el ancho, sin huecos a la derecha.
+   Va al final para ganar por cascada; trae sus propios cortes de pantalla. */
+
+/* ---- Fotos: el fondo blanco de la foto se funde con el compartimento ---- */
+html:not([data-theme="dark"]) .kc-bento :is(.tile-media, .flash-media, .kc-galeria-principal, .kc-thumb, .rail-card-media, .search-dropdown-img, .kc-drawer-item-img, .story-ring-inner) img{ mix-blend-mode:multiply; }
+.kc-bento .tile-media{ display:flex; align-items:center; justify-content:center; color:var(--ink-faint); }
+.kc-bento .tile-sin-foto{ opacity:.55; }
+
+/* ---- Etiquetas: en fila, nunca una encima de otra ---- */
+.kc-bento .tile-tags{ position:absolute; top:10px; left:10px; right:10px; z-index:2; display:flex; flex-wrap:wrap; gap:5px; pointer-events:none; }
+.kc-bento .tile-tags .tile-tag{ position:static; }
+.kc-bento .tile-tag{ letter-spacing:.01em; box-shadow:0 1px 2px rgba(23,25,39,.12); }
+
+/* ---- Títulos de sección: un escalón más grandes ---- */
+.kc-bento .rail-title{ font-size:clamp(19px,1.9vw,24px); letter-spacing:-.015em; }
+.kc-bento .rail-head{ margin-bottom:18px; }
+.kc-bento .rail-link{ display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:var(--r-pill); border:1.5px solid var(--line); background:var(--surface); color:var(--ink); }
+.kc-bento .rail-link:hover{ border-color:var(--ink); }
+
+/* ---- Confianza: una bandeja con tres compartimentos ---- */
+.kc-bento .trust{ gap:0; padding:0; margin-top:18px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; }
+.kc-bento .trust-item{ border-radius:0; padding:16px 20px; }
+.kc-bento .trust-item + .trust-item{ border-left:1px dashed var(--line); }
+.kc-bento .trust-ic{ width:40px; height:40px; border-radius:12px; }
+.kc-bento .trust-item:nth-child(1) .trust-ic{ background:var(--lime-soft); color:var(--lime-dark); }
+.kc-bento .trust-item:nth-child(2) .trust-ic{ background:var(--amber-soft); color:var(--amber-dark); }
+.kc-bento .trust-item:nth-child(3) .trust-ic{ background:var(--indigo-soft); color:var(--indigo); }
+html[data-theme="dark"] .kc-bento .trust-item :is(.trust-ic){ color:#fff; }
+
+/* ---- Categorías: cada círculo con la foto de un producto suyo ---- */
+.kc-bento .story-ring{ width:68px; height:68px; }
+.kc-bento .story-ring-inner{ background:var(--surface-2); overflow:hidden; }
+.kc-bento .story-ring-inner img{ width:100%; height:100%; object-fit:contain; padding:9px; transition:transform .25s; }
+.kc-bento .story:hover .story-ring-inner img{ transform:scale(1.08); }
+.kc-bento .story-inicial{ font-family:var(--f-display); font-weight:700; font-size:24px; color:var(--indigo); }
+html[data-theme="dark"] .kc-bento .story-inicial{ color:#fff; }
+.kc-bento .story:not(.active) .story-ring{ opacity:1; }
+.kc-bento .story:hover:not(.active) .story-ring{ background:color-mix(in srgb, var(--lime) 55%, var(--line)); }
+
+/* ---- Barra de orden y filtros ---- */
+.kc-bento .sort-select,
+.kc-bento .filter-fab{ min-height:40px; border-radius:var(--r-pill); padding-left:14px; padding-right:14px; }
+.kc-bento .filter-fab:hover,
+.kc-bento .sort-select:hover{ border-color:var(--ink-faint); }
+.kc-bento .chips{ display:flex; gap:8px; flex-wrap:wrap; padding:14px 0 0; }
+.kc-bento .chip{ display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 13px; border-radius:var(--r-pill); background:var(--lime-soft); color:var(--lime-dark); font-size:12.5px; font-weight:600; }
+.kc-bento .chip:hover{ background:color-mix(in srgb, var(--lime) 24%, var(--surface)); }
+.kc-bento .sin-resultados{ text-align:center; padding:60px 0; color:var(--ink-faint); }
+
+/* ---- Grilla del catálogo ---- */
+.kc-bento .tile{ border-color:var(--line-soft); }
+.kc-bento .tile-media{ margin:8px 8px 0; border-radius:calc(var(--r-lg) - 6px); }
+.kc-bento .tile-body{ padding:12px 14px 14px; }
+.kc-bento .tile-price,
+.kc-bento .tile-price-off{ font-size:15.5px; letter-spacing:-.02em; }
+.kc-bento .tile-agregar button,
+.kc-bento .tile-agregar--opciones{ min-height:40px; border-radius:var(--r-pill); }
+.kc-bento .tile-agregar--opciones{ display:flex; align-items:center; justify-content:center; background:var(--surface); color:var(--ink); border:1.5px solid var(--line); }
+.kc-bento .tile-agregar--opciones:hover{ background:var(--surface-2); border-color:var(--ink-faint); }
+
+/* ---- Ofertas: bandeja índigo; con pocas, las tarjetas se acuestan ---- */
+.kc-bento .flash{ position:relative; overflow:hidden; }
+.kc-bento .flash::before{ content:''; position:absolute; right:-80px; top:-120px; width:320px; height:320px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--lime) 32%, transparent), transparent 70%); pointer-events:none; }
+.kc-bento .flash > *{ position:relative; }
+.kc-bento .flash .rail-link{ border-color:rgba(255,255,255,.25); background:transparent; color:#fff; }
+.kc-bento .flash .rail-link:hover{ border-color:#fff; }
+.kc-bento .flash-card{ display:flex; flex-direction:column; border-radius:var(--r-md); }
+.kc-bento .flash-media{ margin:6px 6px 0; border-radius:calc(var(--r-md) - 4px); overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.kc-bento .flash-body{ flex:1; display:flex; flex-direction:column; }
+.kc-bento .flash-prices{ margin-top:auto; }
+@media (min-width:1000px){
+  .kc-bento .flash{ display:grid; grid-template-columns:220px minmax(0,1fr); gap:24px; padding:28px; }
+  .kc-bento .flash .rail-head{ flex-direction:column; align-items:flex-start; justify-content:space-between; margin:0; }
+  .kc-bento .flash .rail-title{ font-size:26px; line-height:1.1; }
+  .kc-bento .flash-row{ display:grid; grid-template-columns:repeat(var(--n,4), minmax(0,1fr)); gap:14px; overflow:visible; }
+  .kc-bento .flash[data-n="1"]{ --n:1; } .kc-bento .flash[data-n="2"]{ --n:2; } .kc-bento .flash[data-n="3"]{ --n:3; }
+  .kc-bento .flash:is([data-n="1"],[data-n="2"],[data-n="3"]) .flash-card{ flex-direction:row; align-items:stretch; }
+  .kc-bento .flash:is([data-n="1"],[data-n="2"],[data-n="3"]) .flash-media{ flex:0 0 46%; aspect-ratio:auto; margin:6px 0 6px 6px; min-height:180px; }
+  .kc-bento .flash:is([data-n="1"],[data-n="2"],[data-n="3"]) .flash-body{ padding:18px 18px 16px; justify-content:center; }
+  .kc-bento .flash:is([data-n="1"],[data-n="2"],[data-n="3"]) .flash-name{ font-family:var(--f-display); font-size:16px; min-height:0; margin-bottom:14px; }
+  .kc-bento .flash:is([data-n="1"],[data-n="2"],[data-n="3"]) .flash-new{ font-size:20px; }
+  .kc-bento .flash[data-n="1"] .flash-media{ flex-basis:34%; }
+}
+
+/* ---- Destacados: compartimentos de distinto tamaño que llenan la caja ----
+   Hay como mucho 4 (la vista corta en 4). El primero es el grande; el resto
+   se acomoda según cuántos haya para no dejar huecos. */
+.kc-bento .destacados-row{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row dense; gap:14px; overflow:visible; padding:0; }
+.kc-bento .destacado-card{ flex:none; min-width:0; border-color:var(--line-soft); }
+.kc-bento .destacado-card .tile-media{ aspect-ratio:4/3; }
+.kc-bento .destacado-card:first-child{ grid-column:span 2; grid-row:span 2; }
+.kc-bento .destacado-card:first-child .tile-media{ aspect-ratio:auto; flex:1; min-height:240px; }
+.kc-bento .destacado-card:first-child .tile-body{ padding:16px 20px 20px; }
+.kc-bento .destacado-card:first-child .tile-name{ font-family:var(--f-display); font-size:clamp(17px,1.6vw,22px); font-weight:700; line-height:1.2; }
+.kc-bento .destacado-card:first-child :is(.tile-price, .tile-price-off){ font-size:clamp(18px,1.7vw,24px); }
+.kc-bento .destacado-card:first-child .tile-agregar{ max-width:320px; }
+/* acostada: foto a la izquierda, datos a la derecha */
+
+.kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4),
+.kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child){ grid-column:span 2; flex-direction:row; }
+.kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4) .tile-media,
+.kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child) .tile-media{ flex:0 0 44%; aspect-ratio:auto; margin:8px 0 8px 8px; min-height:170px; }
+.kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4) .tile-body,
+.kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child) .tile-body{ justify-content:center; padding:16px 18px; }
+.kc-bento .destacados-row[data-n="2"] .destacado-card{ grid-column:span 2; grid-row:span 2; }
+.kc-bento .destacados-row[data-n="2"] .destacado-card .tile-media{ aspect-ratio:4/3; flex:none; }
+.kc-bento .destacados-row[data-n="1"] .destacado-card{ grid-column:1 / -1; grid-row:auto; flex-direction:row; }
+.kc-bento .destacados-row[data-n="1"] .destacado-card .tile-media{ flex:0 0 46%; aspect-ratio:16/10; margin:8px 0 8px 8px; }
+.kc-bento .destacados-row[data-n="1"] .destacado-card .tile-body{ justify-content:center; padding:24px 28px; }
+
+/* ---- Combos: acostados, llenan el ancho con 1, 2, 3 o 4 ---- */
+.kc-bento .combos-section{ border-top:none; }
+.kc-bento .combos-grid{ grid-template-columns:repeat(auto-fit, minmax(min(100%,340px),1fr)); gap:14px; }
+.kc-bento .combo-spot{ display:grid; grid-template-columns:minmax(0,42%) minmax(0,1fr); border-radius:var(--r-lg); border-color:var(--line-soft); }
+.kc-bento .combo-spot-media{ aspect-ratio:auto; min-height:100%; margin:8px 0 8px 8px; border-radius:calc(var(--r-lg) - 6px); }
+.kc-bento .combo-spot-media > img{ position:absolute; inset:0; object-fit:cover; }
+.kc-bento .combo-spot-media .tile-collage{ position:absolute; inset:0; }
+.kc-bento .combo-spot-body{ padding:16px 16px 16px 18px; }
+.kc-bento .combo-spot-body .tile-name{ font-size:16px; line-height:1.25; }
+.kc-bento .combo-spot-body .tile-includes{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; line-height:1.45; }
+.kc-bento .combo-final{ font-size:18px; letter-spacing:-.02em; }
+.kc-bento .combo-spot .tile-agregar{ margin-top:auto; }
+.kc-bento .combo-spot-body{ min-height:100%; }
+
+/* ---- Páginas ---- */
+.kc-bento .paginas{ display:flex; justify-content:center; flex-wrap:wrap; gap:6px; padding:6px 0 44px; }
+.kc-bento .paginas a{ min-width:44px; height:44px; padding:0 12px; border-radius:var(--r-pill); display:flex; align-items:center; justify-content:center; border:1.5px solid var(--line); background:var(--surface); font-family:var(--f-mono); font-weight:600; font-size:13.5px; color:var(--ink-soft); }
+.kc-bento .paginas a:hover{ border-color:var(--ink-faint); color:var(--ink); }
+.kc-bento .paginas a.activa{ background:var(--indigo); border-color:var(--indigo); color:#fff; }
+
+/* ---- Historia en la home: con la comilla grande al costado ---- */
+.kc-bento .tm-historia{ position:relative; overflow:hidden; }
+.kc-bento .tm-historia::after{ content:''; position:absolute; left:-140px; bottom:-200px; width:420px; height:420px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--lime) 20%, transparent), transparent 70%); pointer-events:none; }
+.kc-bento .tm-historia-inner{ z-index:1; }
+
+/* ---- Pie: la misma caja, con un compartimento por tema ---- */
+footer.kc-bento-footer{ padding-top:22px; margin-top:28px; }
+footer.kc-bento-footer .foot-grid{ gap:12px; }
+footer.kc-bento-footer .foot-col{ background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.09); border-radius:var(--r-lg); padding:24px 26px; }
+footer.kc-bento-footer .foot-col--brand{ max-width:none; display:flex; flex-direction:column; align-items:flex-start; }
+footer.kc-bento-footer .foot-brand-head b{ font-size:17px; }
+footer.kc-bento-footer .foot-links a{ display:inline-flex; min-height:28px; align-items:center; }
+footer.kc-bento-footer .foot-bottom{ margin-top:12px; border-top:none; }
+
+/* ---- Ficha de producto ---- */
+.kc-bento .kc-galeria-principal{ background:var(--surface-2); }
+.kc-bento .kc-thumb{ background:var(--surface-2); }
+.kc-bento .kc-detalle-agregar button{ min-height:52px; border-radius:var(--r-pill); font-size:15px; }
+.kc-bento .rail-card{ display:flex; flex-direction:column; border-radius:var(--r-lg); border-color:var(--line-soft); }
+.kc-bento .rail-card-media{ display:flex; align-items:center; justify-content:center; aspect-ratio:1; margin:6px 6px 0; border-radius:calc(var(--r-lg) - 6px); background:var(--surface-2); overflow:hidden; color:var(--ink-faint); }
+.kc-bento .rail-card-media img{ width:100%; height:100%; aspect-ratio:auto; background:none; object-fit:contain; }
+.kc-bento .rail-card-body{ flex:1; display:flex; flex-direction:column; }
+.kc-bento .rail-card-price{ margin-top:auto; }
+
+/* ---- La tienda ---- */
+.kc-bento .tm-tile--grande.tm-tile--num::before{ content:none; }
+.kc-bento .tm-tile--grande.tm-tile--num{ justify-content:space-between; background:var(--indigo); border-color:var(--indigo); color:#fff; }
+.kc-bento .tm-tile--grande.tm-tile--num .tm-eyebrow{ color:#d7ff8f; }
+.kc-bento .tm-tile--grande.tm-tile--num h3{ font-size:clamp(20px,2.2vw,28px); line-height:1.15; color:#fff; }
+.kc-bento .tm-tile--grande.tm-tile--num p{ color:rgba(255,255,255,.78); font-size:14px; max-width:34ch; }
+.kc-bento .tm-tile:not(.tm-tile--grande) .tm-eyebrow{ display:none; }
+.kc-bento .inst-info{ align-items:start; }
+
+/* ---- Tablet ---- */
+@media (max-width:999px){
+  .kc-bento .flash-row{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(150px,210px); }
+}
+
+/* ---- Celular ---- */
+@media (max-width:700px){
+  .kc-bento .trust{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); overflow:hidden; padding:0; margin-top:14px; border-radius:var(--r-md); }
+  .kc-bento .trust-item{ flex:none; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:14px 8px; border:none; background:none; }
+  .kc-bento .trust-item + .trust-item{ border-left:1px dashed var(--line); }
+  .kc-bento .trust-item small{ display:none; }
+  .kc-bento .trust-item strong{ font-size:11.5px; line-height:1.25; margin:0; }
+  .kc-bento .trust-ic{ width:36px; height:36px; }
+
+  .kc-bento .story-ring{ width:60px; height:60px; }
+  .kc-bento .story-ring-inner img{ padding:7px; }
+
+  .kc-bento .result-count{ flex-basis:auto; }
+  .kc-bento .subbar-inner{ flex-wrap:nowrap; }
+  .kc-bento .subbar-right{ width:auto; margin-left:auto; }
+  .kc-bento .subbar-right form{ flex:none; }
+  .kc-bento .sort-select{ width:auto; max-width:9.5em; }
+
+  .kc-bento .tile-media{ margin:6px 6px 0; }
+  .kc-bento .tile-body{ padding:10px 10px 11px; }
+  .kc-bento .tile-tags{ top:7px; left:7px; right:7px; gap:4px; }
+  .kc-bento .tile-tag{ font-size:9px; padding:3px 7px; }
+  .kc-bento .tile-price,
+  .kc-bento .tile-price-off{ font-size:14px; }
+
+  .kc-bento .rail-link{ min-height:36px; padding:0 12px; font-size:12px; }
+
+  .kc-bento .destacados-row{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .kc-bento .destacado-card:first-child{ grid-column:1 / -1; grid-row:auto; }
+  .kc-bento .destacado-card:first-child .tile-media{ flex:none; aspect-ratio:4/3; min-height:0; }
+  .kc-bento .destacado-card:first-child .tile-body{ padding:12px 14px 14px; }
+  .kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child){ grid-column:auto; flex-direction:column; }
+  .kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child) .tile-media{ flex:none; aspect-ratio:4/3; margin:6px 6px 0; min-height:0; }
+  .kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child) .tile-body{ padding:10px; justify-content:flex-start; }
+  .kc-bento .destacados-row[data-n="2"] .destacado-card:nth-child(2){ grid-column:1 / -1; grid-row:auto; flex-direction:row; }
+  .kc-bento .destacados-row[data-n="2"] .destacado-card:nth-child(2) .tile-media{ flex:0 0 42%; aspect-ratio:auto; margin:6px 0 6px 6px; }
+  .kc-bento .destacados-row[data-n="2"] .destacado-card:nth-child(2) .tile-body{ justify-content:center; }
+  .kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4) .tile-media{ flex-basis:42%; margin:6px 0 6px 6px; min-height:130px; }
+  .kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4) .tile-body{ padding:12px; }
+  .kc-bento .destacados-row[data-n="1"] .destacado-card{ flex-direction:column; }
+  .kc-bento .destacados-row[data-n="1"] .destacado-card .tile-media{ flex:none; margin:6px 6px 0; }
+  .kc-bento .destacados-row[data-n="1"] .destacado-card .tile-body{ padding:14px; }
+
+  .kc-bento .combo-spot{ grid-template-columns:minmax(0,40%) minmax(0,1fr); }
+  .kc-bento .combo-spot-media{ margin:6px 0 6px 6px; }
+  .kc-bento .combo-spot-body{ padding:12px 12px 12px 14px; }
+  .kc-bento .combo-spot-body .tile-name{ font-size:14.5px; }
+
+  footer.kc-bento-footer{ padding-top:16px; }
+  footer.kc-bento-footer .foot-grid{ gap:10px; }
+  footer.kc-bento-footer .foot-col{ padding:18px; border-radius:var(--r-md); }
+  footer.kc-bento-footer .foot-links{ display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; }
+  footer.kc-bento-footer .foot-links a{ min-height:40px; }
+  footer.kc-bento-footer .foot-bottom{ margin-top:10px; }
+
+  .kc-bento .kc-detalle-agregar button{ min-height:50px; }
+}
+
+/* Las fotos de los compartimentos grandes y acostados no empujan el alto:
+   lo da la grilla y la foto lo llena (si no, una foto cuadrada estiraba la fila). */
+.kc-bento .destacado-card:first-child .tile-media,
+.kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4) .tile-media,
+.kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child) .tile-media,
+.kc-bento .destacados-row[data-n="2"] .destacado-card:nth-child(2) .tile-media,
+.kc-bento .destacados-row[data-n="1"] .destacado-card .tile-media,
+.kc-bento .flash-card .flash-media{ position:relative; }
+.kc-bento .destacado-card:first-child .tile-media > img,
+.kc-bento .destacados-row[data-n="4"] .destacado-card:nth-child(4) .tile-media > img,
+.kc-bento .destacados-row[data-n="3"] .destacado-card:not(:first-child) .tile-media > img,
+.kc-bento .destacados-row[data-n="2"] .destacado-card:nth-child(2) .tile-media > img,
+.kc-bento .destacados-row[data-n="1"] .destacado-card .tile-media > img,
+.kc-bento .flash-card .flash-media > img{ position:absolute; inset:0; width:100%; height:100%; padding:6%; }
+.kc-bento .destacado-card:first-child .tile-body{ flex:none; }
+.kc-bento .destacado-card .tile-price-row{ margin-top:8px; }
+.kc-bento .destacado-card .tile-body{ justify-content:flex-start; }
+.kc-bento .destacado-card .tile-agregar{ margin-top:10px; }
+@media (max-width:700px){
+  .kc-bento .destacado-card:first-child .tile-media{ flex:none; aspect-ratio:4/3; }
+}
+
+/* Celular: sin logo propio, se lee el nombre del negocio (no el de Kai-Cart).
+   El menú que no entra se desvanece a la derecha: así se nota que se desliza. */
+@media (max-width:980px){
+  .kc-bento .main-nav{ -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent); padding-right:30px; }
+  .kc-bento .main-nav a{ min-height:40px; display:inline-flex; align-items:center; }
+}
+@media (max-width:700px){
+  .kc-bento .brand--sin-logo .brand-mark{ display:none; }
+  .kc-bento .brand--sin-logo .brand-text{ display:flex; min-width:0; }
+  .kc-bento .brand--sin-logo .brand-name{ font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .kc-bento .brand--sin-logo .brand-sub{ display:none; }
+}
+
+/* El logo de respaldo de Kai-Cart es azul oscuro: sobre el pie índigo va en una placa clara */
+.kc-bento .foot-brand-head--kaicart .foot-brand-mark{ background:#fff; border-radius:10px; padding:6px 9px; }
+.kc-bento .foot-brand-head--kaicart .foot-brand-mark img{ height:24px; }
+
+/* Modo oscuro: los compartimentos de foto son placas claras, así la foto de fondo
+   blanco no queda como una calcomanía sobre el fondo oscuro */
+html[data-theme="dark"] .kc-bento :is(.tile-media, .flash-media, .kc-galeria-principal, .kc-thumb, .rail-card-media, .story-ring-inner){ background:#e8e6df; }
+html[data-theme="dark"] .kc-bento :is(.tile-media, .flash-media, .kc-galeria-principal, .kc-thumb, .rail-card-media, .story-ring-inner) img{ mix-blend-mode:multiply; }
+html[data-theme="dark"] .kc-bento .story-inicial{ color:var(--indigo); }
+html[data-theme="dark"] .kc-bento .rail-link{ background:transparent; }
+
+/* Celular y tablet: los controles de la cabecera miden al menos 40 px para el dedo. */
+@media (max-width: 980px){
+  .kc-bento .icon-btn{ width:40px; height:40px; }
+  .kc-bento .btn-login{ min-height:40px; }
+  .kc-bento .brand{ min-height:40px; }
+  .kc-bento .main-nav a{ min-height:42px; }
+  .kc-bento .theme-switch::before{ content:''; position:absolute; inset:-9px -3px; }   /* zona de toque más grande, el interruptor se ve igual */
+}
+@media (max-width: 980px){
+  .kc-bento .inst-subnav a{ min-height:44px; display:inline-flex; align-items:center; }
+  .kc-bento .drawer-close,
+  .kc-bento .kc-galeria-expandir{ min-width:40px; min-height:40px; }
+}
+/* Pedido en pantallas táctiles: sumar, restar, quitar y cerrar se tocan sin errarle. */
+@media (max-width: 980px){
+  .kc-bento #kcDrawerCerrar{ width:40px; height:40px; }
+  .kc-bento .kc-stepper button{ width:40px; height:40px; }
+  .kc-bento .kc-drawer-item-quitar{ width:40px; height:40px; margin:-10px -10px -10px 0; display:flex; align-items:center; justify-content:center; }
+}
+
+/* Televisor (clase puesta por el aviso del <head>): todo agrandado un 50 %, letra legible desde el sillón. */
+@media (min-width: 1200px){
+  html.kc-tv{ zoom:1.5; }
+  html.kc-tv :focus-visible:focus-visible{ outline-width:3px; outline-offset:3px; }
+}
+/* Notebooks de 901 a 1372 px (1280, 1366) y televisores: la cabecera tenía margen 0 y
+   tocaba los bordes; toma el mismo margen que el resto de la página. En 1440 no cambia nada. */
+@media (min-width:901px) and (max-width:1372px){
+  .kc-bento .topbar-inner,
+  .kc-bento .topbar.shrink .topbar-inner{ padding-left:26px; padding-right:26px; }
+}
+html.kc-tv .kc-bento .topbar-inner,
+html.kc-tv .kc-bento .topbar.shrink .topbar-inner{ padding-left:26px; padding-right:26px; }
+/* Celular y tablet: los últimos enlaces que quedaban chicos para el dedo. El nombre del
+   producto agranda su zona de toque sin mover nada (relleno y margen negativo iguales). */
+@media (max-width:980px){
+  .kc-bento .rail-link,
+  .kc-bento .inst-whatsapp-btn{ min-height:44px; }
+  footer.kc-bento-footer .foot-links a{ min-height:40px; }
+  .kc-bento .tile-body > a{ display:block; padding:5px 0; margin:-5px 0; }
+  .kc-bento .tm-historia-link{ padding:12px 0; margin:4px 0 -12px; }
+}

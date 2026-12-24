@@ -19,11 +19,12 @@
     <script>
         // Se decide antes de dibujar, para que la página no salte: ¿la mesa va en 3D? ¿se sube a mirarla desde arriba al bajar?
         (function (r) {
-            if (!r.hasAttribute('data-mesa') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (!r.hasAttribute('data-mesa')) return;
             r.classList.add('rd-tres');
-            if (r.dataset.mesa === 'arriba' && matchMedia('(min-height: 34em)').matches) r.classList.add('rd-sube');
+            if (r.dataset.mesa === 'arriba' && !matchMedia('(prefers-reduced-motion: reduce)').matches && matchMedia('(min-height: 34em)').matches) r.classList.add('rd-sube');
         })(document.documentElement);
     </script>
+    {% include 'catalogo/_respaldo.html' %}
 </head>
 <body class="kc-ronda">
     <a class="rd-saltar" href="#kcCatalogo">Ir al contenido</a>

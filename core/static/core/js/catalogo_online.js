@@ -3,6 +3,11 @@
    a su propio ítem del menú. KaiConfirm/KaiToast/window.bootstrap ya
    están disponibles globalmente vía core/base.html. */
 document.addEventListener('DOMContentLoaded', function () {
+    // Sin placa de video el 3D se ve quieto en esta computadora: se avisa para que no parezca roto
+    const placa = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (placa) placa.getExtension('WEBGL_lose_context')?.loseContext();
+    else document.querySelectorAll('[data-sin-placa]').forEach(a => { a.hidden = false; });
+
     const formCatalogo = document.getElementById('formCatalogo');
     if (!formCatalogo) return;
 

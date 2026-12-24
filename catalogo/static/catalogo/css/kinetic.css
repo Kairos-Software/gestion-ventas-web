@@ -111,7 +111,7 @@ html { font-size: 16px; scroll-padding-bottom: 6rem; -webkit-text-size-adjust: 1
 .rd-titular p { max-width: 46ch; font-size: clamp(1.0625rem, 1.35vw, 1.3125rem); line-height: 1.4; text-wrap: balance; }
 .rd-mesa { container-type: size; position: relative; min-height: 0; margin: clamp(.25rem, 1.4svh, 1.25rem) 0 clamp(.25rem, 1svh, 1rem); display: grid; place-items: center; }
 .rd-mesa .rd-plato { position: absolute; inset: 0; margin: auto; width: min(100cqh, 100cqw - 2rem); height: auto; align-self: center; aspect-ratio: 1; }
-.rd-mesa .rd-borde { transition: rotate .9s cubic-bezier(.3, .7, .2, 1); }
+.rd-mesa .rd-borde { transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
 .rd-puesto { position: absolute; inset: 0; display: grid; place-items: center; }
 .rd-puesto img { width: 58%; height: 58%; object-fit: contain; mix-blend-mode: multiply; }
 .rd-puesto.rd-con-fondo img { mix-blend-mode: normal; width: 64%; height: 64%; object-fit: cover; border-radius: 50%; }
@@ -139,7 +139,7 @@ html { font-size: 16px; scroll-padding-bottom: 6rem; -webkit-text-size-adjust: 1
 .rd-luz .rd-puesto { inset: 0 auto auto 0; border-radius: 1rem; }
 .rd-luz .rd-puesto img { width: 100%; height: 100%; max-width: none; max-height: none; opacity: 0; }
 .rd-luz .rd-fijo { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-@media (hover: hover) { .rd-luz .rd-fijo { cursor: grab; } .rd-luz .rd-fijo.rd-agarrada, .rd-luz .rd-agarrada a { cursor: grabbing; } }
+@media (hover: hover) { .rd-luz .rd-fijo { cursor: grab; } .rd-luz .rd-fijo.rd-agarrada, .rd-luz .rd-agarrada a { cursor: grabbing; } .rd-luz .rd-fijo.rd-fija { cursor: auto; } }
 .rd-luz :is(.rd-titular, .rd-cartel) { position: relative; z-index: 30; cursor: auto; opacity: calc(1 - var(--alto, 0) * 3.2); }
 .rd-luz .rd-desde-arriba :is(.rd-titular, .rd-cartel) { visibility: hidden; }
 .rd-luz .rd-centro { position: absolute; z-index: 20; inset: 0 0 5rem; margin: auto; width: calc(var(--radio-centro) * .56); aspect-ratio: 1; display: grid; place-content: center; justify-items: center; border-radius: 50%; color: var(--escrito); --foco: var(--escrito); font-size: clamp(.875rem, calc(var(--radio-centro) * .052), 1.25rem); line-height: 1.2; text-align: center; text-decoration: none; opacity: calc((var(--alto, 0) - .6) * 3.2); visibility: hidden; }
